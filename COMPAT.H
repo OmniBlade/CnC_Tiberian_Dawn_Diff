@@ -39,7 +39,7 @@
 #define COMPAT_H
 
 
-#include "i86.h"
+//#include "i86.h"
 
 #define  KeyNumType	int
 #define  KeyASCIIType	int
@@ -107,7 +107,10 @@ typedef enum MenuIndexType {
 //#define MAXLONG     0x7fffffffL
 #define HIBITL      0x80000000
 
+//PG_TO_FIX
+#ifndef MAXINT
 #define MAXINT      MAXLONG
+#endif
 #define HIBITI      HIBITL
 
 #define DMAXEXP     308

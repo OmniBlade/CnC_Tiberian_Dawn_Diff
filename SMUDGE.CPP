@@ -108,7 +108,7 @@ void * SmudgeClass::operator new(size_t )
 {
 	void * ptr = Smudges.Allocate();
 	if (ptr) {
-		((SmudgeClass *)ptr)->IsActive = true;
+		((SmudgeClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -134,6 +134,8 @@ void SmudgeClass::operator delete(void *ptr)
 		((SmudgeClass *)ptr)->IsActive = false;
 	}
 	Smudges.Free((SmudgeClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -163,7 +165,7 @@ SmudgeClass::SmudgeClass(SmudgeType type, COORDINATE pos, HousesType house) :
 	if (pos != -1) {
 		ToOwn = house;
 		if (!Unlimbo(pos)) {
-			delete this;
+			Delete_This();
 		}
 		ToOwn = HOUSE_NONE;
 	}
@@ -265,7 +267,7 @@ bool SmudgeClass::Mark(MarkType mark)
 			**	Whether it was successful in placing, or not, delete the smudge object. It isn't
 			**	needed once the map has been updated with the proper smudge data.
 			*/
-			delete this;
+			Delete_This();
 			return(true);
 		}
 	}

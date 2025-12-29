@@ -287,8 +287,8 @@ void SidebarClass::Init_IO(void)
 		Fancy_Text_Print(TXT_NONE, 0, 0, TBLACK, TBLACK, TPF_6POINT | TPF_NOSHADOW);
 
 		int maxwidth = String_Pixel_Width(Text_String(TXT_REPAIR_BUTTON)) + 8;
-		maxwidth = MAX(maxwidth, String_Pixel_Width(Text_String(TXT_BUTTON_SELL)) + 8);
-		maxwidth = MAX(maxwidth, String_Pixel_Width(Text_String(TXT_MAP)) + 8);
+		maxwidth = MAX((unsigned)maxwidth, String_Pixel_Width(Text_String(TXT_BUTTON_SELL)) + 8);
+		maxwidth = MAX((unsigned)maxwidth, String_Pixel_Width(Text_String(TXT_MAP)) + 8);
 		Repair.Width = maxwidth;
 		Upgrade.Width = maxwidth;
 		Zoom.Width = maxwidth;
@@ -634,8 +634,9 @@ bool SidebarClass::Activate_Demolish(int control)
  *                                                                                             *
  * HISTORY:                                                                                    *
  *   11/17/1994 JLB : Created.                                                                 *
+ *   9/24/2019 3:17PM : Added via capture parameter for new sidebar functionality              *
  *=============================================================================================*/
-bool SidebarClass::Add(RTTIType type, int id)
+bool SidebarClass::Add(RTTIType type, int id, bool via_capture)
 {
 	int column;
 
@@ -645,7 +646,7 @@ bool SidebarClass::Add(RTTIType type, int id)
 	if (!Debug_Map) {
 		column = Which_Column(type);
 
-		if (Column[column].Add(type, id)) {
+		if (Column[column].Add(type, id, via_capture)) {
 			Activate(1);
 			IsToRedraw = true;
 			Flag_To_Redraw(false);
@@ -778,6 +779,14 @@ void SidebarClass::Draw_It(bool complete)
 void SidebarClass::AI(KeyNumType & input, int x, int y)
 {
 	bool redraw = false;
+
+	//
+	// We need to process the sidebar differently in multiplayer. ST - 3/22/2019 1:27PM
+	//
+	if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+		PowerClass::AI(input, x, y);
+		return;
+	}
 
 	/*
 	**	Toggle the sidebar in and out with the <TAB> key.
@@ -917,6 +926,11 @@ void SidebarClass::Recalc(void)
 {
 	bool redraw = false;
 
+	// Done elsewhere for new multiplayer. ST - 3/22/2019 2:06PM
+	if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+		return;
+	}
+
 	redraw |= Column[0].Recalc();
 	redraw |= Column[1].Recalc();
 
@@ -947,6 +961,13 @@ void SidebarClass::Recalc(void)
  *=============================================================================================*/
 bool SidebarClass::Activate(int control)
 {
+	//
+	// We don't want the original sidebar to be visible. ST - 1/31/2019 11:28AM
+	//
+	if (control < 100) {
+		return IsSidebarActive;
+	}
+	
 	bool old = IsSidebarActive;
 
 		int sidex 		= SeenBuff.Get_Width() - SideBarWidth;
@@ -1053,6 +1074,7 @@ SidebarClass::StripClass::StripClass(void)
 		Buildables[index].BuildableID = 0;
 		Buildables[index].BuildableType = RTTI_NONE;
 		Buildables[index].Factory = -1;
+		Buildables[index].BuildableViaCapture = false;		// Added for new sidebar functionality. ST - 9/24/2019 3:10PM 
 	}
 }
 
@@ -1158,6 +1180,7 @@ void SidebarClass::StripClass::Init_Clear(void)
 		Buildables[index].BuildableID = 0;
 		Buildables[index].BuildableType = RTTI_NONE;
 		Buildables[index].Factory = -1;
+		Buildables[index].BuildableViaCapture = false;		// Added for new sidebar functionality. ST - 9/24/2019 3:10PM 
 	}
 }
 
@@ -1413,8 +1436,9 @@ static int sortfunc(void const * ptr1, void const * ptr2)
  *                                                                                             *
  * HISTORY:                                                                                    *
  *   12/31/1994 JLB : Created.                                                                 *
+ *   9/24/2019 3:17PM : Added via capture parameter for new sidebar functionality              *
  *=============================================================================================*/
-bool SidebarClass::StripClass::Add(RTTIType type, int id)
+bool SidebarClass::StripClass::Add(RTTIType type, int id, bool via_capture)
 {
 	if (BuildableCount <= MAX_BUILDABLES) {
 		for (int index = 0; index < BuildableCount; index++) {
@@ -1427,6 +1451,7 @@ bool SidebarClass::StripClass::Add(RTTIType type, int id)
 		}
 		Buildables[BuildableCount].BuildableType = type;
 		Buildables[BuildableCount].BuildableID = id;
+		Buildables[BuildableCount].BuildableViaCapture = via_capture;
 		BuildableCount++;
 		IsToRedraw = true;
 #ifdef OBSOLETE
@@ -1635,7 +1660,7 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, int , int )
 			if (factoryid != -1) {
 				FactoryClass * factory = Factories.Raw_Ptr(factoryid);
 
-				if (factory && factory->Has_Changed()) {
+				if (factory && (factory->Has_Changed() || factory->Is_Blocked())) {
 					redraw = true;
 					if (factory->Has_Completed()) {
 
@@ -1654,12 +1679,16 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, int , int )
 									// Fall into next case.
 
 								case RTTI_BUILDING:
+									if (!factory->Is_Blocked()) {
 									Speak(VOX_CONSTRUCTION);
+									}
 									break;
 
 								case RTTI_INFANTRY:
 									OutList.Add(EventClass(EventClass::PLACE, pending->What_Am_I(), -1));
+									if (!factory->Is_Blocked()) {
 									Speak(VOX_UNIT_READY);
+									}
 									break;
 							}
 						}
@@ -1746,7 +1775,7 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 			**	Fetch the shape number for the object type located at this current working
 			**	slot. This shape pointer is used to draw the underlying graphic there.
 			*/
-			if ((unsigned)index < BuildableCount) {
+			if (index < BuildableCount) {
 				ObjectTypeClass const * obj = NULL;
 				int spc  = 0;
 
@@ -2263,7 +2292,7 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType & k
 			**	Display the help text if the mouse is over the button.
 			*/
 			if (flags & LEFTUP) {
-				Map.Help_Text(choice->Full_Name(), X, Y, CC_GREEN, true, choice->Cost_Of());
+				Map.Help_Text(choice->Full_Name(), X, Y, CC_GREEN, true, choice->Cost_Of() * PlayerPtr->CostBias);
 				flags &= ~LEFTUP;
 			}
 
@@ -2531,5 +2560,3 @@ bool SidebarClass::StripClass::Abandon_Production(int factory)
 	}
 	return(abandon);
 }
-
-

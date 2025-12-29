@@ -188,6 +188,9 @@ void Set_Scenario_Name(char *buf, int scenario, ScenarioPlayerType player, Scena
 }
 
 
+extern void GlyphX_Assign_Houses(void);	//ST - 6/25/2019 11:08AM
+
+
 /***********************************************************************************************
  * Read_Scenario_Ini -- Read specified scenario INI file.                                      *
  *                                                                                             *
@@ -212,8 +215,10 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	char *buffer;				// Scenario.ini staging buffer pointer.
 	char fname[_MAX_FNAME+_MAX_EXT];			// full INI filename
 	char buf[128];				// Working string staging buffer.
+#ifndef USE_RA_AI
 	int rndmax;
 	int rndmin;
+#endif //USE_RA_AI
 	int len;
 	unsigned char val;
 
@@ -262,8 +267,10 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 		}
 	}
 	if (!Force_CD_Available(RequiredCD)) {
-		Prog_End();
+		Prog_End("Read_Scenario_Ini - CD not found", true);
+		if (!RunningAsDLL) {
 		exit(EXIT_FAILURE);
+		}
 	}
 
 	/*
@@ -273,8 +280,14 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	sprintf(fname,"%s.INI",root);
 	CCFileClass file(fname);
 	if (!file.Is_Available()) {
+		GlyphX_Debug_Print("Failed to find scenario file");
+		GlyphX_Debug_Print(fname);
 		return(false);
 	} else {
+		
+		GlyphX_Debug_Print("Opened scenario file");
+		GlyphX_Debug_Print(fname);
+		
 		file.Read(buffer, _ShapeBufferSize-1);
 	}
 
@@ -296,6 +309,9 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	WWGetPrivateProfileString("Basic", "Intro", "x", IntroMovie, sizeof(IntroMovie), buffer);
 	WWGetPrivateProfileString("Basic", "Brief", "x", BriefMovie, sizeof(BriefMovie), buffer);
 	WWGetPrivateProfileString("Basic", "Win", "x", WinMovie, sizeof(WinMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Win2", "x", WinMovie2, sizeof(WinMovie2), buffer);
+	WWGetPrivateProfileString("Basic", "Win3", "x", WinMovie3, sizeof(WinMovie3), buffer);
+	WWGetPrivateProfileString("Basic", "Win4", "x", WinMovie4, sizeof(WinMovie4), buffer);
 	WWGetPrivateProfileString("Basic", "Lose", "x", LoseMovie, sizeof(LoseMovie), buffer);
 	WWGetPrivateProfileString("Basic", "Action", "x", ActionMovie, sizeof(ActionMovie), buffer);
 
@@ -308,6 +324,9 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 #ifdef NEWMENU
 		if (Scenario <= 15) {
 			BuildLevel = Scenario;
+		} else if (_stricmp(ScenarioName, "scg30ea") == 0 || _stricmp(ScenarioName, "scg90ea") == 0 || _stricmp(ScenarioName, "scb22ea") == 0) {
+			// N64 missions require build level 15
+			BuildLevel = 15;
 		} else {
 			BuildLevel = WWGetPrivateProfileInt("Basic", "BuildLevel", Scenario, buffer);
 		}
@@ -346,6 +365,20 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	Call_Back();
 
 	/*
+	**	Read in the trigger data. The triggers must be created before any other
+	**	objects can be initialized.
+	*/
+	TriggerClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in the map control values. This includes dimensions
+	**	as well as theater information.
+	*/
+	Map.Read_INI(buffer);
+	Call_Back();
+
+	/*
 	**	Assign PlayerPtr by reading the player's house from the INI;
 	**	Must be done before any TechnoClass objects are created.
 	*/
@@ -360,7 +393,7 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 		PlayerPtr->IsHuman = true;
 		int carryover;
 		if (CarryOverCap != -1) {
-			carryover = MIN(Fixed_To_Cardinal(CarryOverMoney, CarryOverPercent), CarryOverCap);
+			carryover = MIN((int)Fixed_To_Cardinal(CarryOverMoney, CarryOverPercent), CarryOverCap);
 		} else {
 			carryover = Fixed_To_Cardinal(CarryOverMoney, CarryOverPercent);
 		}
@@ -369,6 +402,12 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 
 		if (Special.IsJurassic) {
 			PlayerPtr->ActLike = Whom;
+		}
+
+		if (Special.IsEasy) {
+			PlayerPtr->Assign_Handicap(DIFF_EASY);
+		} else if (Special.IsDifficult) {
+			PlayerPtr->Assign_Handicap(DIFF_HARD);
 		}
 	} else {
 
@@ -383,22 +422,10 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 			Assign_Houses();
 		}
 #endif
-		Assign_Houses();
+		//Call new Assign_Houses function. ST - 6/25/2019 11:07AM
+		//Assign_Houses();
+		GlyphX_Assign_Houses();
 	}
-
-	/*
-	**	Read in the trigger data. The triggers must be created before any other
-	**	objects can be initialized.
-	*/
-	TriggerClass::Read_INI(buffer);
-	Call_Back();
-
-	/*
-	**	Read in the map control values. This includes dimensions
-	**	as well as theater information.
-	*/
-	Map.Read_INI(buffer);
-	Call_Back();
 
 	/*
 	**	Attempt to read the map's binary image file; if fails, read the
@@ -421,6 +448,9 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	**	Read in and place the units (all sides).
 	*/
 	UnitClass::Read_INI(buffer);
+	Call_Back();
+
+	AircraftClass::Read_INI(buffer);
 	Call_Back();
 
 	/*
@@ -464,11 +494,15 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	**	Build the full text of the mission objective.
 	*/
 	for (;;) {
-		char buff[16];
+		int len = (sizeof(BriefingText)-strlen(BriefingText))-1;
+		if (len <= 0) {
+			break;
+		}
 
+		char buff[16];
 		sprintf(buff, "%d", index++);
 		*stage = '\0';
-		WWGetPrivateProfileString("Briefing", buff, "", stage, (sizeof(BriefingText)-strlen(BriefingText))-1, buffer);
+		WWGetPrivateProfileString("Briefing", buff, "", stage, len, buffer);
 		if (strlen(stage) == 0) break;
 		strcat(stage, " ");
 		stage += strlen(stage);
@@ -509,6 +543,67 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	Call_Back();
 
 	/*
+	**	Special cases:
+	**		NOD7A cell 2795 - LAND_ROCK
+	**		NOD09A - delete airstrike trigger when radar destroyed
+	**		NOD10B cell 2015 - LAND_ROCK
+	**		NOD13B - trigger AI production when the player reaches the transports
+			       - fix repeating airstrike trigger
+	**		NOD13C - delete airstrike trigger when radar destroyed
+	*/
+	if (_stricmp(ScenarioName, "scb07ea") == 0) {
+		Map[(CELL)2795].Override_Land_Type(LAND_ROCK);
+	}
+	if (_stricmp(ScenarioName, "scb09ea") == 0) {
+		for (int index = 0; index < Buildings.Count(); ++index) {
+			BuildingClass* building = Buildings.Ptr(index);
+			if (building != NULL && building->Owner() == HOUSE_GOOD && *building == STRUCT_RADAR) {
+				building->Trigger = TriggerClass::As_Pointer("dely");
+				if (building->Trigger) {
+					building->Trigger->AttachCount++;
+				}
+				break;
+			}
+		}
+	}
+	if (_stricmp(ScenarioName, "scb10eb") == 0) {
+		Map[(CELL)2015].Override_Land_Type(LAND_ROCK);
+	}
+	if (_stricmp(ScenarioName, "scb13eb") == 0) {
+		TriggerClass* prod = new TriggerClass();
+		prod->Set_Name("prod");
+		prod->Event = EVENT_PLAYER_ENTERED;
+		prod->Action = TriggerClass::ACTION_BEGIN_PRODUCTION;
+		prod->House = HOUSE_BAD;
+
+		CellTriggers[276] = prod; prod->AttachCount++;
+		CellTriggers[340] = prod; prod->AttachCount++;
+		CellTriggers[404] = prod; prod->AttachCount++;
+		CellTriggers[468] = prod; prod->AttachCount++;
+
+		TriggerClass* xxxx = TriggerClass::As_Pointer("xxxx");
+		assert(xxxx != NULL);
+		xxxx->IsPersistant = TriggerClass::PERSISTANT;
+	}
+	if (_stricmp(ScenarioName, "scb13ec") == 0) {
+		for (int index = 0; index < Buildings.Count(); ++index) {
+			BuildingClass* building = Buildings.Ptr(index);
+			if (building != NULL && building->Owner() == HOUSE_GOOD && *building == STRUCT_RADAR && building->Trigger == NULL) {
+				building->Trigger = TriggerClass::As_Pointer("delx");
+				if (building->Trigger) {
+					building->Trigger->AttachCount++;
+				}
+				break;
+			}
+		}
+	}
+
+	/*
+	**	Scenario fix-up (applied on loaded games as well)
+	*/
+	Fixup_Scenario();
+
+	/*
 	**	Multi-player last-minute fixups:
 	**	- If computer players are disabled, remove all computer-owned houses
 	** - Otherwise, set MPlayerBlitz to 0 or 1, randomly
@@ -524,13 +619,15 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 		**	(Must be done after all objects are read in from the INI)
 		*/
 		if (!MPlayerGhosts && !Debug_Map) {
-			Remove_AI_Players();
+			//Remove_AI_Players();		    // Done elsewhere now. ST - 6/25/2019 12:33PM
 		} else {
 
 			/*
 			** If Ghosts are on, set up their houses for blitzing the humans
 			*/
+#ifndef USE_RA_AI
 			MPlayerBlitz = IRandom (0,1);					// 1 = computer will blitz
+			
 			if (MPlayerBlitz) {
 				if (MPlayerBases) {
 					rndmax = 14000;
@@ -540,13 +637,18 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 					rndmin = 4000;
 				}
 
-				for (i = 0; i < MPlayerMax; i++) {
+				for (int i = 0; i < MPlayerMax; i++) {
 					HousesType house = (HousesType)(i + (int)HOUSE_MULTI1);
 					HouseClass *housep = HouseClass::As_Pointer (house);
-					housep->BlitzTime = IRandom (rndmin,rndmax);
+					if (housep) {	//Added. ST - 6/25/2019 11:37AM
+						housep->BlitzTime = IRandom (rndmin,rndmax);
+					}
 				}
 
 			}
+#else // USE_RA_AI
+			MPlayerBlitz = 0;
+#endif // USE_RA_AI
 		}
 
 		/*
@@ -567,14 +669,10 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 		*/
 		if (MPlayerGoodies) {
 			for (int index = 0; index < MPlayerCount; index++) {
+			//for (int index = 0; index < 200; index++) {  // Lots of crates for test		
 				Map.Place_Random_Crate();
 			}
 		}
-
-		/*
-		**	Compute my starting location as the average Coord of all my stuff.
-		*/
-		Map.Compute_Start_Pos();
 	}
 
 	Call_Back();
@@ -585,6 +683,532 @@ bool Read_Scenario_Ini(char *root, bool fresh)
 	ScenarioInit--;
 	return(true);
 }
+
+
+/***********************************************************************************************
+ * Read_Scenario_Ini_File -- Read specified scenario INI file.                                 *
+ *                                                                                             *
+ *    Read in the scenario INI file. This routine only sets the game                           *
+ *    globals with that data that is explicitly defined in the INI file.                       *
+ *    The remaining necessary interpolated data is generated elsewhere.                        *
+ *                                                                                             *
+ * INPUT:																												  *
+ *				scenario_file_name	path to the ini for the scenario										  *
+ *																															  *
+ *				bin_file_name			path to the bin for the scenario										  *
+ *											 																				  *
+ *          root      root filename for scenario file to read                                  *
+ *                                                                                             *
+ *          fresh      true = should the current scenario be cleared?                          *
+ *                                                                                             *
+ * OUTPUT:  bool; Was the scenario read successful?                                            *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/28/2019 JAS : Created.                                                                 *
+ *=============================================================================================*/
+bool Read_Scenario_Ini_File(char *scenario_file_name, char* bin_file_name, const char* root, bool fresh)
+{
+	ScenarioInit++;
+
+	char *buffer = (char *)_ShapeBuffer;
+	memset(buffer, '\0', _ShapeBufferSize);
+	char buf[128];
+	int len;
+	unsigned char val;
+
+	CCFileClass file(scenario_file_name);
+	if (!file.Is_Available()) {
+		GlyphX_Debug_Print("Failed to find scenario file");
+		GlyphX_Debug_Print(scenario_file_name);
+		return(false);
+	}
+	else {
+
+		GlyphX_Debug_Print("Opened scenario file");
+		GlyphX_Debug_Print(scenario_file_name);
+
+		file.Read(buffer, _ShapeBufferSize - 1);
+	}
+
+	/*
+	** Init the Scenario CRC value
+	*/
+	ScenarioCRC = 0;
+	len = strlen(buffer);
+	for (int i = 0; i < len; i++) {
+		val = (unsigned char)buffer[i];
+#ifndef DEMO
+		Add_CRC(&ScenarioCRC, (unsigned long)val);
+#endif
+	}
+
+	/*
+	**	Fetch the appropriate movie names from the INI file.
+	*/
+	WWGetPrivateProfileString("Basic", "Intro", "x", IntroMovie, sizeof(IntroMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Brief", "x", BriefMovie, sizeof(BriefMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Win", "x", WinMovie, sizeof(WinMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Win2", "x", WinMovie2, sizeof(WinMovie2), buffer);
+	WWGetPrivateProfileString("Basic", "Win3", "x", WinMovie3, sizeof(WinMovie3), buffer);
+	WWGetPrivateProfileString("Basic", "Win4", "x", WinMovie4, sizeof(WinMovie4), buffer);
+	WWGetPrivateProfileString("Basic", "Lose", "x", LoseMovie, sizeof(LoseMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Action", "x", ActionMovie, sizeof(ActionMovie), buffer);
+
+	/*
+	**	For single-player scenarios, 'BuildLevel' is the scenario number.
+	**	This must be set before any buildings are created (if a factory is created,
+	**	it needs to know the BuildLevel for the sidebar.)
+	*/
+	if (GameToPlay == GAME_NORMAL) {
+		/*
+		** In this function we are only dealing with custom maps, so set based on the BuildLevel from the map, or 98 if none.
+		** ST - 4/22/2020 5:14PM
+		*/
+		BuildLevel = WWGetPrivateProfileInt("Basic", "BuildLevel", 98, buffer);
+	}
+
+	/*
+	**	Jurassic scenarios are allowed to build the full multiplayer set
+	**	of objects.
+	*/
+	if (Special.IsJurassic && AreThingiesEnabled) {
+		BuildLevel = 98;
+	}
+
+	/*
+	**	Fetch the transition theme for this scenario.
+	*/
+	TransitTheme = THEME_NONE;
+	WWGetPrivateProfileString("Basic", "Theme", "No Theme", buf, sizeof(buf), buffer);
+	TransitTheme = Theme.From_Name(buf);
+
+	/*
+	**	Read in the team-type data. The team types must be created before any
+	**	triggers can be created.
+	*/
+	TeamTypeClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in the specific information for each of the house types.  This creates
+	**	the houses of different types.
+	*/
+	HouseClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in the trigger data. The triggers must be created before any other
+	**	objects can be initialized.
+	*/
+	TriggerClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in the map control values. This includes dimensions
+	**	as well as theater information.
+	*/
+	Map.Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Assign PlayerPtr by reading the player's house from the INI;
+	**	Must be done before any TechnoClass objects are created.
+	*/
+	//	if (GameToPlay == GAME_NORMAL && (ScenPlayer == SCEN_PLAYER_GDI || ScenPlayer == SCEN_PLAYER_NOD)) {
+	if (GameToPlay == GAME_NORMAL) {
+		WWGetPrivateProfileString("Basic", "Player", "GoodGuy", buf, 127, buffer);
+		CarryOverPercent = WWGetPrivateProfileInt("Basic", "CarryOverMoney", 100, buffer);
+		CarryOverPercent = Cardinal_To_Fixed(100, CarryOverPercent);
+		CarryOverCap = WWGetPrivateProfileInt("Basic", "CarryOverCap", -1, buffer);
+
+		PlayerPtr = HouseClass::As_Pointer(HouseTypeClass::From_Name(buf));
+		PlayerPtr->IsHuman = true;
+		int carryover;
+		if (CarryOverCap != -1) {
+			carryover = MIN((int)Fixed_To_Cardinal(CarryOverMoney, CarryOverPercent), CarryOverCap);
+		}
+		else {
+			carryover = Fixed_To_Cardinal(CarryOverMoney, CarryOverPercent);
+		}
+		PlayerPtr->Credits += carryover;
+		PlayerPtr->InitialCredits += carryover;
+
+		if (Special.IsJurassic) {
+			PlayerPtr->ActLike = Whom;
+		}
+
+		if (Special.IsEasy) {
+			PlayerPtr->Assign_Handicap(DIFF_EASY);
+		}
+		else if (Special.IsDifficult) {
+			PlayerPtr->Assign_Handicap(DIFF_HARD);
+		}
+	}
+	else {
+
+#ifdef OBSOLETE
+		if (GameToPlay == GAME_NORMAL && ScenPlayer == SCEN_PLAYER_JP) {
+			PlayerPtr = HouseClass::As_Pointer(HOUSE_MULTI4);
+			PlayerPtr->IsHuman = true;
+			PlayerPtr->Credits += CarryOverMoney;
+			PlayerPtr->InitialCredits += CarryOverMoney;
+			PlayerPtr->ActLike = Whom;
+		}
+		else {
+			Assign_Houses();
+		}
+#endif
+		//Call new Assign_Houses function. ST - 6/25/2019 11:07AM
+		//Assign_Houses();
+		GlyphX_Assign_Houses();
+	}
+
+	/*
+	**	Attempt to read the map's binary image file; if fails, read the
+	**	template data from the INI, for backward compatibility
+	*/
+	if (fresh) {
+		if (!Map.Read_Binary_File(bin_file_name, &ScenarioCRC)) {
+			TemplateClass::Read_INI(buffer);
+		}
+	}
+	Call_Back();
+
+	/*
+	**	Read in and place the 3D terrain objects.
+	*/
+	TerrainClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in and place the units (all sides).
+	*/
+	UnitClass::Read_INI(buffer);
+	Call_Back();
+
+	AircraftClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in and place the infantry units (all sides).
+	*/
+	InfantryClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in and place all the buildings on the map.
+	*/
+	BuildingClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in the AI's base information.
+	*/
+	Base.Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in any normal overlay objects.
+	*/
+	OverlayClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in any smudge overlays.
+	*/
+	SmudgeClass::Read_INI(buffer);
+	Call_Back();
+
+	/*
+	**	Read in any briefing text.
+	*/
+	char * stage = &BriefingText[0];
+	*stage = '\0';
+	int index = 1;
+
+	/*
+	**	Build the full text of the mission objective.
+	*/
+	for (;;) {
+		int len = (sizeof(BriefingText) - strlen(BriefingText)) - 1;
+		if (len <= 0) {
+			break;
+		}
+
+		char buff[16];
+		sprintf(buff, "%d", index++);
+		*stage = '\0';
+		WWGetPrivateProfileString("Briefing", buff, "", stage, len, buffer);
+		if (strlen(stage) == 0) break;
+		strcat(stage, " ");
+		stage += strlen(stage);
+	}
+
+	/*
+	**	If the briefing text could not be found in the INI file, then search
+	**	the mission.ini file.
+	*/
+	if (BriefingText[0] == '\0') {
+		memset(_ShapeBuffer, '\0', _ShapeBufferSize);
+		CCFileClass("MISSION.INI").Read(_ShapeBuffer, _ShapeBufferSize);
+
+		char * buffer = (char *)Add_Long_To_Pointer(_ShapeBuffer, strlen(_ShapeBuffer));
+		char * work = &BriefingText[0];
+		int index = 1;
+
+		/*
+		**	Build the full text of the mission objective.
+		*/
+		for (;;) {
+			char buff[16];
+
+			sprintf(buff, "%d", index++);
+			*work = '\0';
+			WWGetPrivateProfileString(root, buff, "", work, (sizeof(BriefingText) - strlen(BriefingText)) - 1, _ShapeBuffer);
+			if (strlen(work) == 0) break;
+			strcat(work, " ");
+			work += strlen(work);
+		}
+	}
+
+	/*
+	**	Perform a final overpass of the map. This handles smoothing of certain
+	**	types of terrain (tiberium).
+	*/
+	Map.Overpass();
+	Call_Back();
+
+	/*
+	**	Scenario fix-up (applied on loaded games as well)
+	*/
+	Fixup_Scenario();
+
+	/*
+	**	Multi-player last-minute fixups:
+	**	- If computer players are disabled, remove all computer-owned houses
+	** - Otherwise, set MPlayerBlitz to 0 or 1, randomly
+	**	- If bases are disabled, create the scenario dynamically
+	**	- Remove any flag spot overlays lying around
+	**	- If capture-the-flag is enabled, assign flags to cells.
+	*/
+	if (GameToPlay != GAME_NORMAL || ScenPlayer == SCEN_PLAYER_2PLAYER ||
+		ScenPlayer == SCEN_PLAYER_MPLAYER) {
+
+		/*
+		**	If Ghosts are disabled and we're not editing, remove computer players
+		**	(Must be done after all objects are read in from the INI)
+		*/
+		if (!MPlayerGhosts && !Debug_Map) {
+			//Remove_AI_Players();		    // Done elsewhere now. ST - 6/25/2019 12:33PM
+		}
+		else {
+
+			/*
+			** If Ghosts are on, set up their houses for blitzing the humans
+			*/
+#ifndef USE_RA_AI
+			MPlayerBlitz = IRandom(0, 1);					// 1 = computer will blitz
+
+			if (MPlayerBlitz) {
+				if (MPlayerBases) {
+					rndmax = 14000;
+					rndmin = 10000;
+				}
+				else {
+					rndmax = 8000;
+					rndmin = 4000;
+				}
+
+				for (int i = 0; i < MPlayerMax; i++) {
+					HousesType house = (HousesType)(i + (int)HOUSE_MULTI1);
+					HouseClass *housep = HouseClass::As_Pointer(house);
+					if (housep) {	//Added. ST - 6/25/2019 11:37AM
+						housep->BlitzTime = IRandom(rndmin, rndmax);
+					}
+				}
+
+			}
+#else // USE_RA_AI
+			MPlayerBlitz = 0;
+#endif // USE_RA_AI
+		}
+
+		/*
+		**	Units must be created for each house.  If bases are ON, this routine
+		**	will create an MCV along with the units; otherwise, it will just create
+		**	a whole bunch of units.  MPlayerUnitCount is the total # of units
+		**	to create.
+		*/
+		if (!Debug_Map) {
+			int save_init = ScenarioInit;			// turn ScenarioInit off
+			ScenarioInit = 0;
+			Create_Units();
+			ScenarioInit = save_init;				// turn ScenarioInit back on
+		}
+
+		/*
+		**	Place crates if MPlayerGoodies is on.
+		*/
+		if (MPlayerGoodies) {
+			for (int index = 0; index < MPlayerCount; index++) {
+				//for (int index = 0; index < 200; index++) {  // Lots of crates for test		
+				Map.Place_Random_Crate();
+			}
+		}
+	}
+
+	Call_Back();
+
+		/*
+	**	Return with flag saying that the scenario file was read.
+	*/
+	ScenarioInit--;
+	return(true);
+}
+
+
+
+/***********************************************************************************************
+ * Read_Movies_From_Scenario_Ini -- Reads just the movie files from the scenario.              *
+ *                                                                                             *
+ *                                                                                             *
+ * INPUT:                                                                                      *
+ *          root      root filename for scenario file to read                                  *
+ *                                                                                             *
+ *          fresh      true = should the current scenario be cleared?                          *
+ *                                                                                             *
+ * OUTPUT:  bool; Was the scenario read successful?                                            *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/14/2019 JAS : Created.                                                                 *
+ *=============================================================================================*/
+bool Read_Movies_From_Scenario_Ini(char *root, bool fresh)
+{
+	char *buffer;				// Scenario.ini staging buffer pointer.
+	char fname[_MAX_FNAME + _MAX_EXT];			// full INI filename
+//	char buf[128];				// Working string staging buffer.
+#ifndef USE_RA_AI
+	int rndmax;
+	int rndmin;
+#endif //USE_RA_AI
+	int len;
+	unsigned char val;
+
+	ScenarioInit++;
+
+	/*
+	**	Fetch working pointer to the INI staging buffer. Make sure that the buffer
+	**	is cleared out before proceeding.  (Don't use the HidPage for this, since
+	**	the HidPage may be needed for various uncompressions during the INI
+	**	parsing.)
+	*/
+	buffer = (char *)_ShapeBuffer;
+	memset(buffer, '\0', _ShapeBufferSize);
+
+	if (fresh) {
+		Clear_Scenario();
+	}
+
+	/*
+	** If we are not dealing with scenario 1, or a multi player scenario
+	** then make sure the correct disk is in the drive.
+	*/
+	if (RequiredCD != -2) {
+		if (Scenario >= 20 && Scenario < 60 && GameToPlay == GAME_NORMAL) {
+			RequiredCD = 2;
+		}
+		else {
+			if (Scenario != 1) {
+				if (Scenario >= 60) {
+					RequiredCD = -1;
+				}
+				else {
+					switch (ScenPlayer) {
+					case SCEN_PLAYER_GDI:
+						RequiredCD = 0;
+						break;
+					case SCEN_PLAYER_NOD:
+						RequiredCD = 1;
+						break;
+					default:
+						RequiredCD = -1;
+						break;
+					}
+				}
+			}
+			else {
+				RequiredCD = -1;
+			}
+		}
+	}
+	if (!Force_CD_Available(RequiredCD)) {
+		Prog_End("Read_Scenario_Ini - CD not found", true);
+		if (!RunningAsDLL) {
+			exit(EXIT_FAILURE);
+		}
+	}
+
+	/*
+	**	Create scenario filename and read the file.
+	*/
+
+	sprintf(fname, "%s.INI", root);
+	CCFileClass file(fname);
+	if (!file.Is_Available()) {
+		GlyphX_Debug_Print("Failed to find scenario file");
+		GlyphX_Debug_Print(fname);
+		return(false);
+	}
+	else {
+
+		GlyphX_Debug_Print("Opened scenario file");
+		GlyphX_Debug_Print(fname);
+
+		file.Read(buffer, _ShapeBufferSize - 1);
+	}
+
+	/*
+	** Init the Scenario CRC value
+	*/
+	ScenarioCRC = 0;
+	len = strlen(buffer);
+	for (int i = 0; i < len; i++) {
+		val = (unsigned char)buffer[i];
+#ifndef DEMO
+		Add_CRC(&ScenarioCRC, (unsigned long)val);
+#endif
+	}
+
+	/*
+	**	Fetch the appropriate movie names from the INI file.
+	*/
+	WWGetPrivateProfileString("Basic", "Intro", "x", IntroMovie, sizeof(IntroMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Brief", "x", BriefMovie, sizeof(BriefMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Win", "x", WinMovie, sizeof(WinMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Win2", "x", WinMovie2, sizeof(WinMovie2), buffer);
+	WWGetPrivateProfileString("Basic", "Win3", "x", WinMovie3, sizeof(WinMovie3), buffer);
+	WWGetPrivateProfileString("Basic", "Win4", "x", WinMovie4, sizeof(WinMovie4), buffer);
+	WWGetPrivateProfileString("Basic", "Lose", "x", LoseMovie, sizeof(LoseMovie), buffer);
+	WWGetPrivateProfileString("Basic", "Action", "x", ActionMovie, sizeof(ActionMovie), buffer);
+
+	/*
+	**	Fetch the transition theme for this scenario.
+	*/
+	TransitTheme = THEME_NONE;
+	WWGetPrivateProfileString("Basic", "Theme", "No Theme", MovieThemeName, sizeof(MovieThemeName), buffer);
+	//TransitTheme = Theme.From_Name(buf);
+
+	/*
+	**	Return with flag saying that the scenario file was read.
+	*/
+	ScenarioInit--;
+	return(true);
+}
+
 
 
 /***********************************************************************************************
@@ -654,6 +1278,9 @@ void Write_Scenario_Ini(char *root)
 	WWWritePrivateProfileString("Basic", "Intro", IntroMovie, buffer);
 	WWWritePrivateProfileString("Basic", "Brief", BriefMovie, buffer);
 	WWWritePrivateProfileString("Basic", "Win", WinMovie, buffer);
+	WWWritePrivateProfileString("Basic", "Win2", WinMovie, buffer);
+	WWWritePrivateProfileString("Basic", "Win3", WinMovie, buffer);
+	WWWritePrivateProfileString("Basic", "Win4", WinMovie, buffer);
 	WWWritePrivateProfileString("Basic", "Lose", LoseMovie, buffer);
 	WWWritePrivateProfileString("Basic", "Action", ActionMovie, buffer);
 	WWWritePrivateProfileString("Basic", "Player", PlayerPtr->Class->IniName, buffer);
@@ -729,15 +1356,11 @@ static void Assign_Houses(void)
 	HousesType pref_house;
 	HouseClass *housep;
 	bool house_used[MAX_PLAYERS];	// true = this house is in use
-	bool color_used[6];				// true = this color is in use
+	bool color_used[16];				// true = this color is in use. We have more than 6 color options now, so bumped this to 16. ST - 6/19/2019 5:18PM
 	int i,j;
 	PlayerColorType color;
 	HousesType house2;
 	HouseClass *housep2;
-
-char wibble [256];
-sprintf (wibble, "C&C95 - In 'Assign_Houses'. Number of players:%d\n",MPlayerCount);
-CCDebugString (wibble);
 
 	/*
 	**	Init the 'used' flag for all houses & colors to 0
@@ -745,7 +1368,7 @@ CCDebugString (wibble);
 	for (i = 0; i < MAX_PLAYERS; i++) {
 		house_used[i] = false;
 	}
-	for (i = 0; i < 6; i++) {
+	for (i = 0; i < 16; i++) {
 		color_used[i] = false;
 	}
 
@@ -877,6 +1500,7 @@ static void Remove_AI_Players(void)
 	}
 }
 
+#define USE_GLYPHX_START_LOCATIONS 1
 
 /***********************************************************************************************
  * Create_Units -- Creates infantry & units, for non-base multiplayer                          *
@@ -923,6 +1547,24 @@ static void Remove_AI_Players(void)
  * HISTORY:                                                                                    *
  *   06/09/1995 BRR : Created.                                                                 *
  *=============================================================================================*/
+static int ReserveInfantryIndex = 0;
+static void Reserve_Infantry()
+{
+	if (Infantry.Count() == Infantry.Length()) {
+		delete Infantry.Ptr(ReserveInfantryIndex);
+		ReserveInfantryIndex = (ReserveInfantryIndex + 1) % Infantry.Length();
+	}
+}
+
+static int ReserveUnitIndex = 0;
+static void Reserve_Unit()
+{
+	if (Units.Count() == Units.Length()) {
+		delete Units.Ptr(ReserveUnitIndex);
+		ReserveUnitIndex = (ReserveUnitIndex + 1) % Units.Length();
+	}
+}
+
 static void Create_Units(void)
 {
 	enum {
@@ -966,14 +1608,14 @@ static void Create_Units(void)
 	int tot_infantry;											// total # infantry to create
 
 	CELL waypts[26];
-	CELL sorted_waypts[26];
+//	CELL sorted_waypts[26];
 	int num_waypts;
 
 	HousesType h;			// house loop counter
 	HouseClass *hptr;		// ptr to house being processed
 
 	CELL centroid;			// centroid of this house's stuff
-	int try_count;			// # times we've tried to select a centroid
+//	int try_count;			// # times we've tried to select a centroid
 	CELL centerpt;			// centroid for a category of objects, as a CELL
 
 	int u_limit;			// last allowable index of units for this BuildLevel
@@ -982,15 +1624,17 @@ static void Create_Units(void)
 	int i,j,k;				// loop counters
 	int scaleval;			// value to scale # units or infantry
 
+	ReserveInfantryIndex = ReserveUnitIndex = 0;
+
 	/*------------------------------------------------------------------------
 	For the current BuildLevel, find the max allowable index into the tables
 	------------------------------------------------------------------------*/
 	for (i = 0; i < NUM_UNIT_CATEGORIES; i++) {
-		if (BuildLevel >= utable[i].MinLevel)
+		if (BuildLevel >= (unsigned)utable[i].MinLevel)
 			u_limit = i;
 	}
 	for (i = 0; i < NUM_INFANTRY_CATEGORIES; i++) {
-		if (BuildLevel >= utable[i].MinLevel)
+		if (BuildLevel >= (unsigned)utable[i].MinLevel)
 			i_limit = i;
 	}
 
@@ -1060,7 +1704,9 @@ static void Create_Units(void)
 	/*........................................................................
 	Now sort the 'waypts' array
 	........................................................................*/
-	Sort_Cells (waypts, num_waypts, sorted_waypts);
+#ifndef USE_GLYPHX_START_LOCATIONS
+	//Sort_Cells (waypts, num_waypts, sorted_waypts);
+#endif
 
 	/*------------------------------------------------------------------------
 	Loop through all houses.  Computer-controlled houses, with MPlayerBases
@@ -1075,6 +1721,19 @@ static void Create_Units(void)
 		hptr = HouseClass::As_Pointer(h);
 		if (!hptr)
 			continue;
+
+#ifdef USE_GLYPHX_START_LOCATIONS
+		/*
+		** New code that respects the start locations passed in from GlyphX.
+		**
+		** ST - 1/8/2020 3:39PM
+		*/
+		centroid = waypts[hptr->StartLocationOverride];
+
+#else // USE_GLYPHX_START_LOCATIONS
+		/*
+		** Original start position logic.
+		*/
 
 		/*.....................................................................
 		Pick a random waypoint; if the chosen waypoint isn't valid, try again.
@@ -1103,6 +1762,7 @@ static void Create_Units(void)
 				break;
 			}
 		}
+#endif // USE_GLYPHX_START_LOCATIONS
 
 		/*---------------------------------------------------------------------
 		If Bases are ON, human & computer houses are treated differently
@@ -1116,6 +1776,8 @@ static void Create_Units(void)
 			..................................................................*/
 			if (hptr->IsHuman) {
 				scaleval = 1;
+
+#ifndef USE_RA_AI           // Moved to below. ST - 7/25/2019 11:21AM
 				obj = new UnitClass (UNIT_MCV, h);
 				if (!obj->Unlimbo(Cell_Coord(centroid),DIR_N)) {
 					if (!Scan_Place_Object(obj, centroid)) {
@@ -1130,6 +1792,7 @@ static void Create_Units(void)
 						hptr->Flag_Attach((UnitClass *)obj,true);
 					}
 				}
+#endif //USE_RA_AI
 			} else {
 
 				/*..................................................................
@@ -1137,11 +1800,17 @@ static void Create_Units(void)
 				  - Set 'scaleval' to 3
 				  - Create a Mobile HQ for capture-the-flag mode
 				..................................................................*/
-				scaleval = 3 / (MPlayerMax - MPlayerCount);
-				if (scaleval==0) {
-					scaleval = 1;
-				}
+				// Added fix for divide by zero. ST - 6/26/2019 10:40AM
+				int ai_player_count = MPlayerMax - MPlayerCount;
+				//scaleval = 3 / (MPlayerMax - MPlayerCount);
+				//scaleval = max(ai_player_count, 1);
+				scaleval = 1;		//Set to 1 since EA QA can't beat skirmish with scaleval set higher.
+				
+				//if (scaleval==0) {
+				//	scaleval = 1;
+				//}
 
+#ifndef USE_RA_AI           // Give the AI an MCV below. ST - 7/25/2019 11:22AM
 				if (Special.IsCaptureTheFlag) {
 					obj = new UnitClass (UNIT_MHQ, h);
 					if (!obj->Unlimbo(Cell_Coord(centroid),DIR_N)) {
@@ -1153,7 +1822,31 @@ static void Create_Units(void)
 					hptr->FlagHome = 0;					// turn house's flag off
 					hptr->FlagLocation = 0;
 				}
+#endif //USE_RA_AI
 			}
+
+#ifdef USE_RA_AI
+			/*
+			** Moved HQ code down here, so the AI player gets one too. ST - 7/25/2019 11:21AM
+			*/
+			Reserve_Unit();
+			obj = new UnitClass (UNIT_MCV, h);
+			if (!obj->Unlimbo(Cell_Coord(centroid),DIR_N)) {
+				if (!Scan_Place_Object(obj, centroid)) {
+					delete obj;
+					obj = NULL;
+				}
+			}
+			if (obj) {
+				hptr->FlagHome = 0;
+				hptr->FlagLocation = 0;
+				if (Special.IsCaptureTheFlag) {
+					hptr->Flag_Attach((UnitClass *)obj,true);
+				}
+			}
+#endif //USE_RA_AI
+
+
 		} else {
 
 			/*---------------------------------------------------------------------
@@ -1162,6 +1855,7 @@ static void Create_Units(void)
 			---------------------------------------------------------------------*/
 			scaleval = 1;
 			if (Special.IsCaptureTheFlag) {
+				Reserve_Unit();
 				obj = new UnitClass (UNIT_MHQ, h);
 				obj->Unlimbo(Cell_Coord(centroid),DIR_N);
 				hptr->FlagHome = 0;					// turn house's flag off
@@ -1192,12 +1886,20 @@ static void Create_Units(void)
 				...............................................................*/
 				if (hptr->ActLike == HOUSE_GOOD) {
 					for (k = 0; k < utable[i].GDICount; k++) {
+						Reserve_Unit();
 						obj = new UnitClass (utable[i].GDIType, h);
 						if (!Scan_Place_Object(obj, centerpt)) {
 							delete obj;
 						} else {
+							
+							/*
+							** Don't use MISSION_TIMED_HUNT since it can trigger blitz behavior. ST - 2/28/2020 10:51AM
+							*/
+							//if (!hptr->IsHuman) {
+							//	obj->Set_Mission(MISSION_TIMED_HUNT);
+							//}
 							if (!hptr->IsHuman) {
-								obj->Set_Mission(MISSION_TIMED_HUNT);
+								obj->Set_Mission(MISSION_GUARD_AREA);
 							}
 						}
 					}
@@ -1207,12 +1909,19 @@ static void Create_Units(void)
 					Create a NOD unit
 					...............................................................*/
 					for (k = 0; k < utable[i].NODCount; k++) {
+						Reserve_Unit();
 						obj = new UnitClass (utable[i].NODType, h);
 						if (!Scan_Place_Object(obj, centerpt)) {
 							delete obj;
 						} else {
+							/*
+							** Don't use MISSION_TIMED_HUNT since it can trigger blitz behavior. ST - 2/28/2020 10:51AM
+							*/
+							//if (!hptr->IsHuman) {
+							//	obj->Set_Mission(MISSION_TIMED_HUNT);
+							//}
 							if (!hptr->IsHuman) {
-								obj->Set_Mission(MISSION_TIMED_HUNT);
+								obj->Set_Mission(MISSION_GUARD_AREA);
 							}
 						}
 					}
@@ -1240,12 +1949,19 @@ static void Create_Units(void)
 				...............................................................*/
 				if (hptr->ActLike == HOUSE_GOOD) {
 					for (k = 0; k < itable[i].GDICount; k++) {
+						Reserve_Infantry();
 						obj = new InfantryClass (itable[i].GDIType, h);
 						if (!Scan_Place_Object(obj, centerpt)) {
 							delete obj;
 						} else {
+							/*
+							** Don't use MISSION_TIMED_HUNT since it can trigger blitz behavior. ST - 2/28/2020 10:51AM
+							*/
+							//if (!hptr->IsHuman) {
+							//	obj->Set_Mission(MISSION_TIMED_HUNT);
+							//}
 							if (!hptr->IsHuman) {
-								obj->Set_Mission(MISSION_TIMED_HUNT);
+								obj->Set_Mission(MISSION_GUARD_AREA);
 							}
 						}
 					}
@@ -1255,12 +1971,19 @@ static void Create_Units(void)
 					Create NOD infantry
 					...............................................................*/
 					for (k = 0; k < itable[i].NODCount; k++) {
+						Reserve_Infantry();
 						obj = new InfantryClass (itable[i].NODType, h);
 						if (!Scan_Place_Object(obj, centerpt)) {
 							delete obj;
 						} else {
+							/*
+							** Don't use MISSION_TIMED_HUNT since it can trigger blitz behavior. ST - 2/28/2020 10:51AM
+							*/
+							//if (!hptr->IsHuman) {
+							//	obj->Set_Mission(MISSION_TIMED_HUNT);
+							//}
 							if (!hptr->IsHuman) {
-								obj->Set_Mission(MISSION_TIMED_HUNT);
+								obj->Set_Mission(MISSION_GUARD_AREA);
 							}
 						}
 					}

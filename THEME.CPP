@@ -478,7 +478,7 @@ bool ThemeClass::Is_Allowed(ThemeType index) const
 //		(index == THEME_MAP1 && ScenarioInit) ||
 		((Special.IsVariation && _themes[index].Variation && index != THEME_WIN1) &&
 #ifndef DEMO
-		(GameToPlay != GAME_NORMAL || _themes[index].Scenario <= Scenario) &&
+		(GameToPlay != GAME_NORMAL || _themes[index].Scenario <= (int)Scenario) &&
 #endif
 		(index != THEME_J1 || Special.IsJurassic))));
 }
@@ -510,7 +510,8 @@ ThemeType ThemeClass::From_Name(char const * name)
 		**	First search for an exact name match with the filename
 		**	of the theme. This is guaranteed to be unique.
 		*/
-		for (ThemeType theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
+		ThemeType theme;
+		for (theme = THEME_FIRST; theme < THEME_COUNT; theme++) {
 			if (stricmp(_themes[theme].Name, name) == 0) {
 				return(theme);
 			}

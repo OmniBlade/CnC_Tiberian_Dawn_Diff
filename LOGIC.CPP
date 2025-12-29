@@ -77,20 +77,20 @@ void LogicClass::Debug_Dump(MonoClass *mono) const
 
 	mono->Set_Cursor(21, 9);
 	mono->Print(
-		"ÚÄÄÄÄÄÄÄÄÄÄÂÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿\r"
-		"³Units.....³   ³Frame Rate:      Avg:      Frame:        ³\r"
-		"³Infantry..³   ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´\r"
-		"³Aircraft..³   ³                                         ³\r"
-		"³Buildings.³   ³                                         ³\r"
-		"³Terrain...³   Ã                                         ´\r"
-		"³Bullets...³   ³                                         ³\r"
-		"³Anims.....³   ³                                         ³\r"
-		"³Teams.....³   Ã                                        Ä´\r"
-		"³Triggers..³   ³                                         ³\r"
-		"³Factories.³   ³                                         ³\r"
-		"³          ³   Ã                                         ´\r"
-		"³          ³   ³                                         ³\r"
-		"ÀÄÄÄÄÄÄÄÄÄÄÁÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄ´Spare CPU TimeÃÄÄÄÄÄÄÄÄÄÄÄÄÙ\r");
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿\r"
+		"ï¿½Units.....ï¿½   ï¿½Frame Rate:      Avg:      Frame:        ï¿½\r"
+		"ï¿½Infantry..ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\r"
+		"ï¿½Aircraft..ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½Buildings.ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½Terrain...ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½Bullets...ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½Anims.....ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½Teams.....ï¿½   ï¿½                                        Ä´\r"
+		"ï¿½Triggers..ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½Factories.ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½          ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½          ï¿½   ï¿½                                         ï¿½\r"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´Spare CPU Timeï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\r");
 
 	_framecounter++;
 	mono->Set_Cursor(70, 10);mono->Printf("%ld", Frame);
@@ -129,7 +129,7 @@ void LogicClass::Debug_Dump(MonoClass *mono) const
 	*/
 	for (int column = 0; column < RECORDCOUNT; column++) {
 		for (int row = 1; row < RECORDHEIGHT; row += 2) {
-			static char _barchar[4] = {' ', 220, 0, 219};
+			static unsigned char _barchar[4] = {' ', 220, 0, 219};
 			char str[2];
 			int index = 0;
 
@@ -193,6 +193,7 @@ void LogicClass::AI(void)
 	*/
 	for (index = 0; index < Count(); index++) {
 		ObjectClass * obj = (*this)[index];
+		int count = Count();
 
 		obj->AI();
 
@@ -200,9 +201,9 @@ void LogicClass::AI(void)
 		**	If the object was destroyed in the process of performing its AI, then
 		**	adjust the index so that no object gets skipped.
 		*/
-		if (obj != (*this)[index]) {
-//		if (!obj->IsActive) {
-			index--;
+		int count_diff = Count() - count;
+		if (count_diff < 0) {
+			index += count_diff;
 		}
 	}
 
@@ -243,6 +244,13 @@ void LogicClass::AI(void)
 
 //	Heap_Dump_Check( "After Object AI 2" );
 
+#ifdef USE_RA_AI
+	//
+	// Added for RA AI in TD. ST - 7/26/2019 10:56AM
+	//
+	HouseClass::Recalc_Attributes();
+#endif // USE_RA_AI
+
 	/*
 	**	Map related logic is performed.
 	*/
@@ -259,6 +267,42 @@ void LogicClass::AI(void)
 
 //	Heap_Dump_Check( "After Factory AI" );
 
+#if (1)
+	/*
+	** Changed integrated from RA to only call AI on the houses that need it. Without this change, AI houses immediately
+	** become paranoid at the start of a multiplayer match
+	** ST - 10/30/2019 11:15AM
+	*/
+	if (GameToPlay != GAME_NORMAL) {
+		for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+			HouseClass * hptr = HouseClass::As_Pointer(house);
+			if (hptr && hptr->IsActive) {
+				hptr->AI();
+			}
+		}
+
+		HouseClass* neutral_house = HouseClass::As_Pointer(HOUSE_NEUTRAL);
+		if (neutral_house && neutral_house->IsActive) {
+			neutral_house->AI();
+		}
+
+		HouseClass* jp_house = HouseClass::As_Pointer(HOUSE_JP);
+		if (jp_house && jp_house->IsActive) {
+			jp_house->AI();
+		}
+
+	} else {
+		
+		for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
+			HouseClass * hptr = HouseClass::As_Pointer(house);
+			if (hptr && hptr->IsActive) {
+				hptr->AI();
+			}
+		}
+	}
+
+
+#else
 	/*
 	**	House processing is performed.
 	*/
@@ -268,8 +312,34 @@ void LogicClass::AI(void)
 			hptr->AI();
 		}
 	}
+#endif
 
 //	Heap_Dump_Check( "After House AI" );
 }
 
+
+
+
+
+
+/***********************************************************************************************
+ * LogicClass::Clear_Recently_Created_Bits -- Clear out the indicators that objects were       *
+ *                                            recently created                                 *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   8/19/2019 5:47PM ST : Created.                                                            *
+ *=============================================================================================*/
+void LogicClass::Clear_Recently_Created_Bits(void)
+{
+	for (int index = 0; index < Count(); index++) {
+		ObjectClass * obj = (*this)[index];
+		obj->IsRecentlyCreated = false;
+	}
+}
 

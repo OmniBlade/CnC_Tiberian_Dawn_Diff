@@ -96,7 +96,6 @@
  *=============================================================================================*/
 FootClass::FootClass(void) : Speed(0)
 {
-	ArchiveTarget = TARGET_NONE;
 	IsDriving = false;
 	IsInitiated = false;
 	IsPlanningToLook = false;
@@ -161,7 +160,6 @@ FootClass::FootClass(HousesType house) :
 			TechnoClass(house),
 			Speed(0)
 {
-	ArchiveTarget = TARGET_NONE;
 	Member = 0;
 	Team = 0;
 	Path[0] = FACING_NONE;
@@ -310,14 +308,20 @@ bool FootClass::Mark(MarkType mark)
 		/*
 		**	Inform the map of the refresh, occupation, and overlap
 		**	request.
+		**	Special case is fixed-wing aircraft, which are never placed
+		**	or picked up since they can never land.
 		*/
 		switch (mark) {
 			case MARK_UP:
+				if (What_Am_I() != RTTI_AIRCRAFT || !((AircraftClass*)this)->Class->IsFixedWing) {
 				Map.Pick_Up(cell, this);
+				}
 				break;
 
 			case MARK_DOWN:
+				if (What_Am_I() != RTTI_AIRCRAFT || !((AircraftClass*)this)->Class->IsFixedWing) {
 				Map.Place_Down(cell, this);
+				}
 				break;
 
 			default:
@@ -952,8 +956,10 @@ void FootClass::Approach_Target(void)
 			/*
 			**	If a suitable intermediate location was found, then head toward it.
 			**	Otherwise, head toward the enemy unit directly.
+			**	Infantry always head towards the target since they can enter a cell
+			**	in range, but still not be able to hit the target if the spot is out of range.
 			*/
-			if (found) {
+			if (found && What_Am_I() != RTTI_INFANTRY) {
 				Assign_Destination(::As_Target(trycell));
 			} else {
 				Assign_Destination(TarCom);
@@ -996,6 +1002,20 @@ int FootClass::Mission_Guard_Area(void)
 	}
 
 	/*
+	**	Ensure units aren't trying to guard cells off the map.
+	*/
+	if (Target_Legal(NavCom) && Is_Target_Cell(NavCom)) {
+		CELL cell = As_Cell(NavCom);
+		int x = Cell_X(cell);
+		int y = Cell_Y(cell);
+		if (x < Map.MapCellX || y < Map.MapCellY || x >= (Map.MapCellX + Map.MapCellWidth) || y >= (Map.MapCellY + Map.MapCellHeight)) {
+			Assign_Target(TARGET_NONE);
+			Assign_Destination(TARGET_NONE);
+			ArchiveTarget = ::As_Target(Coord_Cell(Coord));
+		}
+	}
+
+	/*
 	**	Make sure that the unit has not strayed too far from the home position.
 	**	If it has, then race back to it.
 	*/
@@ -1011,6 +1031,7 @@ int FootClass::Mission_Guard_Area(void)
 		Target_Something_Nearby(THREAT_AREA);
 		Coord = old;
 		if (Target_Legal(TarCom)) return(1);
+		Random_Animate();
 	} else {
 		Approach_Target();
 	}
@@ -1263,7 +1284,7 @@ void FootClass::Active_Click_With(ActionType action, ObjectClass * object)
 			break;
 
 		case ACTION_ENTER:
-			if (Can_Player_Move() && object && object->Is_Techno() && !((RadioClass *)object)->In_Radio_Contact()) {
+			if (Can_Player_Move() && object && object->Is_Techno() /*&& !((RadioClass *)object)->In_Radio_Contact()*/) {
 				Player_Assign_Mission(MISSION_ENTER, TARGET_NONE, object->As_Target());
 			}
 			break;
@@ -1285,6 +1306,10 @@ void FootClass::Active_Click_With(ActionType action, ObjectClass * object)
 			if (Can_Player_Move()) {
 				Player_Assign_Mission(MISSION_MOVE, TARGET_NONE, object->As_Target());
 			}
+			break;
+
+		case ACTION_NO_DEPLOY:
+			Speak(VOX_DEPLOY);
 			break;
 
 		default:
@@ -1320,12 +1345,13 @@ void FootClass::Active_Click_With(ActionType action, CELL cell)
 		case ACTION_MOVE:
 			if (AllowVoice) {
 				COORDINATE coord = Map.Pixel_To_Coord(Get_Mouse_X(), Get_Mouse_Y());
-				OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord));
+				OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, 1 << PlayerPtr->Class->House));
 			}
 			// Fall into next case.
 
 		case ACTION_NOMOVE:
-			if (What_Am_I() != RTTI_AIRCRAFT || Map[cell].IsVisible) {
+			//using function for IsVisible so we have different results for different players - JAS 2019/09/30
+			if (What_Am_I() != RTTI_AIRCRAFT || Map[cell].Is_Visible(PlayerPtr)) {
 				Player_Assign_Mission(MISSION_MOVE, TARGET_NONE, ::As_Target(cell));
 			}
 			break;
@@ -1333,6 +1359,14 @@ void FootClass::Active_Click_With(ActionType action, CELL cell)
 		case ACTION_ATTACK:
 			Player_Assign_Mission(MISSION_ATTACK, ::As_Target(cell));
 			break;
+
+		// MBL 05.15.2020 - Adding support for CTRL+ALT clicking the ground to have units move to an area and guard it
+		case ACTION_GUARD_AREA:
+			if (Can_Player_Fire() && Can_Player_Move()) {
+				Player_Assign_Mission(MISSION_GUARD_AREA, ::As_Target(cell));
+			}
+			break;
+		// END MBL 05.15.2020 
 	}
 }
 
@@ -1386,13 +1420,17 @@ void FootClass::Per_Cell_Process(bool center)
 
 		/*
 		**	Shorten the path if the target is now within weapon range of this
-		**	unit and this unit is on an attack type mission.
+		**	unit and this unit is on an attack type mission. But only if the target
+		**	is slow enough for leading to make sense.
 		*/
 		if (What_Am_I() != RTTI_UNIT || *((UnitClass *)this) != UNIT_GUNBOAT) {
 			bool inrange = In_Range(TarCom);
 			TechnoClass const * techno = As_Techno(TarCom);
 			if (techno && techno->What_Am_I() != RTTI_BUILDING) {
-				inrange = In_Range(((FootClass const *)techno)->Likely_Coord());
+				FootClass const * foot = (FootClass const *)techno;
+				MPHType speed = ((TechnoTypeClass const &)techno->Class_Of()).MaxSpeed;
+				COORDINATE rangecoord = (speed > MPH_SLOW) ? foot->Likely_Coord() : foot->Target_Coord();
+				inrange = In_Range(rangecoord);
 			}
 
 			if (Target_Legal(TarCom) && (Mission == MISSION_RESCUE || Mission == MISSION_GUARD_AREA || Mission == MISSION_ATTACK || Mission == MISSION_HUNT) && inrange) {
@@ -1409,6 +1447,8 @@ void FootClass::Per_Cell_Process(bool center)
 			trigger->Spring(EVENT_PLAYER_ENTERED, Coord_Cell(Coord));
 		}
 //	}
+
+	Map[Coord_Cell(Coord)].Goodie_Check(this, true);
 
 	TechnoClass::Per_Cell_Process(center);
 }
@@ -1487,6 +1527,18 @@ RadioMessageType FootClass::Receive_Message(RadioClass * from, RadioMessageType 
 	switch (message) {
 
 		/*
+		**	Answers if this object is located on top of a service depot.
+		*/
+		case RADIO_ON_DEPOT:
+			if (Map[Coord_Cell(Center_Coord())].Cell_Building() != NULL) {
+				BuildingClass const * building = Map[Coord_Cell(Center_Coord())].Cell_Building();
+				if (*building == STRUCT_REPAIR) {
+					return(RADIO_ROGER);
+				}
+			}
+			return(RADIO_NEGATIVE);
+
+		/*
 		**	Intercept the repair request and if this object is moving, then no repair
 		**	is possible.
 		*/
@@ -1503,6 +1555,16 @@ RadioMessageType FootClass::Receive_Message(RadioClass * from, RadioMessageType 
 				if (NavCom == Contact_With_Whom()->As_Target()) {
 					Assign_Destination(TARGET_NONE);
 				}
+			}
+			if (Mission == MISSION_SLEEP) {
+				Assign_Mission(MISSION_GUARD);
+				Commence();
+			}
+			if (Mission == MISSION_ENTER) {
+				Assign_Mission(MISSION_GUARD);
+			}
+			if (!IsRotating && !Target_Legal(NavCom)) {
+				Scatter(0, true, true);
 			}
 			break;
 
@@ -1568,38 +1630,51 @@ RadioMessageType FootClass::Receive_Message(RadioClass * from, RadioMessageType 
 int FootClass::Mission_Enter(void)
 {
 	/*
-	**	If radio contact has not yet been established with the transport, try to
-	**	establish contact now.
+	**	Find out who to coordinate with. If in radio contact, then this the transporter is
+	**	defined. If not in radio contact, then try the archive target value to see if that
+	**	is suitable.
 	*/
-	if (!In_Radio_Contact()) {
-		TechnoClass * techno = As_Techno(ArchiveTarget);
-		if (!techno) techno = As_Techno(NavCom);
-		if (techno) {
+	TechnoClass * contact = Contact_With_Whom();
+	if (contact == NULL) {
+		contact = As_Techno(ArchiveTarget);
+	}
+	if (contact == NULL) {
+		contact = As_Techno(NavCom);
+	}
 
 			/*
-			**	If the transport is already in radio contact, do nothing. Try to
-			**	establish radio contact later.
+	**	If in contact, then let the transporter handle the movement coordination.
+	*/
+	if (contact != NULL) {
+
+		/*
+		**	If the transport says to "bug off", then abort the enter mission. The transport may
+		**	likely say all is 'ok' with the "RADIO ROGER", then try again later.
 			*/
-			if (Transmit_Message(RADIO_HELLO, techno) != RADIO_ROGER) {
-				ArchiveTarget = TARGET_NONE;
-				Enter_Idle_Mode();
-			} else {
-				Assign_Destination(TARGET_NONE);
-			}
-		} else {
-			ArchiveTarget = TARGET_NONE;
+		if (Transmit_Message(RADIO_DOCKING, contact) != RADIO_ROGER && !IsTethered) {
+			Transmit_Message(RADIO_OVER_OUT);
 			Enter_Idle_Mode();
 		}
 
 	} else {
 
 		/*
-		**	Since radio contact exists with the transport, maintain a dialogue so that
-		**	the transport can give proper instructions to the passenger.
+		**	Since there is no potential object to enter, then abort this
+		**	mission with some default standby mission.
 		*/
-		if (Transmit_Message(RADIO_DOCKING) != RADIO_ROGER) {
-			Transmit_Message(RADIO_OVER_OUT);
+		if (MissionQueue == MISSION_NONE) {
+			/*
+			**	If this is a harvester, then return to harvesting.
+			**	Set a hacky target so we know to skip to the proper state.
+			*/
+			if (What_Am_I() == RTTI_UNIT && ((UnitClass*)this)->Class->IsToHarvest) {
+				Assign_Mission(MISSION_HARVEST);
+				Assign_Target(As_Target());
+				Assign_Destination(TARGET_NONE);
+			} else {
+				ArchiveTarget = TARGET_NONE;
 			Enter_Idle_Mode();
+			}
 		}
 	}
 	return(TICKS_PER_SECOND/2);
@@ -1750,25 +1825,36 @@ int FootClass::Rescue_Mission(TARGET tarcom)
  *=============================================================================================*/
 void FootClass::Death_Announcement(TechnoClass const * source) const
 {
-	if (IsDiscoveredByPlayer || IsOwnedByPlayer) {
+	// Changed for multiplayer. ST - 3/13/2019 5:36PM
+	if ((GameToPlay == GAME_GLYPHX_MULTIPLAYER && House->IsHuman) || (GameToPlay != GAME_GLYPHX_MULTIPLAYER && Is_Discovered_By_Player() || Is_Owned_By_Player())) { // ST
+		//if (Is_Discovered_By_Player() || Is_Owned_By_Player()) {
+		//if (IsDiscoveredByPlayer || IsOwnedByPlayer) {
 		if (!source || source->What_Am_I() != RTTI_INFANTRY || *((InfantryClass const *)source) != INFANTRY_RAMBO) {
 			if (What_Am_I() == RTTI_INFANTRY && ((InfantryTypeClass const &)Class_Of()).IsCivilian && !((InfantryClass *)this)->IsTechnician) {
-				if (Options.IsDeathAnnounce) Speak(VOX_DEAD_CIV);
-			} else {
+				// if (Options.IsDeathAnnounce) Speak(VOX_DEAD_CIV); // MBL 02.06.2020
+				if (Options.IsDeathAnnounce) Speak(VOX_DEAD_CIV, House, Center_Coord());
+			} 
+			else {
 				if (House != PlayerPtr && GameToPlay != GAME_NORMAL) {
-					if (Options.IsDeathAnnounce) Speak(VOX_ENEMY_UNIT);
-				} else {
-					if (House == PlayerPtr || Options.IsDeathAnnounce) {
-						if (!Options.IsDeathAnnounce) {
-							Speak(VOX_UNIT_LOST);
-						} else {
+					// if (Options.IsDeathAnnounce) Speak(VOX_ENEMY_UNIT); // MBL 02.06.2020
+					if (Options.IsDeathAnnounce) Speak(VOX_ENEMY_UNIT, House);
+				} 
+				else {
+					if (((GameToPlay == GAME_GLYPHX_MULTIPLAYER && House->IsHuman) || House == PlayerPtr) || Options.IsDeathAnnounce) { // ST
+						if (!Options.IsDeathAnnounce) { // MBL 02.06.2020
+							// Speak(VOX_UNIT_LOST);
+							Speak(VOX_UNIT_LOST, House, Center_Coord());
+						} 
+						else {
 							switch (House->ActLike) {
 								case HOUSE_GOOD:
-									Speak(VOX_DEAD_GDI);
+									// Speak(VOX_DEAD_GDI); // MBL 02.06.2020
+									Speak(VOX_DEAD_GDI, House, Center_Coord());
 									break;
 
 								case HOUSE_BAD:
-									Speak(VOX_DEAD_NOD);
+									// Speak(VOX_DEAD_NOD); // MBL 02.06.2020
+									 Speak(VOX_DEAD_NOD, House, Center_Coord());
 									break;
 
 								default:
@@ -1985,7 +2071,7 @@ void FootClass::Sell_Back(int control)
 		House->Refund_Money(Refund_Amount());
 		Stun();
 		Limbo();
-		delete this;
+		Delete_This();
 	}
 }
 

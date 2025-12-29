@@ -86,7 +86,7 @@ void Keyboard_Process(KeyNumType & input);
 #ifndef DEMO
 static void Message_Input(KeyNumType &input);
 #endif
-static bool Color_Cycle(void);
+bool Color_Cycle(void);
 bool Map_Edit_Loop(void);
 void Trap_Object(void);
 
@@ -155,6 +155,10 @@ void Main_Game(int argc, char *argv[])
 	**		until they indicate that the user wants to exit the scenario.
 	*/
 	while (Select_Game(fade)) {
+		
+		if (RunningAsDLL) {
+			return;
+		}
 		ScenarioInit = 0;		// Kludge.
 //		Theme.Queue_Song(THEME_PICK_ANOTHER);
 
@@ -335,7 +339,8 @@ void Main_Game(int argc, char *argv[])
 			switch (GameToPlay){
 				case GAME_NULL_MODEM:
 				case GAME_MODEM:
-					Modem_Signoff();
+					//ST - 1/2/2019 4:04PM
+					//Modem_Signoff();
 					break;
 
 				case GAME_IPX:
@@ -386,7 +391,7 @@ void Main_Game(int argc, char *argv[])
 		Hide_Mouse();
 		Fade_Palette_To(BlackPalette, FADE_PALETTE_MEDIUM, NULL);
 		Load_Title_Screen("DEMOPIC.PCX", &HidPage, Palette);
-		HidPage.Blit(SeenBuff);
+		Blit_Hid_Page_To_Seen_Buff();
 		Fade_Palette_To(Palette, FADE_PALETTE_MEDIUM, NULL);
 		Clear_KeyBuffer();
 		Get_Key();
@@ -593,7 +598,7 @@ void Keyboard_Process(KeyNumType &input)
 			if (GameToPlay != GAME_NORMAL || Debug_Flag) {
 				if (CurrentObject.Count() && !PlayerPtr->IsDefeated) {
 					if (CurrentObject[0]->Owner() != PlayerPtr->Class->House) {
-						OutList.Add(EventClass(EventClass::ALLY, CurrentObject[0]->Owner()));
+						OutList.Add(EventClass(EventClass::ALLY, (int)CurrentObject[0]->Owner()));
 					}
 				}
 			}
@@ -750,12 +755,15 @@ static void Message_Input(KeyNumType &input)
 	int 					rc;
 	char 					txt[MAX_MESSAGE_LENGTH+12];
 	int 					id;
+//PG_TO_FIX
+#if (0)
 	SerialPacketType 	*serial_packet;
 	int 					i;
 	int					message_length;
 	int					sent_so_far;
 	unsigned short		magic_number;
 	unsigned short		crc;
+#endif
 	int factor			= (SeenBuff.Get_Width() == 320) ? 1 : 2;
 
 
@@ -857,6 +865,9 @@ static void Message_Input(KeyNumType &input)
 	**	Send a message
 	*/
 	if (rc==3) {
+//
+// PG_TO_FIX		  
+#if (0)		
 		/*.....................................................................
 		Store this message in our LastMessage buffer; the computer may send
 		us a version of it later.
@@ -1007,6 +1018,7 @@ static void Message_Input(KeyNumType &input)
 		**	Tell the map to completely update itself, since a message is now missing.
 		*/
 		Map.Flag_To_Redraw(true);
+#endif
 	}
 }
 #endif
@@ -1224,7 +1236,9 @@ void Call_Back(void)
 	if (GameToPlay == GAME_NULL_MODEM
 	|| ((GameToPlay == GAME_MODEM) && ModemService)){
 	//|| GameToPlay == GAME_INTERNET) {
-		NullModem.Service();
+		
+		// PG_TO_FIX
+		//NullModem.Service();
 	}
 #endif
 }
@@ -2085,6 +2099,11 @@ long MixFileHandler(VQAHandle *vqa, long action, void *buffer, long nbytes)
 }
 #endif	//(0)
 //#if (0)
+
+
+// PG_TO_FIX
+typedef void* VQAHandle;
+
 /***********************************************************************************************
  * MixFileHandler -- Handles VQ file access.                                                   *
  *                                                                                             *
@@ -2108,6 +2127,8 @@ long MixFileHandler(VQAHandle *vqa, long action, void *buffer, long nbytes)
  *=============================================================================================*/
 long MixFileHandler(VQAHandle *vqa, long action, void *buffer, long nbytes)
 {
+	return 0;;
+#if (0)
 	CCFileClass *file;
 	long        error;
 
@@ -2202,6 +2223,7 @@ long MixFileHandler(VQAHandle *vqa, long action, void *buffer, long nbytes)
 	}
 
 	return(error);
+#endif
 }
 
 //#endif	//(0)
@@ -2303,8 +2325,20 @@ extern	BOOL	InMovie;
 extern bool	VQPaletteChange;
 extern void Suspend_Audio_Thread(void);
 extern void Resume_Audio_Thread(void);
+
+//Play 
+extern void Play_Movie_GlyphX(const char * movie_name, ThemeType theme );
+
 void Play_Movie(char const * name, ThemeType theme, bool clrscrn)
 {
+#if (1)
+	if (strcmp(name, "x") == 0 || strcmp(name, "X") == 0) {
+		return;
+	}
+
+	Play_Movie_GlyphX(name, theme);
+	return;
+#else
 	/*
 	** Don't play movies in editor mode
 	*/
@@ -2445,6 +2479,7 @@ void Play_Movie(char const * name, ThemeType theme, bool clrscrn)
 		}
 		Show_Mouse();
 	}
+#endif
 }
 
 
@@ -2464,8 +2499,42 @@ void Play_Movie(char const * name, ThemeType theme, bool clrscrn)
  *=============================================================================================*/
 void Unselect_All(void)
 {
+	//while (CurrentObject.Count()) {
+	//	CurrentObject[0]->Unselect();
+	//}
+
+	//Added some error handling incase there was an issue removing the object - JAS 6/28/2019
 	while (CurrentObject.Count()) {
+
+		int count_before = CurrentObject.Count();
 		CurrentObject[0]->Unselect();
+
+		if (count_before <= CurrentObject.Count()) {
+			GlyphX_Debug_Print("Unselect_All failed to remove an object");
+			CurrentObject.Delete(CurrentObject[0]);
+		}
+	}
+	//End of change - JAS 6/28/2019
+}
+
+
+void Unselect_All_Except(ObjectClass* object)
+{
+	int index = 0;
+	while (index < CurrentObject.Count()) {
+
+		if (CurrentObject[index] == object) {
+			index++;
+			continue;
+		}
+
+		int count_before = CurrentObject.Count();
+		CurrentObject[index]->Unselect();
+
+		if (count_before <= CurrentObject.Count()) {
+			GlyphX_Debug_Print("Unselect_All failed to remove an object");
+			CurrentObject.Delete(CurrentObject[index]);
+		}
 	}
 }
 
@@ -2623,7 +2692,7 @@ void CC_Texture_Fill (void const *shapefile, int shapenum, int xpos, int ypos, i
 		/*
 		** Build frame returns a pointer now instead of the shapes length
 		*/
-		shape_size=Build_Frame(shapefile , shapenum , ShapeBuffer);
+		shape_size=Build_Frame(shapefile , shapenum , _ShapeBuffer);
 		if (Get_Last_Frame_Length() > _ShapeBufferSize) {
 			Mono_Printf("Attempt to use shape buffer for size %d buffer is only size %d", shape_size, _ShapeBufferSize);
 			Get_Key();
@@ -2660,6 +2729,57 @@ void CC_Texture_Fill (void const *shapefile, int shapenum, int xpos, int ypos, i
 
 
 
+extern void DLL_Draw_Intercept(int shape_number, int x, int y, int width, int height, int flags, ObjectClass *object, const char *shape_file_name, char override_owner, int scale);
+extern void DLL_Draw_Pip_Intercept(const ObjectClass* object, int pip);
+extern void DLL_Draw_Line_Intercept(int x, int y, int x1, int y1, unsigned char color, int frame);
+
+void CC_Draw_Shape(ObjectClass *object, void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata, void const * ghostdata, int scale, int width, int height)
+{
+	if (window == WINDOW_VIRTUAL) {
+		if (width == 0) width = Get_Build_Frame_Width(shapefile);
+		if (height == 0) height = Get_Build_Frame_Height(shapefile);
+		DLL_Draw_Intercept(shapenum, x, y, width, height, (int)flags, object, NULL, -1, scale);
+		return;
+	}
+
+	CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, fadingdata, ghostdata);
+}			  
+
+
+void CC_Draw_Shape(ObjectClass *object, const char *shape_file_name, void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata, void const * ghostdata, char override_owner)
+{
+	if (window == WINDOW_VIRTUAL) {
+		int width = Get_Build_Frame_Width(shapefile);
+		int height = Get_Build_Frame_Height(shapefile);
+		DLL_Draw_Intercept(shapenum, x, y, width, height, (int)flags, object, shape_file_name, override_owner, 0x100);
+		return;
+	}
+
+	CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, fadingdata, ghostdata);
+}			  
+
+
+void CC_Draw_Pip(ObjectClass *object, void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata, void const * ghostdata)
+{
+	if (window == WINDOW_VIRTUAL) {
+		DLL_Draw_Pip_Intercept(object, shapenum);
+		return;
+	}
+
+	CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, fadingdata, ghostdata);
+}
+
+
+void CC_Draw_Line(int x, int y, int x1, int y1, unsigned char color, int frame, WindowNumberType window)
+{
+	if (window == WINDOW_VIRTUAL) {
+		DLL_Draw_Line_Intercept(x, y, x1, y1, color, frame);
+		return;
+	}
+
+	LogicPage->Draw_Line(x, y, x1, y1, color);
+}
+
 
 /***********************************************************************************************
  * CC_Draw_Shape -- Custom draw shape handler.                                                 *
@@ -2693,7 +2813,7 @@ void CC_Texture_Fill (void const *shapefile, int shapenum, int xpos, int ypos, i
  * HISTORY:                                                                                    *
  *   02/21/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-#pragma off(unreferenced)
+//#pragma off(unreferenced)
 void CC_Draw_Shape(void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata, void const * ghostdata)
 {
 #if(TRUE)
@@ -2706,7 +2826,7 @@ void CC_Draw_Shape(void const * shapefile, int shapenum, int x, int y, WindowNum
 		/*
 		** Build frame returns a pointer now instead of the shapes length
 		*/
-		shape_size=Build_Frame(shapefile , shapenum , ShapeBuffer);
+		shape_size=Build_Frame(shapefile , shapenum , _ShapeBuffer);
 		if (Get_Last_Frame_Length() > _ShapeBufferSize) {
 			Mono_Printf("Attempt to use shape buffer for size %d buffer is only size %d", shape_size, _ShapeBufferSize);
 			Get_Key();
@@ -2714,7 +2834,7 @@ void CC_Draw_Shape(void const * shapefile, int shapenum, int x, int y, WindowNum
 
 		if (shape_size) {
 			GraphicViewPortClass draw_window(LogicPage->Get_Graphic_Buffer(),
-														WindowList[window][WINDOWX] << 3 + LogicPage->Get_XPos(),
+														(WindowList[window][WINDOWX] << 3) + LogicPage->Get_XPos(),
 														WindowList[window][WINDOWY] + LogicPage->Get_YPos(),
 														WindowList[window][WINDOWWIDTH] << 3,
 														WindowList[window][WINDOWHEIGHT]);
@@ -2949,11 +3069,13 @@ void Trap_Object(void)
  * HISTORY:                                                                                    *
  *   06/24/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void VQA_PauseAudio(void);
+void VQA_PauseAudio(void) {};
 void Check_VQ_Palette_Set(void);
 
 long VQ_Call_Back(unsigned char *, long )
 {
+// PG_TO_FIX - 1/2/2019 3:59PM
+#if (0)
 	int key = 0;
 	if (Keyboard::Check()){
 		key = Keyboard::Get();
@@ -2977,7 +3099,7 @@ long VQ_Call_Back(unsigned char *, long )
 			Check_For_Focus_Loss();
 		}
 	}
-
+#endif
 	return(false);
 }
 
@@ -3021,21 +3143,19 @@ void Handle_Team(int team, int action)
 			**	If a non team member is currently selected, then deselect all objects
 			**	before selecting this team.
 			*/
-			if (CurrentObject.Count()) {
-				switch (CurrentObject[0]->What_Am_I()) {
-					case RTTI_UNIT:
-					case RTTI_INFANTRY:
-					case RTTI_AIRCRAFT:
-						if (((FootClass *)CurrentObject[0])->Group != team) {
+			for (index = 0; index < CurrentObject.Count(); index++) {
+				ObjectClass * obj = CurrentObject[index];
+				if (obj->What_Am_I() == RTTI_UNIT || obj->What_Am_I() == RTTI_INFANTRY || obj->What_Am_I() == RTTI_AIRCRAFT) {
+					if (((FootClass *)obj)->Group != team) {
 							Unselect_All();
-						}
 						break;
+					}
 				}
 			}
 			for (index = 0; index < Units.Count(); index++) {
 				UnitClass * obj = Units.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->Group == team && obj->House == PlayerPtr) {
-					if (!obj->IsSelected) {
+					if (!obj->Is_Selected_By_Player()) {
 						obj->Select();
 						AllowVoice = false;
 					}
@@ -3044,7 +3164,7 @@ void Handle_Team(int team, int action)
 			for (index = 0; index < Infantry.Count(); index++) {
 				InfantryClass * obj = Infantry.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->Group == team && obj->House == PlayerPtr) {
-					if (!obj->IsSelected) {
+					if (!obj->Is_Selected_By_Player()) {
 						obj->Select();
 						AllowVoice = false;
 					}
@@ -3053,7 +3173,7 @@ void Handle_Team(int team, int action)
 			for (index = 0; index < Aircraft.Count(); index++) {
 				AircraftClass * obj = Aircraft.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->Group == team && obj->House == PlayerPtr) {
-					if (!obj->IsSelected) {
+					if (!obj->Is_Selected_By_Player()) {
 						obj->Select();
 						AllowVoice = false;
 					}
@@ -3076,7 +3196,7 @@ void Handle_Team(int team, int action)
 			for (index = 0; index < Units.Count(); index++) {
 				UnitClass * obj = Units.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->Group == team && obj->House == PlayerPtr) {
-					if (!obj->IsSelected) {
+					if (!obj->Is_Selected_By_Player()) {
 						obj->Select();
 						AllowVoice = false;
 					}
@@ -3085,7 +3205,7 @@ void Handle_Team(int team, int action)
 			for (index = 0; index < Infantry.Count(); index++) {
 				InfantryClass * obj = Infantry.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->Group == team && obj->House == PlayerPtr) {
-					if (!obj->IsSelected) {
+					if (!obj->Is_Selected_By_Player()) {
 						obj->Select();
 						AllowVoice = false;
 					}
@@ -3094,7 +3214,7 @@ void Handle_Team(int team, int action)
 			for (index = 0; index < Aircraft.Count(); index++) {
 				AircraftClass * obj = Aircraft.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->Group == team && obj->House == PlayerPtr) {
-					if (!obj->IsSelected) {
+					if (!obj->Is_Selected_By_Player()) {
 						obj->Select();
 						AllowVoice = false;
 					}
@@ -3110,21 +3230,21 @@ void Handle_Team(int team, int action)
 				UnitClass * obj = Units.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->House == PlayerPtr) {
 				 	if (obj->Group == team) obj->Group = -1;
-					if (obj->IsSelected) obj->Group = team;
+					if (obj->Is_Selected_By_Player()) obj->Group = team;
 				}
 			}
 			for (index = 0; index < Infantry.Count(); index++) {
 				InfantryClass * obj = Infantry.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->House == PlayerPtr) {
 				 	if (obj->Group == team) obj->Group = -1;
-					if (obj->IsSelected) obj->Group = team;
+					if (obj->Is_Selected_By_Player()) obj->Group = team;
 				}
 			}
 			for (index = 0; index < Aircraft.Count(); index++) {
 				AircraftClass * obj = Aircraft.Ptr(index);
 				if (obj && !obj->IsInLimbo && obj->House == PlayerPtr) {
 				 	if (obj->Group == team) obj->Group = -1;
-					if (obj->IsSelected) obj->Group = team;
+					if (obj->Is_Selected_By_Player()) obj->Group = team;
 				}
 			}
 			break;
@@ -3252,6 +3372,8 @@ void Heap_Dump_Check( char *string )
 
 void Dump_Heap_Pointers( void )
 {
+// ST - 1/2/2019 4:04PM
+#if (0)	
 	char *ptr, *lptr, *nptr, *cptr, *dptr, *wlptr, *nlptr, *aptr, *clptr;
 	int numallocs, numfrees, sizefree;
 	static char _freeorused[2][5] = { "FREE", "USED" };
@@ -3466,7 +3588,7 @@ void Dump_Heap_Pointers( void )
 
 		ptr = nptr;
 	}
-
+#endif
 }
 
 
@@ -3504,7 +3626,7 @@ int Get_CD_Index (int cd_drive, int timeout)
 	char		volume_name[128];
 	unsigned	filename_length;
 	unsigned	misc_dword;
-	unsigned	error_code;
+	//unsigned	error_code;
 	int		count = 0;
 
 	CountDownTimerClass timer;
@@ -3592,8 +3714,74 @@ int Get_CD_Index (int cd_drive, int timeout)
  *   07/11/1995 JLB : Created.                                                                 *
  *   05/22/1996  ST : Handles multiple CD drives / CD changers                                 *
  *=============================================================================================*/
+#pragma warning (disable : 4101)
 bool Force_CD_Available(int cd)
 {
+	
+#if (1)	//ST - 1/2/2019 5:44PM
+	
+	static int _last = -1;
+
+	if (_last != cd) {
+
+		_last = cd;
+
+		Theme.Stop();
+
+		if (MoviesMix) {
+			delete MoviesMix;
+			MoviesMix = 0;
+		}
+		if (GeneralMix) {
+			delete GeneralMix;
+			GeneralMix = 0;
+		}
+		if (ScoreMix) {
+			delete ScoreMix;
+			ScoreMix = 0;
+		}
+
+		MoviesMix = new MixFileClass("MOVIES.MIX");
+		GeneralMix = new MixFileClass("GENERAL.MIX");
+		ScoreMix = new MixFileClass("SCORES.MIX");
+#if (0)
+		switch ( cd ) {
+			case -1:
+			default:
+				MoviesMix = new MixFileClass("MOVIES.MIX");
+				GeneralMix = new MixFileClass("GENERAL.MIX");
+				ScoreMix = new MixFileClass("SCORES.MIX");
+				break;
+
+			case 0:
+				MoviesMix = new MixFileClass("GDIMOVIES.MIX");
+				GeneralMix = new MixFileClass("GENERAL.MIX");
+				ScoreMix = new MixFileClass("GDISCORES.MIX");
+				break;
+
+			case 1:
+				MoviesMix = new MixFileClass("NODMOVIES.MIX");
+				GeneralMix = new MixFileClass("GENERAL.MIX");
+				ScoreMix = new MixFileClass("NODSCORES.MIX");
+				break;
+
+			case 2:
+				MoviesMix = new MixFileClass("COVERTMOVIES.MIX");
+				GeneralMix = new MixFileClass("GENERAL.MIX");
+				ScoreMix = new MixFileClass("COVERTSCORES.MIX");
+				break;
+		}
+#endif
+		ThemeClass::Scan();
+
+	}
+
+	return true;
+
+
+
+#else
+	
 #ifndef DEMO
 	static int _last = -1;
 	int open_failed;
@@ -3804,6 +3992,7 @@ bool Force_CD_Available(int cd)
 	}
 
 	return(true);
+#endif
 }
 
 
@@ -3819,6 +4008,10 @@ bool Force_CD_Available(int cd)
  *=========================================================================*/
 unsigned long Disk_Space_Available(void)
 {
+
+	return 0x7fffffff;
+
+#if (0)
 	struct diskfree_t diskdata;
 	unsigned drive;
 
@@ -3826,6 +4019,7 @@ unsigned long Disk_Space_Available(void)
 	_dos_getdiskfree(drive, &diskdata);
 
 	return(diskdata.avail_clusters * diskdata.sectors_per_cluster * diskdata.bytes_per_sector);
+#endif
 }
 
 
@@ -3846,10 +4040,14 @@ unsigned long Disk_Space_Available(void)
  *=============================================================================================*/
 void Validate_Error(char *name)
 {
+	GlyphX_Debug_Print("Validate_Error");
+	GlyphX_Debug_Print(name);
 #ifdef CHEAT_KEYS
-	Prog_End();
+	Prog_End(NULL, true);
 	printf("%s object error!\n",name);
+	if (!RunningAsDLL) {
 	exit(0);
+	}
 #else
 	name = name;
 #endif
@@ -4010,4 +4208,53 @@ void const * Hires_Retrieve(char *name)
 int Get_Resolution_Factor(void)
 {
 	return ((SeenBuff.Get_Width() == 320) ? 0 : 1);
+}
+
+
+
+
+
+/**************************************************************************************************
+* Blit_Hid_Page_To_Seen_Buff -- Intercept for when the game refreshes the visible page
+*
+* In:   Command line
+*
+* Out:
+*
+*
+*
+* History: 1/3/2019 11:33AM - ST
+**************************************************************************************************/
+void Blit_Hid_Page_To_Seen_Buff(void)
+{
+	HidPage.Blit(SeenBuff);
+}
+
+
+/***********************************************************************************************
+ * Shake_The_Screen -- Dispatcher that shakes the screen.                                      *
+ *                                                                                             *
+ *    This routine will shake the game screen the number of shakes requested.                  *
+ *                                                                                             *
+ * INPUT:   shakes   -- The number of shakes to shake the screen.                              *
+ *          house    -- House to perform the shake for (or HOUSE_NONE if all players).         *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/04/1996 BWG : Created.                                                                 *
+ *=============================================================================================*/
+void Shake_The_Screen(int shakes, HousesType house)
+{
+	for (char h = HOUSE_FIRST; h < HOUSE_COUNT; ++h) {
+		if ((house != HOUSE_NONE) && (h != house)) {
+			continue;
+		}
+		HouseClass* hptr = HouseClass::As_Pointer((HousesType)h);
+		if ((hptr != nullptr) && hptr->IsActive && hptr->IsHuman) {
+			hptr->ScreenShakeTime = hptr->ScreenShakeTime + shakes + shakes;
+		}
+	}
 }

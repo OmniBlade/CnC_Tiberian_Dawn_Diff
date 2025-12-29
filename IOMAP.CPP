@@ -68,6 +68,7 @@
 
 #include "function.h"
 
+#pragma warning (disable : 4302)			// Truncation from pointer to TARGET
 
 /***********************************************************************************************
  * CellClass::Should_Save -- Should the cell be written to disk?                               *
@@ -92,6 +93,8 @@ bool CellClass::Should_Save(void) const
 			(Overlay != OVERLAY_NONE) ||
 			IsMapped ||
 			IsVisible ||
+			IsMappedByPlayerMask ||
+			IsVisibleByPlayerMask ||
 			IsTrigger ||
 			Flag.Composite ||
 			OccupierPtr ||
@@ -120,7 +123,7 @@ bool CellClass::Load(FileClass & file)
 	/*
 	-------------------------- Load the object data --------------------------
 	*/
-	rc = Read_Object(this, sizeof(CellClass), sizeof(CellClass), file, 0);
+	rc = Read_Object(this, sizeof(CellClass), file, false);
 
 	/*
 	------------------------ Load the trigger pointer ------------------------
@@ -218,6 +221,11 @@ void CellClass::Code_Pointers(void)
 	if (IsTrigger) {
 		CellTriggers[Cell_Number()] = (TriggerClass *)CellTriggers[Cell_Number()]->As_Target();
 	}
+
+	/*
+	------------------------ Convert flag pointer -------------------------
+	*/
+	assert(CTFFlag == NULL);
 }
 
 
@@ -241,33 +249,69 @@ void CellClass::Code_Pointers(void)
  *=============================================================================================*/
 void CellClass::Decode_Pointers(void)
 {
+	char bad[128];
+	
 	if (OccupierPtr) {
-		OccupierPtr = As_Object((TARGET)OccupierPtr);
+		OccupierPtr = As_Object((TARGET)OccupierPtr, false);
 		Check_Ptr((void *)OccupierPtr,__FILE__,__LINE__);
+
+		/*
+		** Check for bad occupier that was saved. ST - 10/3/2019 11:50AM
+		*/
+		ObjectClass * optr = Cell_Occupier();
+		if (optr->IsActive == false) {
+			CellClass *cell0 = &Map[0];
+			int cell_number = this - cell0;
+			sprintf(bad, "Found bad cell occupier in cell %d", cell_number);
+			GlyphX_Debug_Print(bad);
+			OccupierPtr = NULL;
+		}
 	}
 
 	if (Overlapper[0]) {
-		Overlapper[0] = As_Object((TARGET)Overlapper[0]);
+		Overlapper[0] = As_Object((TARGET)Overlapper[0], false);
 		Check_Ptr((void *)Overlapper[0],__FILE__,__LINE__);
 	}
 
 	if (Overlapper[1]) {
-		Overlapper[1] = As_Object((TARGET)Overlapper[1]);
+		Overlapper[1] = As_Object((TARGET)Overlapper[1], false);
 		Check_Ptr((void *)Overlapper[1],__FILE__,__LINE__);
 	}
 
 	if (Overlapper[2]) {
-		Overlapper[2] = As_Object((TARGET)Overlapper[2]);
+		Overlapper[2] = As_Object((TARGET)Overlapper[2], false);
 		Check_Ptr((void *)Overlapper[2],__FILE__,__LINE__);
 	}
+
+	/*
+	** Check for bad overlappers that were saved. ST - 10/3/2019 11:50AM
+	*/
+	for (int i=0 ; i <= 2 ; i++) {
+		if (Overlapper[i]) {
+			ObjectClass * optr = Overlapper[i];
+			if (optr->IsActive == false) {
+				CellClass *cell0 = &Map[0];
+				int cell_number = this - cell0;
+				sprintf(bad, "Found bad cell overlapper in slot %d of cell %d", i, cell_number);
+				GlyphX_Debug_Print(bad);
+				Overlapper[i] = NULL;
+			}
+		}
+	}
+
 
 	/*
 	**	Convert trigger pointer.
 	*/
 	if (IsTrigger) {
-		CellTriggers[Cell_Number()] = As_Trigger( (TARGET)CellTriggers[Cell_Number()] );
+		CellTriggers[Cell_Number()] = As_Trigger( (TARGET)CellTriggers[Cell_Number()], false );
 		Check_Ptr((void *)CellTriggers[Cell_Number()],__FILE__,__LINE__);
 	}
+
+	/*
+	**	Convert flag pointer.
+	*/
+	CTFFlag = NULL;
 }
 
 
@@ -347,7 +391,7 @@ bool MouseClass::Load(FileClass & file)
 	** Read the entire map object in.  Only read in sizeof(MouseClass), so if we're
 	** in editor mode, none of the map editor object is read in.
 	*/
-	if (!Read_Object(this, sizeof(VectorClass<CellClass>), sizeof(MouseClass), file, VTable)) {
+	if (!Read_Object(this, sizeof(MouseClass), file, true)) {
 		return(false);
 	}
 
@@ -371,7 +415,7 @@ bool MouseClass::Load(FileClass & file)
 	/*
 	------------------------------- Read cells -------------------------------
 	*/
-	for (index = 0; index < count; index++) {
+	for (index = 0; index < (int)count; index++) {
 		if (file.Read(&cell, sizeof(cell)) != sizeof(cell))
 			return(false);
 
@@ -425,6 +469,7 @@ bool MouseClass::Save(FileClass & file)
 	*/
 	count = 0;
 	for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+		
 		if ((*this)[cell].Should_Save()) {
 			if (file.Write(&cell, sizeof(cell)) != sizeof(cell))
 				return(false);
@@ -890,6 +935,23 @@ void DisplayClass::Code_Pointers(void)
 	}
 
 	/*
+	** Fix for saving game while in structure placement mode. ST - 4/15/2020 2:41PM
+	*/
+	memset(CursorShapeSave, 0, sizeof(CursorShapeSave));
+	if (CursorSize && CursorSize != CursorShapeSave) {
+
+		int save_buffer_element_size = sizeof(CursorShapeSave) / sizeof(CursorShapeSave[0]);
+		
+		int index = 0;
+
+		while (index < save_buffer_element_size - 2 && CursorSize[index] != REFRESH_EOL) {
+			CursorShapeSave[index] = CursorSize[index];
+			index++;
+		}
+		CursorShapeSave[index] = REFRESH_EOL;
+	}
+
+	/*
 	**	Chain to parent.
 	*/
 	MapClass::Code_Pointers();
@@ -924,8 +986,12 @@ void DisplayClass::Decode_Pointers(void)
 	**	either.  These have to be done as last-minute fixups.
 	*/
 	if (PendingObjectPtr) {
-		PendingObjectPtr = As_Object((TARGET)PendingObjectPtr);
+		PendingObjectPtr = As_Object((TARGET)PendingObjectPtr, false);
 		Check_Ptr((void *)PendingObjectPtr,__FILE__,__LINE__);
+	}
+
+	if (CursorSize) {
+		CursorSize = CursorShapeSave;
 	}
 
 	/*
@@ -958,6 +1024,13 @@ void DisplayClass::Decode_Pointers(void)
 void MapClass::Code_Pointers(void)
 {
 	CELL cell;
+
+	/*
+	------------------------- Destroy all flag animations --------------------
+	*/
+	for (cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+		(*this)[cell].Flag_Destroy();
+	}
 
 	/*
 	------------------------- Code the cell pointers -------------------------

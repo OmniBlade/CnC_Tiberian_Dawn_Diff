@@ -1,20 +1,17 @@
-/*
-**	Command & Conquer(tm)
-**	Copyright 2025 Electronic Arts Inc.
-**
-**	This program is free software: you can redistribute it and/or modify
-**	it under the terms of the GNU General Public License as published by
-**	the Free Software Foundation, either version 3 of the License, or
-**	(at your option) any later version.
-**
-**	This program is distributed in the hope that it will be useful,
-**	but WITHOUT ANY WARRANTY; without even the implied warranty of
-**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-**	GNU General Public License for more details.
-**
-**	You should have received a copy of the GNU General Public License
-**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
-*/
+//
+// Copyright 2020 Electronic Arts Inc.
+//
+// TiberianDawn.DLL and RedAlert.dll and corresponding source code is free 
+// software: you can redistribute it and/or modify it under the terms of 
+// the GNU General Public License as published by the Free Software Foundation, 
+// either version 3 of the License, or (at your option) any later version.
+
+// TiberianDawn.DLL and RedAlert.dll and corresponding source code is distributed 
+// in the hope that it will be useful, but with permitted additional restrictions 
+// under Section 7 of the GPL. See the GNU General Public License in LICENSE.TXT 
+// distributed with this program. You should have received a copy of the 
+// GNU General Public License along with permitted additional restrictions 
+// with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 
 /* $Header:   F:\projects\c&c\vcs\code\ipxconn.cpv   1.9   16 Oct 1995 16:50:52   JOE_BOSTIC  $ */
 /***************************************************************************
@@ -530,20 +527,20 @@ void IPXConnClass::Close_Socket(unsigned short socket)
  * HISTORY:                                                                *
  *   12/16/1994 BR : Created.                                              *
  *=========================================================================*/
-#pragma off (unreferenced)
+//#pragma off (unreferenced)
 int IPXConnClass::Send_To(char *buf, int buflen, IPXAddressClass *address,
 	NetNodeType immed)
 {
 
-	void *hdr_ptr;
-	void *buf_ptr;
-	unsigned long hdr_val;
-	unsigned long buf_val;
+	//void *hdr_ptr;
+	//void *buf_ptr;
+	//unsigned long hdr_val;
+	//unsigned long buf_val;
 	NetNumType net;
 	NetNodeType node;
 	int rc;
 
-	unsigned short target_mask;
+	//unsigned short target_mask;
 
 	unsigned char	send_address[6];
 
@@ -623,7 +620,7 @@ CCDebugString (tempbuf);
 
 
 }
-#pragma on (unreferenced)
+//#pragma on (unreferenced)
 
 /***************************************************************************
  * IPXConnClass::Broadcast -- broadcasts the given packet						*

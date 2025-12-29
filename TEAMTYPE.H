@@ -44,7 +44,7 @@
 /*
 **	TeamMissionType: the various missions that a team can have.
 */
-typedef enum TeamMissionType {
+typedef enum TeamMissionType : char  {
 	TMISSION_NONE=-1,
 	TMISSION_ATTACKBASE,				// Attack nearest enemy base.
 	TMISSION_ATTACKUNITS,			// Attack all enemy units.
@@ -246,6 +246,11 @@ class TeamTypeClass : public AbstractTypeClass
 		**	Desired # of each type of object comprising the team
 		*/
 		unsigned char DesiredNum[MAX_TEAM_CLASSCOUNT];
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[32];
 
 	private:
 		static char const * TMissions[TMISSION_COUNT];

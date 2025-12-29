@@ -1893,7 +1893,9 @@ void MapEditClass::Fatal(int txt)
 {
 	Prog_End();
 	printf("%s\n",txt);
+	if (!RunningAsDLL) {
 	exit(EXIT_FAILURE);
+	}
 }
 
 

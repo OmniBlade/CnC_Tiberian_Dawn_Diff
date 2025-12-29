@@ -45,6 +45,8 @@
 
 #include "function.h"
 
+// PG_TO_FIX
+#if (0)
 
 /***************************************************************************
  * SequencedConnClass::SequencedConnClass -- class constructor             *
@@ -559,3 +561,4 @@ printf(">>>Unqueueing Send packet #%d<<<\n",packet_hdr->PacketID);
 	return(true);
 }
 
+#endif

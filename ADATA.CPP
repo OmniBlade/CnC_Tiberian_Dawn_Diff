@@ -340,7 +340,7 @@ static AnimTypeClass const LZSmoke(
 	72,										// Loop start frame number.
 	91,										// Ending frame of loop back.
 	-1,										// Number of animation stages.
-	255,										// Number of times the animation loops.
+	127,										// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
 	ANIM_NONE
 );
@@ -937,7 +937,8 @@ static AnimTypeClass const Frag1(
 	-1,										// Number of animation stages.
 	1,											// Number of times the animation loops.
 	VOC_XPLOBIG4,							// Sound effect to play.
-	ANIM_NONE
+	ANIM_NONE,
+	29										// Virtual stages
 );
 
 static AnimTypeClass const Frag3(
@@ -961,7 +962,8 @@ static AnimTypeClass const Frag3(
 	-1,										// Number of animation stages.
 	1,											// Number of times the animation loops.
 	VOC_XPLOBIG6,							// Sound effect to play.
-	ANIM_NONE
+	ANIM_NONE,
+	29										// Virtual stages
 );
 
 static AnimTypeClass const VehHit1(
@@ -1225,6 +1227,33 @@ static AnimTypeClass const Fire3(
 	-1,										// Number of animation stages.
 	2,											// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE,
+	-1,										// Virtual stages
+	0x100,									// Virtual scale
+	ANIM_FIRE_SMALL_VIRTUAL					// Virtual anim
+);
+
+static AnimTypeClass const Fire3Virtual(
+	ANIM_FIRE_SMALL_VIRTUAL,				// Animation number.
+	"FIRE3",									// Data name of animation.
+	23,										// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	false,									// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	true,										// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	10,											// Loop start frame number.
+	21,										// Ending frame of loop back.
+	29,										// Number of animation stages.
+	2,											// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
 	ANIM_NONE
 );
 
@@ -1247,6 +1276,33 @@ static AnimTypeClass const Fire1(
 	0,											// Loop start frame number.
 	-1,										// Ending frame of loop back.
 	-1,										// Number of animation stages.
+	3,											// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE,
+	-1,										// Virtual stages
+	0x100,									// Virtual scale
+	ANIM_FIRE_MED2_VIRTUAL					// Virtual anim
+);
+
+static AnimTypeClass const Fire1Virtual(
+	ANIM_FIRE_MED2_VIRTUAL,				// Animation number.
+	"FIRE1",									// Data name of animation.
+	23,										// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	true,										// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	true,										// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	10,											// Loop start frame number.
+	21,										// Ending frame of loop back.
+	29,										// Number of animation stages.
 	3,											// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
 	ANIM_NONE
@@ -1273,7 +1329,35 @@ static AnimTypeClass const Fire4(
 	-1,										// Number of animation stages.
 	3,											// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
-	ANIM_NONE
+	ANIM_NONE,
+	-1,										// Virtual stages
+	0x100,									// Virtual scale
+	ANIM_FIRE_TINY_VIRTUAL					// Virtual anim
+);
+
+static AnimTypeClass const Fire4Virtual(
+	ANIM_FIRE_TINY_VIRTUAL,		 			// Animation number.
+	"FIRE4",									// Data name of animation.
+	7,											// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	false,									// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	true,										// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	10,											// Loop start frame number.
+	21,										// Ending frame of loop back.
+	29,										// Number of animation stages.
+	3,											// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE,
+	30										// Virtual stages
 );
 
 static AnimTypeClass const Fire2(
@@ -1295,6 +1379,33 @@ static AnimTypeClass const Fire2(
 	0,											// Loop start frame number.
 	-1,										// Ending frame of loop back.
 	-1,										// Number of animation stages.
+	3,											// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE,
+	-1,										// Virtual stages
+	0x100,									// Virtual scale
+	ANIM_FIRE_MED_VIRTUAL					// Virtual anim
+);
+
+static AnimTypeClass const Fire2Virtual(
+	ANIM_FIRE_MED_VIRTUAL,							// Animation number.
+	"FIRE2",									// Data name of animation.
+	23,										// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	true,										// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	true,										// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	10,											// Loop start frame number.
+	21,										// Ending frame of loop back.
+	29,										// Number of animation stages.
 	3,											// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
 	ANIM_NONE
@@ -1319,7 +1430,7 @@ static AnimTypeClass const OilFieldBurn(
 	33,										// Loop start frame number.
 	99,										// Ending frame of loop back.
 	66,										// Number of animation stages.
-	65535,									// Number of times the animation loops.
+	127,									// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
 	ANIM_NONE
 );
@@ -1347,7 +1458,8 @@ static AnimTypeClass const Gunfire(
 //	2,											// Number of animation stages.
 	1,											// Ending frame of loop back.
 	VOC_NONE,								// Sound effect to play.
-	ANIM_NONE
+	ANIM_NONE,
+	10										// Virtual stages
 );
 
 #ifdef NEVER
@@ -1729,7 +1841,8 @@ static AnimTypeClass const SmokeM(
 	-1,										// Number of animation stages.
 	6,											// Number of times the animation loops.
 	VOC_NONE,								// Sound effect to play.
-	ANIM_NONE
+	ANIM_NONE,
+	105										// Virtual stages
 );
 
 /*
@@ -1940,7 +2053,9 @@ static AnimTypeClass const IonCannon(
 	15,										// Number of animation stages.
 	0,											// Number of times the animation loops.
 	VOC_ION_CANNON,						// Sound effect to play.
-	ANIM_ART_EXP1
+	ANIM_ART_EXP1,
+	32,										// Virtual stages
+	0x200									// Virtual scale
 );
 
 static AnimTypeClass const AtomBomb(
@@ -1964,7 +2079,9 @@ static AnimTypeClass const AtomBomb(
 	-1,										// Number of animation stages.
 	0,											// Number of times the animation loops.
 	VOC_NUKE_EXPLODE,						// Sound effect to play.
-	ANIM_NONE
+	ANIM_NONE,
+	75,										// Virtual stages
+	0x300									// Virtual scale
 );
 static AnimTypeClass const AtomDoor(
 	ANIM_ATOM_DOOR,						// Animation number.
@@ -2246,6 +2363,81 @@ static AnimTypeClass const ChemBall(
 	ANIM_NONE
 );
 
+static AnimTypeClass const Flag(
+	ANIM_FLAG,								// Animation number.
+	"FLAGFLY",								// Data name of animation.
+	21,										// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	false,									// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	false,									// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	0,											// Loop start frame number.
+	-1,										// Ending frame of loop back.
+	-1,										// Number of animation stages.
+	-1,										// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE
+);
+
+static AnimTypeClass const Beacon(
+	ANIM_BEACON,							// Animation number.
+	"MOVEFLSH",								// Data name of animation.
+	21,										// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	false,									// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	false,									// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	0,											// Loop start frame number.
+	-1,										// Ending frame of loop back.
+	1,										// Number of animation stages.
+	-1,										// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE,
+	-1,										// Virtual stages
+	0x100,									// Virtual scale
+	ANIM_BEACON_VIRTUAL						// Virtual anim
+);
+
+static AnimTypeClass const BeaconVirtual(
+	ANIM_BEACON_VIRTUAL,			// Animation number.
+	"BEACON",								// Data name of animation.
+	21,										// Maximum dimension of animation.
+	0,											// Biggest animation stage.
+	false,									// Normalized animation rate?
+	false,									// Uses white translucent table?
+	false,									// Scorches the ground?
+	false,									// Forms a crater?
+	false,									// Sticks to unit in square?
+	false,									// Ground level animation?
+	false,									// Translucent colors in this animation?
+	false,									// Is this a flame thrower animation?
+	0x0000,									// Damage to apply per tick (fixed point).
+	1,											// Delay between frames.
+	0,											// Starting frame number.
+	0,											// Loop start frame number.
+	-1,										// Ending frame of loop back.
+	1,										// Number of animation stages.
+	-1,										// Number of times the animation loops.
+	VOC_NONE,								// Sound effect to play.
+	ANIM_NONE
+);
+
 
 
 AnimTypeClass const * const AnimTypeClass::Pointers[ANIM_COUNT] = {
@@ -2344,7 +2536,14 @@ AnimTypeClass const * const AnimTypeClass::Pointers[ANIM_COUNT] = {
 	&TRexDie,
 	&StegDie,
 	&RaptDie,
-	&ChemBall
+	&ChemBall,
+	&Flag,
+	&Beacon,
+	&Fire3Virtual,
+	&Fire2Virtual,
+	&Fire1Virtual,
+	&Fire4Virtual,
+	&BeaconVirtual
 };
 
 
@@ -2367,7 +2566,7 @@ AnimTypeClass::AnimTypeClass(AnimType anim, char const *name, int size, int bigg
 		bool isnormal, bool iswhitetrans, bool isscorcher, bool iscrater, bool issticky, bool ground,
 		bool istrans, bool isflame, unsigned int damage,
 		int delaytime, int start, int loopstart, int loopend, int stages, int loops, 
-		VocType sound, AnimType chainto) :
+		VocType sound, AnimType chainto, int virtualstages, int virtualscale, AnimType virtualanim) :
 	ObjectTypeClass(true, false, false, true, false, false, true, true, TXT_NONE, name, ARMOR_NONE, 0)
 {
 	Biggest = biggest;
@@ -2384,12 +2583,15 @@ AnimTypeClass::AnimTypeClass(AnimType anim, char const *name, int size, int bigg
 	IsWhiteTrans = iswhitetrans;
 	LoopEnd = loopend;
 	LoopStart = loopstart;
-	Loops = (unsigned char)loops;
+	Loops = (char)loops;
 	Size = size;
 	Sound = sound;
 	Stages = stages;
 	Start = start;
 	Type = anim;
+	VirtualStages = virtualstages;
+	VirtualScale = virtualscale;
+	VirtualAnim = virtualanim;
 }
 
 
@@ -2424,6 +2626,9 @@ void AnimTypeClass::One_Time(void)
 			((void const *&)As_Reference(index).ImageData) = MixFileClass::Retrieve(fullname);
 		}
 	}
+
+	// Set up beacon image data manually since they're new animations only available in the virtual renderer
+	((void const *&)As_Reference(ANIM_BEACON_VIRTUAL).ImageData) = As_Reference(ANIM_BEACON).ImageData;
 }
 
 

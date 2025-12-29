@@ -135,6 +135,8 @@
 
 #include "function.h"
 
+#pragma warning (disable : 4302)			// Truncation from pointer to TARGET
+
 
 /***********************************************************************************************
  * TeamTypeClass::Load -- Loads from a save game file.                                         *
@@ -150,7 +152,10 @@
  *=============================================================================================*/
 bool TeamTypeClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractTypeClass), sizeof(*this), file, VTable));
+	::new (this) TeamTypeClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractTypeClass), sizeof(*this), file, VTable));
 }
 
 
@@ -247,7 +252,10 @@ void TeamTypeClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool TeamClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) TeamClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -334,7 +342,7 @@ void TeamClass::Decode_Pointers(void)
 	*/
 	((TeamTypeClass *&)Class) = As_TeamType((TARGET)Class);
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
-	((HouseClass *&)House) = HouseClass::As_Pointer((HousesType)House);
+	((HouseClass *&)House) = HouseClass::As_Pointer(*((HousesType*)&House));
 	Check_Ptr((void *)House,__FILE__,__LINE__);
 
 	/*
@@ -343,15 +351,15 @@ void TeamClass::Decode_Pointers(void)
 	if (Member) {
 		switch (Target_Kind((TARGET)Member)) {
 			case KIND_INFANTRY:
-				Member = As_Infantry((TARGET)Member);
+				Member = As_Infantry((TARGET)Member, false);
 				break;
 
 			case KIND_UNIT:
-				Member = As_Unit((TARGET)Member);
+				Member = As_Unit((TARGET)Member, false);
 				break;
 
 			case KIND_AIRCRAFT:
-				Member = As_Aircraft((TARGET)Member);
+				Member = As_Aircraft((TARGET)Member, false);
 				break;
 
 			default:
@@ -378,7 +386,10 @@ void TeamClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool TriggerClass::Load(FileClass & file)
 {
-	int rc = Read_Object(this, sizeof(*this), sizeof(*this), file, 0);
+	::new (this) TriggerClass();
+	int rc = Read_Object(this, sizeof(*this), file, false);
+	
+	//int rc = Read_Object(this, sizeof(*this), sizeof(*this), file, 0);
 
 	/*
 	-------------------------- Add to HouseTriggers --------------------------
@@ -480,7 +491,10 @@ void TriggerClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool AircraftClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) AircraftClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -560,7 +574,7 @@ void AircraftClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((AircraftTypeClass const *&)Class) = &AircraftTypeClass::As_Reference((AircraftType)Class);
+	((AircraftTypeClass const *&)Class) = &AircraftTypeClass::As_Reference(*((AircraftType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -585,7 +599,10 @@ void AircraftClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool AnimClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) AnimClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -642,6 +659,13 @@ void AnimClass::Code_Pointers(void)
 	}
 
 	/*
+	----------------------------- Code 'VirtualAnim' -------------------------
+	*/
+	if (VirtualAnim) {
+		VirtualAnim = (AnimClass *)VirtualAnim->As_Target();
+	}
+
+	/*
 	---------------------------- Chain to parent -----------------------------
 	*/
 	ObjectClass::Code_Pointers();
@@ -672,15 +696,23 @@ void AnimClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((AnimTypeClass const *&)Class) = &AnimTypeClass::As_Reference((AnimType)Class);
+	((AnimTypeClass const *&)Class) = &AnimTypeClass::As_Reference(*((AnimType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
 	---------------------------- Decode 'Object' -----------------------------
 	*/
 	if (Object) {
-		Object = As_Object((TARGET)Object);
+		Object = As_Object((TARGET)Object, false);
 		Check_Ptr((void *)Object,__FILE__,__LINE__);
+	}
+
+	/*
+	---------------------------- Decode 'VirtualAnim' ------------------------
+	*/
+	if (VirtualAnim) {
+		VirtualAnim = As_Animation((TARGET)VirtualAnim, false);
+		Check_Ptr((void *)VirtualAnim, __FILE__, __LINE__);
 	}
 
 	/*
@@ -705,7 +737,10 @@ void AnimClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool BuildingClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) BuildingClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -793,7 +828,7 @@ void BuildingClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((BuildingTypeClass const *&)Class) = &BuildingTypeClass::As_Reference((StructType)Class);
+	((BuildingTypeClass const *&)Class) = &BuildingTypeClass::As_Reference(*((StructType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*------------------------------------------------------------------------
@@ -825,7 +860,10 @@ void BuildingClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool BulletClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) BulletClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -912,14 +950,14 @@ void BulletClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((BulletTypeClass const *&)Class) = &BulletTypeClass::As_Reference((BulletType)Class);
+	((BulletTypeClass const *&)Class) = &BulletTypeClass::As_Reference(*((BulletType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
 	---------------------------- Decode 'Payback' ----------------------------
 	*/
 	if (Payback) {
-		Payback = As_Techno((TARGET)Payback);
+		Payback = As_Techno((TARGET)Payback, false);
 		Check_Ptr((void *)Payback,__FILE__,__LINE__);
 	}
 
@@ -946,7 +984,10 @@ void BulletClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool InfantryClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) InfantryClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -1025,7 +1066,7 @@ void InfantryClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((InfantryTypeClass const *&)Class) = &InfantryTypeClass::As_Reference((InfantryType)Class);
+	((InfantryTypeClass const *&)Class) = &InfantryTypeClass::As_Reference(*((InfantryType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -1049,7 +1090,10 @@ void InfantryClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool OverlayClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) OverlayClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -1128,7 +1172,7 @@ void OverlayClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((OverlayTypeClass const *&)Class) = &OverlayTypeClass::As_Reference((OverlayType)Class);
+	((OverlayTypeClass const *&)Class) = &OverlayTypeClass::As_Reference(*((OverlayType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -1152,7 +1196,10 @@ void OverlayClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool SmudgeClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) SmudgeClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -1231,7 +1278,7 @@ void SmudgeClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((SmudgeTypeClass const *&)Class) = &SmudgeTypeClass::As_Reference((SmudgeType)Class);
+	((SmudgeTypeClass const *&)Class) = &SmudgeTypeClass::As_Reference(*((SmudgeType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -1255,7 +1302,10 @@ void SmudgeClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool TemplateClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) TemplateClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -1334,7 +1384,7 @@ void TemplateClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((TemplateTypeClass const *&)Class) = &TemplateTypeClass::As_Reference((TemplateType)Class);
+	((TemplateTypeClass const *&)Class) = &TemplateTypeClass::As_Reference(*((TemplateType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -1358,7 +1408,10 @@ void TemplateClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool TerrainClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) TerrainClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -1438,7 +1491,7 @@ void TerrainClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((TerrainTypeClass const *&)Class) = &TerrainTypeClass::As_Reference((TerrainType)Class);
+	((TerrainTypeClass const *&)Class) = &TerrainTypeClass::As_Reference(*((TerrainType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -1463,7 +1516,10 @@ void TerrainClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool UnitClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
+	::new (this) UnitClass();
+	return(Read_Object(this, sizeof(*this), file, true));
+	
+	//return(Read_Object(this, sizeof(AbstractClass), sizeof(*this), file, VTable));
 }
 
 
@@ -1507,6 +1563,10 @@ bool UnitClass::Save(FileClass & file)
  *=============================================================================================*/
 void UnitClass::Code_Pointers(void)
 {
+	if (TiberiumUnloadRefinery) {
+		TiberiumUnloadRefinery = (BuildingClass *)TiberiumUnloadRefinery->As_Target();
+	}
+
 	TarComClass::Code_Pointers();
 }
 
@@ -1531,6 +1591,11 @@ void UnitClass::Code_Pointers(void)
  *=============================================================================================*/
 void UnitClass::Decode_Pointers(void)
 {
+	if (TiberiumUnloadRefinery) {
+		TiberiumUnloadRefinery = As_Building((TARGET)TiberiumUnloadRefinery, false);
+		Check_Ptr((void *)TiberiumUnloadRefinery, __FILE__, __LINE__);
+	}
+
 	TarComClass::Decode_Pointers();
 }
 
@@ -1549,7 +1614,10 @@ void UnitClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool FactoryClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(StageClass), sizeof(*this), file, 0));
+	::new (this) FactoryClass();
+	return(Read_Object(this, sizeof(*this), file, false));
+	
+	//return(Read_Object(this, sizeof(StageClass), sizeof(*this), file, 0));
 }
 
 
@@ -1624,11 +1692,11 @@ void FactoryClass::Code_Pointers(void)
 void FactoryClass::Decode_Pointers(void)
 {
 	if (Object) {
-		Object = As_Techno((TARGET)Object);
+		Object = As_Techno((TARGET)Object, false);
 		Check_Ptr((void *)Object,__FILE__,__LINE__);
 	}
 
-	((HouseClass *&)House) = HouseClass::As_Pointer((HousesType)House);
+	((HouseClass *&)House) = HouseClass::As_Pointer(*((HousesType*)&House));
 	Check_Ptr((void *)House,__FILE__,__LINE__);
 
 	StageClass::Decode_Pointers();
@@ -1772,7 +1840,7 @@ void LayerClass::Decode_Pointers(void)
 
 	for (int i = 0; i < Count(); i++) {
 		target = (TARGET)(*this)[i];
-		(*this)[i] = (ObjectClass *)As_Object(target);
+		(*this)[i] = (ObjectClass *)As_Object(target, false);
 		Check_Ptr((*this)[i],__FILE__,__LINE__);
 	}
 }
@@ -1792,7 +1860,10 @@ void LayerClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool HouseClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(*this), sizeof(*this), file, 0));
+	::new (this) HouseClass();
+	return(Read_Object(this, sizeof(*this), file, false));
+	
+	//return(Read_Object(this, sizeof(*this), sizeof(*this), file, 0));
 }
 
 
@@ -1866,7 +1937,7 @@ void HouseClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((HouseTypeClass const *&)Class) = &HouseTypeClass::As_Reference((HousesType)Class);
+	((HouseTypeClass const *&)Class) = &HouseTypeClass::As_Reference(*((HousesType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 }
 
@@ -1885,7 +1956,10 @@ void HouseClass::Decode_Pointers(void)
  *=============================================================================================*/
 bool ScoreClass::Load(FileClass & file)
 {
-	return(Read_Object(this, sizeof(*this), sizeof(*this), file, 0));
+	::new (this) ScoreClass();
+	return(Read_Object(this, sizeof(*this), file, false));
+	
+	//return(Read_Object(this, sizeof(*this), sizeof(*this), file, 0));
 }
 
 
@@ -2200,7 +2274,7 @@ void DriveClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'Class' -----------------------------
 	*/
-	((UnitTypeClass const *&)Class) = &UnitTypeClass::As_Reference((UnitType)Class);
+	((UnitTypeClass const *&)Class) = &UnitTypeClass::As_Reference(*((UnitType*)&Class));
 	Check_Ptr((void *)Class,__FILE__,__LINE__);
 
 	/*
@@ -2264,12 +2338,12 @@ void FootClass::Code_Pointers(void)
 void FootClass::Decode_Pointers(void)
 {
 	if (Team) {
-		Team = As_Team((TARGET)Team);
+		Team = As_Team((TARGET)Team, false);
 		Check_Ptr((void *)Team,__FILE__,__LINE__);
 	}
 
 	if (Member) {
-		Member = (FootClass *)As_Techno((TARGET)Member);
+		Member = (FootClass *)As_Techno((TARGET)Member, false);
 		Check_Ptr((void *)Member,__FILE__,__LINE__);
 	}
 
@@ -2334,7 +2408,7 @@ void RadioClass::Decode_Pointers(void)
 	----------------------------- Decode 'Radio' -----------------------------
 	*/
 	if (Radio) {
-		Radio = As_Techno((TARGET)Radio);
+		Radio = As_Techno((TARGET)Radio, false);
 		Check_Ptr((void *)Radio,__FILE__,__LINE__);
 	}
 
@@ -2401,7 +2475,7 @@ void TechnoClass::Decode_Pointers(void)
 	/*
 	----------------------------- Decode 'House' -----------------------------
 	*/
-	((HouseClass *&)House) = HouseClass::As_Pointer((HousesType)House);
+	((HouseClass *&)House) = HouseClass::As_Pointer(*((HousesType*)&House));
 	Check_Ptr((void *)House,__FILE__,__LINE__);
 
 	FlasherClass::Decode_Pointers();
@@ -2516,7 +2590,7 @@ void CargoClass::Decode_Pointers(void)
 	--------------------------- Decode 'CargoHold' ---------------------------
 	*/
 	if (CargoHold) {
-		CargoHold = (FootClass *)As_Techno((TARGET)CargoHold);
+		CargoHold = (FootClass *)As_Techno((TARGET)CargoHold, false);
 		Check_Ptr((void *)CargoHold,__FILE__,__LINE__);
 	}
 }
@@ -2625,13 +2699,12 @@ void ObjectClass::Code_Pointers(void)
 void ObjectClass::Decode_Pointers(void)
 {
 	if (Next) {
-		Next = As_Object((TARGET)Next);
+		Next = As_Object((TARGET)Next, false);
 		Check_Ptr((void *)Next,__FILE__,__LINE__);
 	}
 
 	if (Trigger) {
-		Trigger = As_Trigger((TARGET)Trigger);
+		Trigger = As_Trigger((TARGET)Trigger, false);
 		Check_Ptr((void *)Trigger,__FILE__,__LINE__);
 	}
 }
-

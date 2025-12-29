@@ -49,6 +49,10 @@
 
 #include	"function.h"
 
+extern bool DLLSave(FileClass &file);
+extern bool DLLLoad(FileClass &file);
+
+
 /*
 ********************************** Defines **********************************
 */
@@ -127,8 +131,23 @@
  *=========================================================================*/
 bool Save_Game(int id,char *descr)
 {
-	RawFileClass file;
 	char name[_MAX_FNAME+_MAX_EXT];
+
+	/*
+	**	Generate the filename to save
+	*/
+	sprintf(name, "SAVEGAME.%03d", id);
+
+	return Save_Game(name, descr);
+}
+
+
+/*
+** Version that takes file name. ST - 9/9/2019 11:10AM
+*/
+bool Save_Game(const char *file_name, const char *descr)
+{
+	RawFileClass file;
 	int i;
 	unsigned long version;
 	unsigned scenario;
@@ -139,11 +158,6 @@ bool Save_Game(int id,char *descr)
 	house = PlayerPtr->Class->House;				// get current house
 
 	/*
-	**	Generate the filename to save
-	*/
-	sprintf(name, "SAVEGAME.%03d", id);
-
-	/*
 	**	Code everybody's pointers
 	*/
 	Code_All_Pointers();
@@ -151,9 +165,20 @@ bool Save_Game(int id,char *descr)
 	/*
 	**	Open the file
 	*/
-	if (!file.Open(name, WRITE)) {
+	if (!file.Open(file_name, WRITE)) {
 		Decode_All_Pointers();
 		return(false);
+	}
+
+	/*
+	** Save the DLLs variables first, so we can do a version check in the DLL when we begin the load
+	*/
+	if (RunningAsDLL) {
+		if (!DLLSave(file)) {
+			file.Close();
+			Decode_All_Pointers();
+			return false;
+		}
 	}
 
 	/*
@@ -272,6 +297,7 @@ bool Save_Game(int id,char *descr)
 	}
 
 	Call_Back();
+
 	/*
 	**	Close the file; we're done
 	*/
@@ -323,8 +349,22 @@ bool Save_Game(int id,char *descr)
  *=========================================================================*/
 bool Load_Game(int id)
 {
-	RawFileClass file;
 	char name[_MAX_FNAME+_MAX_EXT];
+	
+	/*
+	**	Generate the filename to load
+	*/
+	sprintf(name, "SAVEGAME.%03d", id);
+	
+	return Load_Game(name);
+}
+
+/*
+** Version that takes a file name instead. ST - 9/9/2019 11:13AM
+*/
+bool Load_Game(const char *file_name)
+{
+	RawFileClass file;
 	int i;
 	unsigned long version;
 	unsigned scenario;
@@ -332,15 +372,20 @@ bool Load_Game(int id)
 	char descr_buf[DESCRIP_MAX];
 
 	/*
-	**	Generate the filename to load
-	*/
-	sprintf(name, "SAVEGAME.%03d", id);
-
-	/*
 	**	Open the file
 	*/
-	if (!file.Open(name, READ)) {
+	if (!file.Open(file_name, READ)) {
 		return(false);
+	}
+
+	/*
+	** Load the DLLs variables first, in case we need to do something different based on version
+	*/
+	if (RunningAsDLL) {
+		if (!DLLLoad(file)) {
+			file.Close();
+			return false;
+		}
 	}
 
 	/*
@@ -412,8 +457,11 @@ bool Load_Game(int id)
 		}
 	}
 	if(!Force_CD_Available(RequiredCD)) {
-		Prog_End();
+		Prog_End("Load_Game - CD not found", true);
+		if (!RunningAsDLL) {
 		exit(EXIT_FAILURE);
+		}
+		return false;
 	}
 
 	Call_Back();
@@ -494,7 +542,29 @@ bool Load_Game(int id)
 	Map.Init_IO();
 	Map.Flag_To_Redraw(true);
 
+	Fixup_Scenario();
+
 	ScenarioInit = 0;
+
+	/*
+	** Fixup remap tables. ST - 2/28/2020 1:50PM
+	*/
+	for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
+		HouseClass * hptr = HouseClass::As_Pointer(house);
+		if (hptr && hptr->IsActive) {
+			hptr->Init_Data(hptr->RemapColor, hptr->ActLike, hptr->Credits);
+		}
+	}
+
+	/*
+	** Re-init unit trackers. They will be garbage pointers after the load
+	*/
+	for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
+		HouseClass * hptr = HouseClass::As_Pointer(house);
+		if (hptr && hptr->IsActive) {
+			hptr->Init_Unit_Trackers();
+		}
+	}
 
 #ifdef DEMO
 	if (Scenario != 10 && Scenario != 1 && Scenario != 6) {
@@ -525,7 +595,7 @@ bool Load_Game(int id)
  *=========================================================================*/
 bool Save_Misc_Values(FileClass &file)
 {
-	int i;
+	int i, j;
 	int count;								// # ptrs in 'CurrentObject'
 	ObjectClass * ptr;					// for saving 'CurrentObject' ptrs
 
@@ -565,7 +635,9 @@ bool Save_Misc_Values(FileClass &file)
 	**	Save currently-selected objects list.
 	**	Save the # of ptrs in the list.
 	*/
-	count = CurrentObject.Count();
+	for (i = 0; i < SelectedObjectsType::COUNT; i++) {
+		DynamicVectorClass<ObjectClass *>& selection = CurrentObject.Raw(i);
+		count = selection.Count();
 	if (file.Write(&count, sizeof(count)) != sizeof(count)) {
 		return(false);
 	}
@@ -573,10 +645,11 @@ bool Save_Misc_Values(FileClass &file)
 	/*
 	**	Save the pointers.
 	*/
-	for (i = 0; i < count; i++) {
-		ptr = CurrentObject[i];
+		for (j = 0; j < count; j++) {
+			ptr = selection[j];
 		if (file.Write(&ptr, sizeof(ptr)) != sizeof(ptr)) {
 			return(false);
+			}
 		}
 	}
 
@@ -618,7 +691,7 @@ bool Save_Misc_Values(FileClass &file)
  *=============================================================================================*/
 bool Load_Misc_Values(FileClass &file)
 {
-	int i;
+	int i, j;
 	int count;								// # ptrs in 'CurrentObject'
 	ObjectClass * ptr;					// for loading 'CurrentObject' ptrs
 
@@ -654,10 +727,12 @@ bool Load_Misc_Values(FileClass &file)
 		return(false);
 	}
 
+	for (i = 0; i < SelectedObjectsType::COUNT; i++) {
 	/*
 	**	Load currently-selected objects list.
 	**	Load the # of ptrs in the list.
 	*/
+		DynamicVectorClass<ObjectClass *>& selection = CurrentObject.Raw(i);
 	if (file.Read(&count, sizeof(count)) != sizeof(count)) {
 		return(false);
 	}
@@ -665,11 +740,12 @@ bool Load_Misc_Values(FileClass &file)
 	/*
 	**	Load the pointers.
 	*/
-	for (i = 0; i < count; i++) {
+		for (j = 0; j < count; j++) {
 		if (file.Read(&ptr, sizeof(ptr)) != sizeof(ptr)) {
 			return(false);
 		}
-		CurrentObject.Add(ptr);	// add to the list
+			selection.Add(ptr);	// add to the list
+		}
 	}
 
 	/*
@@ -697,6 +773,13 @@ bool Load_Misc_Values(FileClass &file)
 }
 
 
+/*
+** ST - 9/26/2019 11:43AM
+*/
+extern void DLL_Code_Pointers(void);
+extern void DLL_Decode_Pointers(void);
+
+
 /***********************************************************************************************
  * Code_All_Pointers -- Code all pointers.                                                     *
  *                                                                                             *
@@ -711,7 +794,7 @@ bool Load_Misc_Values(FileClass &file)
  *=============================================================================================*/
 void Code_All_Pointers(void)
 {
-	int i;
+	int i, j;
 
 	/*
 	**	The Map.
@@ -762,9 +845,17 @@ void Code_All_Pointers(void)
 	/*
 	**	Currently-selected objects.
 	*/
-	for (i = 0; i < CurrentObject.Count(); i++) {
-		CurrentObject[i] = (ObjectClass *)CurrentObject[i]->As_Target();
+	for (i = 0; i < SelectedObjectsType::COUNT; i++) {
+		DynamicVectorClass<ObjectClass *>& selection = CurrentObject.Raw(i);
+		for (j = 0; j < selection.Count(); j++) {
+			selection[j] = (ObjectClass *)selection[j]->As_Target();
 	}
+	}
+
+	/*
+	** DLL data
+	*/
+	DLL_Code_Pointers();
 
 	/*
 	** Houses must be coded last, because the Class->House member of the HouseClass
@@ -789,7 +880,7 @@ void Code_All_Pointers(void)
  *=============================================================================================*/
 void Decode_All_Pointers(void)
 {
-	int i;
+	int i, j;
 
 	/*
 	**	The Map.
@@ -801,6 +892,11 @@ void Decode_All_Pointers(void)
 	** House pointers
 	*/
 	Houses.Decode_Pointers();
+
+	/*
+	** DLL data
+	*/
+	DLL_Decode_Pointers();
 
 	/*
 	**	The ArrayOf's.
@@ -841,7 +937,7 @@ void Decode_All_Pointers(void)
 	/*
 	**	PlayerPtr.
 	*/
-	PlayerPtr = HouseClass::As_Pointer((HousesType)PlayerPtr);
+	PlayerPtr = HouseClass::As_Pointer(*((HousesType*)&PlayerPtr));
 	Whom = PlayerPtr->Class->House;
 	switch (PlayerPtr->Class->House) {
 		case HOUSE_GOOD:
@@ -858,14 +954,22 @@ void Decode_All_Pointers(void)
 	}
 	Check_Ptr(PlayerPtr,__FILE__,__LINE__);
 
+	if (PlayerPtr->ActLike == HOUSE_JP) {
+		ScenPlayer = SCEN_PLAYER_JP;
+	}
 	Set_Scenario_Name(ScenarioName, Scenario, ScenPlayer, ScenDir, ScenVar);
 
 	/*
 	**	Currently-selected objects.
 	*/
-	for (i = 0; i < CurrentObject.Count(); i++) {
-		CurrentObject[i] = As_Object((TARGET)CurrentObject[i]);
-		Check_Ptr(CurrentObject[i],__FILE__,__LINE__);
+	for (i = 0; i < SelectedObjectsType::COUNT; i++) {
+		DynamicVectorClass<ObjectClass *>& selection = CurrentObject.Raw(i);
+		for (j = 0; j < selection.Count(); j++) {
+			unsigned long target_as_object_ptr = reinterpret_cast<unsigned long>(selection[j]);
+			TARGET target = (TARGET)target_as_object_ptr;
+			selection[j] = As_Object(target);
+			Check_Ptr(selection[j],__FILE__,__LINE__);
+		}
 	}
 
 	/*
@@ -882,6 +986,127 @@ void Decode_All_Pointers(void)
 	}
 }
 
+
+/***********************************************************************************************
+ * Read_Object -- reads an object from a file                                                  *
+ *                                                                                             *
+ *    Replacement for the original code below, which doesn't work with MSVC                    *
+ *    We now assume that the vtable is 4 bytes, and is at the beginning of the class           *
+ *    It's the caller's responsibility to make sure the VTable is correct                      *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   01/10/1995 BR : Created.                                                                  *
+ *   9/10/2019 12:34PM ST : Updated for MS compiler                                            *
+ *=============================================================================================*/
+bool Read_Object(void *ptr, int class_size, FileClass & file, bool has_vtable)
+{
+	int size;
+
+	/*
+	**	Read size of this chunk.
+	*/
+	if (file.Read(&size,sizeof(size)) != sizeof(size)) {
+		return(false);
+	}
+	
+	/*
+	**	Error if incorrect size.
+	*/
+	if (size != class_size) {
+		return false;
+	}
+	
+	int vtable_adjust = has_vtable ? 4 : 0;
+	unsigned char *object_ptr = static_cast<unsigned char *>(ptr);
+
+	if (has_vtable) {
+		/*
+		** Need to skip the vtable read.
+		*/
+		int dummy;
+		file.Read(&dummy, vtable_adjust);
+	}
+
+	/*
+	**	Read object data.
+	*/
+	if (file.Read(object_ptr + vtable_adjust, class_size - vtable_adjust) != (class_size - vtable_adjust)) {
+		return(false);
+	}
+
+	return true;
+}	
+		
+		
+#if (0)
+/***********************************************************************************************
+ * Write_Object -- writes an object to a file                                                  *
+ *                                                                                             *
+ * This routine writes an object, skipping the embedded virtual function table pointer.        *
+ *                                                                                             *
+ * INPUT:                                                                                      *
+ *      ptr            pointer to object to write                                              *
+ *      class_size      size of the class itself                                               *
+ *      file            file to use for I/O                                                    *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *      true = OK, false = error                                                               *
+ *                                                                                             *
+ * WARNINGS:                                                                                   *
+ *      This routine ASSUMES the program modules are compiled with:                            *
+ *      -Vb-      Always make the virtual function table ptr 2 bytes long                      *
+ *      -Vt      Put the virtual function table after the 1st class's data                     *
+ *                                                                                             *
+ *    Also see warnings for Read_Object().                                                     *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   01/10/1995 BR : Created.                                                                  *
+ *   9/10/2019 12:34PM ST : Updated for MS compiler                                            *
+ *=============================================================================================*/
+bool Write_Object(void *ptr, int class_size, FileClass & file)
+{
+	/*
+	** Test assumptions about class size.
+	*/
+	class TestClass {
+		virtual void Test(void) = 0;
+	};	
+
+	if (sizeof(TestClass) != 4) {
+		/*
+		** Crash.
+		*/
+		*((int*)0) = 0;
+	}
+	
+	/*
+	**	Save size of this chunk.
+	*/
+	if (file.Write(&class_size,sizeof(class_size)) != sizeof(class_size)) {
+		return(false);
+	}
+
+	/*
+	**	Save object data.
+	*/
+	if (file.Write(ptr, class_size) != (class_size)) {
+		return(false);
+	}
+
+	return(true);
+}
+
+
+#endif
+		
+		
+#if (0)		//ST - 9/10/2019 12:43PM
 
 /***********************************************************************************************
  * Read_Object -- reads an object from disk                                                    *
@@ -976,6 +1201,9 @@ bool Read_Object(void *ptr, int base_size, int class_size, FileClass & file, voi
 
 	return(true);
 }
+
+#endif
+
 
 
 /***********************************************************************************************
@@ -1389,4 +1617,3 @@ void Dump(void)
 	fclose(fp);
 }
 #endif
-

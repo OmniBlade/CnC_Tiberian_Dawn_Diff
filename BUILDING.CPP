@@ -99,6 +99,11 @@
 
 #include	"function.h"
 
+/*
+** New sidebar for GlyphX multiplayer. ST - 3/26/2019 12:24PM
+*/
+#include "SidebarGlyphx.h"
+
 
 enum SAMState {
 	SAM_NONE=-1,					// Used for non SAM site buildings.
@@ -202,9 +207,16 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 		**	This message is received as a request to attach/load/dock with this building.
 		**	Verify that this is allowed and return the appropriate response.
 		*/
+		case RADIO_HELLO:
+			//Refineries can't be interupted while they're processing a harvester - LLL April 22, 2020
+			if (Mission == MISSION_HARVEST) {
+				return(RADIO_NEGATIVE);
+			}
+			break;
+
 		case RADIO_CAN_LOAD:
 			TechnoClass::Receive_Message(from, message, param);
-			if (BState == BSTATE_CONSTRUCTION || (!ScenarioInit && In_Radio_Contact())) return(RADIO_NEGATIVE);
+			if (BState == BSTATE_CONSTRUCTION || (!ScenarioInit && Class->Type != STRUCT_REFINERY && In_Radio_Contact())) return(RADIO_NEGATIVE);
 			switch (Class->Type) {
 				case STRUCT_AIRSTRIP:
 					if (from->What_Am_I() == RTTI_AIRCRAFT && *((AircraftClass const *)from) == AIRCRAFT_CARGO) {
@@ -229,7 +241,7 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 						*((UnitClass *)from) == UNIT_HARVESTER &&
 						(ScenarioInit || !Is_Something_Attached())) {
 
-						return(RADIO_ROGER);
+						return((Contact_With_Whom() != from) ? RADIO_ROGER : RADIO_NEGATIVE);
 					}
 					break;
 
@@ -279,11 +291,37 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 			**	When in radio contact for loading, the refinery starts
 			**	flashing the lights.
 			*/
-			if (*this == STRUCT_REFINERY && BState != BSTATE_FULL) {
+			//Fix for refinery animation bug when mission is harvest - LLL April 22, 2020
+			if (*this == STRUCT_REFINERY && BState != BSTATE_FULL && Mission != MISSION_HARVEST) {
 				Begin_Mode(BSTATE_FULL);
 			}
 
-			if (Transmit_Message(RADIO_NEED_TO_MOVE, from) == RADIO_ROGER) {
+			/*
+			**	If this building is already in radio contact, then it might
+			**	be able to satisfy the request to load by bumping off any
+			**	preoccupying task.
+			*/
+			if (*this == STRUCT_REPAIR) {
+				if (Contact_With_Whom() != from) {
+					if (Transmit_Message(RADIO_ON_DEPOT) == RADIO_ROGER) {
+						if (Transmit_Message(RADIO_NEED_REPAIR) == RADIO_NEGATIVE) {
+							Transmit_Message(RADIO_RUN_AWAY);
+							Transmit_Message(RADIO_OVER_OUT);
+							return(RADIO_ROGER);
+						}
+					}
+				}
+			}
+
+			/*
+			**	Establish contact with the object if this building isn't already in contact
+			**	with another.
+			*/
+			if (!In_Radio_Contact()) {
+				Transmit_Message(RADIO_HELLO, from);
+			}
+
+			if (Transmit_Message(RADIO_NEED_TO_MOVE) == RADIO_ROGER) {
 				if (*this == STRUCT_HELIPAD) {
 					param = As_Target();
 				} else {
@@ -298,7 +336,7 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 				/*
 				**	Tell the harvester to move to the docking pad of the refinery.
 				*/
-				if (Transmit_Message(RADIO_MOVE_HERE, param, from) == RADIO_YEA_NOW_WHAT) {
+				if (Transmit_Message(RADIO_MOVE_HERE, param) == RADIO_YEA_NOW_WHAT) {
 
 					/*
 					**	Since the harvester is already there, tell it to begin the backup
@@ -367,6 +405,12 @@ RadioMessageType BuildingClass::Receive_Message(RadioClass * from, RadioMessageT
 					return(RADIO_ROGER);
 				}
 			}
+
+			//Turn off the refinery lights - LLL April 22, 2020
+			if (*this == STRUCT_REFINERY) {
+				Begin_Mode(BSTATE_IDLE);
+			}
+
 			TechnoClass::Receive_Message(from, message, param);
 			if (*this == STRUCT_WEAP || *this == STRUCT_AIRSTRIP || *this == STRUCT_REPAIR) return(RADIO_RUN_AWAY);
 			return(RADIO_ROGER);
@@ -400,26 +444,26 @@ void BuildingClass::Debug_Dump(MonoClass *mono) const
 	Validate();
 	mono->Set_Cursor(0, 0);
 	mono->Print(
-		"ÚName:ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂMission:ÄÄÄÂTarCom:ÂÄÄÄÄÄÄÄÂRadio:ÂCoord:ÄÄÂÄÄÄÄÄÄÄÄÂSt:Ä¿\n"
-		"³                   ³           ³       ³       ³      ³        ³        ³    ³\n"
-		"ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂNÂYÂHealth:ÄÂÄÄÄÁÄÂTurret:ÂÄÄÄÄÄÁÂÄBuilding:ÄÄÂCargo:ÄÄÄÄÁÄÄÄÄ´\n"
-		"³Active........³ ³ ³        ³     ³       ³      ³            ³               ³\n"
-		"³Limbo.........³ ³ ÃÄÄÄÄÄÄÄÄÁÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´\n"
-		"³Owned.........³ ³ ³Last Message:                                             ³\n"
-		"³Discovered....³ ³ ÃTimer:ÂArm:ÂÄÄÄÄÄÄÂTiberium:ÂFlash:ÂStage:ÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ\n"
-		"³Selected......³ ³ ³      ³    ³      ³         ³      ³      ³                \n"
-		"³Teathered.....³ ³ ÃÄÄÄÄÄÄÁÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÙ                \n"
-		"³Locked on Map.³ ³ ³                                                           \n"
-		"³Is A Loaner...³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³Repairing.....³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³Recoiling.....³ ³ ³                                                           \n"
-		"³To Display....³ ³ ³                                                           \n"
-		"ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÁÄÙ                                                           \n");
+		"ï¿½Name:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Mission:ï¿½ï¿½ï¿½ï¿½TarCom:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Radio:ï¿½Coord:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½St:Ä¿\n"
+		"ï¿½                   ï¿½           ï¿½       ï¿½       ï¿½      ï¿½        ï¿½        ï¿½    ï¿½\n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Nï¿½Yï¿½Health:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Turret:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Building:ï¿½ï¿½ï¿½Cargo:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Active........ï¿½ ï¿½ ï¿½        ï¿½     ï¿½       ï¿½      ï¿½            ï¿½               ï¿½\n"
+		"ï¿½Limbo.........ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Owned.........ï¿½ ï¿½ ï¿½Last Message:                                             ï¿½\n"
+		"ï¿½Discovered....ï¿½ ï¿½ ï¿½Timer:ï¿½Arm:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Tiberium:ï¿½Flash:ï¿½Stage:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n"
+		"ï¿½Selected......ï¿½ ï¿½ ï¿½      ï¿½    ï¿½      ï¿½         ï¿½      ï¿½      ï¿½                \n"
+		"ï¿½Teathered.....ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                \n"
+		"ï¿½Locked on Map.ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is A Loaner...ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Repairing.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Recoiling.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½To Display....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                                                           \n");
 	mono->Set_Cursor(1, 1);mono->Printf("%s:%s", House->Class->IniName, Class->IniName);
 	mono->Set_Cursor(35, 3);mono->Printf("%02X:%02X", PrimaryFacing.Current(), PrimaryFacing.Desired());
 	mono->Set_Cursor(50, 3);
@@ -518,7 +562,7 @@ void BuildingClass::Draw_It(int x, int y, WindowNumberType window)
 				**	from the building's turret facing. All other animation stages
 				**	fetch their frame from the embedded animation sequencer.
 				*/
-				if (Status == SAM_READY || Status == SAM_FIRING || Status == SAM_LOCKING) {
+				if (Status == SAM_READY || Status == SAM_FIRING || Status == SAM_READY2 || Status == SAM_FIRING2 || Status == SAM_LOCKING) {
 					shapenum += 16;
 				} else {
 					shapenum = Fetch_Stage();
@@ -614,8 +658,14 @@ void BuildingClass::Draw_It(int x, int y, WindowNumberType window)
 		/*
 		**	A Tethered object is always rendered AFTER the building.
 		*/
-		if (IsTethered && In_Radio_Contact() && !Contact_With_Whom()->IsInLimbo) {
-			Contact_With_Whom()->Render(true);
+		if (*this == STRUCT_WEAP && IsTethered && In_Radio_Contact() && !Contact_With_Whom()->IsInLimbo) {
+			TechnoClass * contact = Contact_With_Whom();
+
+			assert(contact->IsActive);
+			int xxx = x + ((int)Lepton_To_Pixel((int)Coord_X(contact->Render_Coord())) - (int)Lepton_To_Pixel((int)Coord_X(Render_Coord())));
+			int yyy = y + ((int)Lepton_To_Pixel((int)Coord_Y(contact->Render_Coord())) - (int)Lepton_To_Pixel((int)Coord_Y(Render_Coord())));
+			contact->Draw_It(xxx, yyy, window);
+			contact->IsToDisplay = false;
 		}
 
 		/*
@@ -624,7 +674,9 @@ void BuildingClass::Draw_It(int x, int y, WindowNumberType window)
 		if (*this == STRUCT_WEAP && Strength > 1) {
 			shapenum = Door_Stage();
 			if (Health_Ratio() < 0x0080) shapenum += 10;
-			Techno_Draw_Object(WarFactoryOverlay, shapenum, x, y, window);
+			// Added override shape file name. ST - 6/20/2019 1:35PM
+			//Techno_Draw_Object(WarFactoryOverlay, shapenum, x, y, window);
+			Techno_Draw_Object_Virtual(WarFactoryOverlay, shapenum, x, y, window, "WEAP2");
 		}
 
 		/*
@@ -713,7 +765,7 @@ bool BuildingClass::Mark(MarkType mark)
 							break;
 					}
 					Transmit_Message(RADIO_OVER_OUT);
-					delete this;
+					Delete_This();
 
 				} else {
 
@@ -781,6 +833,9 @@ BulletClass * BuildingClass::Fire_At(TARGET target, int which)
 				anim->Attach_To(this);
 			}
 
+			// MBL 04.17.2020
+			Sound_Effect(weapon->Sound, Coord);
+
 		} else {
 
 			/*
@@ -788,38 +843,26 @@ BulletClass * BuildingClass::Fire_At(TARGET target, int which)
 			*/
 			Sound_Effect(weapon->Sound, Coord);
 
+			AnimClass* anim = NULL;
 			if (weapon->Fires == BULLET_BULLET) {
-				new AnimClass((AnimType)(ANIM_GUN_N + Dir_Facing(PrimaryFacing.Current())), Fire_Coord(which));
+				anim = new AnimClass((AnimType)(ANIM_GUN_N + Dir_Facing(PrimaryFacing.Current())), Fire_Coord(which));
 			} else {
-				if (weapon->Fires == BULLET_LASER) {
-					int x,y,x1,y1;
-					COORDINATE source, dest;
-					source = Fire_Coord(which);
-					dest = As_Coord(target);
+				switch (weapon->Fires) {
+				case BULLET_SPREADFIRE:
+					break;
+				case BULLET_LASER:
 					IsCharging = false;
 					IsCharged = false;
 					Set_Stage(0);
 					Set_Rate(0);
-
-					if (Map.Push_Onto_TacMap(source, dest) && SpecialDialog == SDLG_NONE) {
-
-						Map.Coord_To_Pixel(source, x, y);
-						Map.Coord_To_Pixel(dest, x1, y1);
-						x += Map.TacPixelX;
-						x1 += Map.TacPixelX;
-						y += Map.TacPixelY;
-						y1 += Map.TacPixelY;
-						Set_Logic_Page(SeenBuff);
-						LogicPage->Draw_Line(x+1, y, x1, y1, 0x7D);
-						LogicPage->Draw_Line(x-1, y, x1, y1, 0x7D);
-						LogicPage->Draw_Line(x, y, x1, y1, 0x7F);
-						Delay(1);	// Make sure line is visible briefly
-						Map.Flag_To_Redraw(true);
-					}
-					new SmudgeClass(Random_Pick(SMUDGE_SCORCH1, SMUDGE_SCORCH6), As_Coord(target) );
-				} else {
-					new AnimClass(ANIM_MUZZLE_FLASH, Fire_Coord(which));
+					break;
+				default:
+					anim = new AnimClass(ANIM_MUZZLE_FLASH, Fire_Coord(which));
+					break;
 				}
+			}
+			if (anim != NULL) {
+				anim->Attach_To(this);
 			}
 			Mark(MARK_CHANGE);
 		}
@@ -1010,7 +1053,7 @@ void BuildingClass::AI(void)
 		if (CountDown.Expired()) {
 			Limbo();
 			Drop_Debris(WhomToRepay);
-			delete this;
+			Delete_This();
 		}
 		return;
 	}
@@ -1121,12 +1164,14 @@ void BuildingClass::AI(void)
 		int ratio = 0x0040;
 		if (Scenario > 6) ratio = 0x0080;
 		if (Scenario > 10) ratio = 0x00C0;
-		if (Class->IsRepairable && Health_Ratio() <= ratio) {
+		if (Class->IsRepairable && Health_Ratio() <= (unsigned) ratio) {
 			if (House->Available_Money() >= REPAIR_THRESHHOLD) {
 				Repair(1);
 			} else {
-				if (IsTickedOff && Scenario > 2 && Random_Pick(0, 50) < Scenario && !Trigger) {
+				if (IsTickedOff && (int)Scenario > 2 && Random_Pick(0, 50) < (int)Scenario && !Trigger) {
+					if (GameToPlay != GAME_NORMAL || Scenario != 15 || PlayerPtr->ActLike != HOUSE_GOOD || *this != STRUCT_TEMPLE) {
 					Sell_Back(1);
+					}
 				}
 			}
 		}
@@ -1169,6 +1214,9 @@ void BuildingClass::AI(void)
 								delete Factory;
 								Factory = 0;
 							} else {
+#ifdef USE_RA_AI
+								House->Production_Begun(Factory->Get_Object());		// Added for RA AI in TD. ST - 7/26/2019 9:46AM
+#endif
 								Factory->Start();
 							}
 						}
@@ -1182,6 +1230,18 @@ void BuildingClass::AI(void)
 	**	Check for demolition timeout. When timeout has expired, the building explodes.
 	*/
 	if (IsGoingToBlow && CountDown.Expired()) {
+		
+		/*
+		** Maybe trigger an achivement. ST - 11/14/2019 1:53PM
+		*/
+		TechnoTypeClass const *object_type = Techno_Type_Class();
+		if (object_type) {
+			TechnoClass *saboteur = As_Techno(WhomToRepay);
+			if (saboteur && saboteur->IsActive && saboteur->House && saboteur->House->IsHuman) {
+				On_Achievement_Event(saboteur->House, "BUILDING_DESTROYED_C4", object_type->IniName);
+			}
+		}			
+		
 		SabotagedType = Class->Type;
 		int damage = 5000;
 		Take_Damage(damage, 0, WARHEAD_FIRE, As_Techno(WhomToRepay));
@@ -1253,7 +1313,7 @@ bool BuildingClass::Unlimbo(COORDINATE coord, DirType dir)
 			ObjectClass * o = OverlayTypeClass::As_Reference(OVERLAY_ROAD).Create_One_Of(House);
 			if (o && o->Unlimbo(coord)) {
 				Transmit_Message(RADIO_OVER_OUT);
-				delete this;
+				Delete_This();
 				return(true);
 			}
 		}
@@ -1294,7 +1354,7 @@ bool BuildingClass::Unlimbo(COORDINATE coord, DirType dir)
 				if (o && o->Unlimbo(coord)) {
 					Map[Coord_Cell(coord)].Owner = House->Class->House;
 					Transmit_Message(RADIO_OVER_OUT);
-					delete this;
+					Delete_This();
 					return(true);
 				}
 			}
@@ -1313,6 +1373,13 @@ bool BuildingClass::Unlimbo(COORDINATE coord, DirType dir)
 		*/
 		House->BScan |= (1L << Class->Type);
 		House->ActiveBScan |= (1L << Class->Type);
+
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:25AM
+		//
+		House->Recalc_Center();
+#endif
 
 		/*
 		**	Update the total factory type, assuming this building has a factory.
@@ -1344,14 +1411,23 @@ bool BuildingClass::Unlimbo(COORDINATE coord, DirType dir)
 		House->IsRecalcNeeded = true;
 		LastStrength = 0;
 
-		if ((!IsDiscoveredByPlayer && Map[Coord_Cell(coord)].IsVisible) || GameToPlay != GAME_NORMAL) {
-			Revealed(PlayerPtr);
+		// Changed for new multiplayer. ST - 4/3/2019 11:20AM
+		//if ((!IsDiscoveredByPlayer && Map[Coord_Cell(coord)].IsVisible) || GameToPlay != GAME_NORMAL) {
+		//	Revealed(PlayerPtr);
+		//}
+		if (!Is_Discovered_By_Player(House) && Map[Coord_Cell(coord)].Is_Visible(House) || GameToPlay != GAME_NORMAL) {
+			if (House->IsHuman) {
+				Revealed(House);
+			}
 		}
+
 		if (!House->IsHuman) {
 			Revealed(House);
 		}
 
-		if (IsOwnedByPlayer) {
+		//Changed for multiplayer ST - 3/13/2019 5:31PM
+		if (Is_Owned_By_Player()) {
+		//if (IsOwnedByPlayer) {
 			Map.PowerClass::IsToRedraw = true;
 			Map.Flag_To_Redraw(false);
 		}
@@ -1456,7 +1532,10 @@ ResultType BuildingClass::Take_Damage(int & damage, int distance, WarheadType wa
 
 				shakes = Class->Cost_Of() / 400;
 				if (shakes) {
-					Shake_Screen(shakes);
+					Shake_The_Screen(shakes, Owner());
+					if (source && Owner() != source->Owner()) {
+						Shake_The_Screen(shakes, source->Owner());
+					}
 				}
 				Sound_Effect(VOC_CRUMBLE, Coord);
 				if (Mission == MISSION_DECONSTRUCTION) {
@@ -1473,8 +1552,23 @@ ResultType BuildingClass::Take_Damage(int & damage, int distance, WarheadType wa
 				*/
 				if (*this == STRUCT_TEMPLE && warhead == WARHEAD_PB) {
 					TempleIoned = true;
+
+					/*
+					** Maybe trigger an achivement if the structure is owned by an AI house in campaign mode. ST - 11/14/2019 1:53PM
+					*/
+					if (GameToPlay == GAME_NORMAL && !House->IsHuman && source && source->House && source->House->IsHuman) {
+						TechnoTypeClass const *object_type = Techno_Type_Class();
+						if (object_type) {
+							On_Achievement_Event(source->House, "ION_DESTROYS_TEMPLE", object_type->IniName);
+						}			
+					}
+
 				} else {
 					TempleIoned = false;
+				}
+				
+				if (House) {
+					House->Check_Pertinent_Structures();
 				}
 				break;
 
@@ -1549,7 +1643,7 @@ ResultType BuildingClass::Take_Damage(int & damage, int distance, WarheadType wa
 			**	If any damage occurred, then inform the house of this fact. If it is the player's
 			**	house, it might announce this fact.
 			*/
-			House->Attacked();
+			House->Attacked(this);
 
 			/*
 			** Save the type of the house that's doing the damage, so if the building burns
@@ -1604,11 +1698,45 @@ ResultType BuildingClass::Take_Damage(int & damage, int distance, WarheadType wa
  *=============================================================================================*/
 void BuildingClass::Look(bool)
 {
+	/*
+	** Changed this function to reveal for the appropriate players in GlyphX multiplayer. ST - 4/17/2019 11:50AM
+	*/
+	Validate();
+
+	if (Class->SightRange) {
+		Map.Sight_From(House, Coord_Cell(Center_Coord()), Class->SightRange, false);
+	}
+
+#if (0)
+	if (GameToPlay != GAME_GLYPHX_MULTIPLAYER) {
+
+		if (Is_Owned_By_Player(PlayerPtr) || Is_Discovered_By_Player(PlayerPtr)) {
+			Map.Sight_From(PlayerPtr, Coord_Cell(Center_Coord()), Class->SightRange, false);
+		}
+	} else {
+		
+		for (int i = 0; i < MPlayerCount; i++) {
+			HousesType house_type = MPlayerHouses[i];
+			HouseClass *house = HouseClass::As_Pointer(house_type);
+
+			if (Is_Owned_By_Player(house) || Is_Discovered_By_Player(house)) {
+				Map.Sight_From(house, Coord_Cell(Center_Coord()), Class->SightRange, false);
+			}
+		}
+	}
+#endif
+}
+
+
+#if (0)                                 // For reference. ST - 4/17/2019 11:38AM
+void BuildingClass::Look(bool)
+{
 	Validate();
 	if (IsOwnedByPlayer || IsDiscoveredByPlayer) {
-		Map.Sight_From(Coord_Cell(Center_Coord()), Class->SightRange, false);
+		Map.Sight_From(PlayerPtr, Coord_Cell(Center_Coord()), Class->SightRange, false);
 	}
 }
+#endif
 
 
 /***********************************************************************************************
@@ -1634,7 +1762,7 @@ void * BuildingClass::operator new(size_t )
 {
 	void * ptr = Buildings.Allocate();
 	if (ptr) {
-		((BuildingClass *)ptr)->IsActive = true;
+		((BuildingClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -1662,6 +1790,8 @@ void BuildingClass::operator delete(void *ptr)
 		((BuildingClass *)ptr)->IsActive = false;
 	}
 	Buildings.Free((BuildingClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -1698,7 +1828,9 @@ BuildingClass::BuildingClass(StructType type, HousesType house) :
 	BState = BSTATE_NONE;
 	CountDown.Set(0);
 	Factory = 0;
-	House->CurBuildings++;
+#ifndef USE_RA_AI
+	House->CurBuildings++;		       // Removed for RA AI in TD
+#endif
 	WhomToRepay = TARGET_NONE;
 	IsCaptured = false;
 	IsCharged = false;
@@ -1732,6 +1864,12 @@ BuildingClass::BuildingClass(StructType type, HousesType house) :
 		House->BuildingTotals->Increment_Unit_Total( (int) type);
 	}
 
+#ifdef USE_RA_AI
+	//
+	// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+	//
+	House->Tracking_Add(this);
+#endif // USE_RA_AI
 }
 
 
@@ -1753,7 +1891,14 @@ BuildingClass::~BuildingClass(void)
 {
 	if (GameActive && Class) {
 		if (House) {
+#ifndef USE_RA_AI
 			House->CurBuildings--;
+#else
+			//
+			// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+			//
+			House->Tracking_Remove(this);
+#endif
 		}
 		Limbo();
 	}
@@ -1784,7 +1929,7 @@ void BuildingClass::Drop_Debris(TARGET source)
 	CELL	cell;
 
 	/*
-	**	Special case for Moebius to run from destroyed technology
+	**	Special case for Chan to run from destroyed technology
 	**	building.
 	*/
 	if (GameToPlay == GAME_NORMAL && *this ==  STRUCT_MISSION && PlayerPtr->ActLike == HOUSE_BAD && Scenario == 10) {
@@ -1792,7 +1937,7 @@ void BuildingClass::Drop_Debris(TARGET source)
 
 		ScenarioInit++;
 		if (i->Unlimbo(Center_Coord(), DIR_N)) {
-			i->Trigger = TriggerClass::As_Pointer("CHAN");
+			i->Trigger = TriggerClass::As_Pointer("win");
 			i->Strength = Random_Pick(5, (int)i->Class->MaxStrength);
 			ScenarioInit--;
 			i->Scatter(0, true);
@@ -1800,6 +1945,7 @@ void BuildingClass::Drop_Debris(TARGET source)
 			i->Assign_Mission(MISSION_GUARD_AREA);
 		} else {
 			delete i;
+			PlayerPtr->Flag_To_Win();
 		}
 		ScenarioInit--;
 	}
@@ -1899,7 +2045,7 @@ void BuildingClass::Active_Click_With(ActionType action, ObjectClass * object)
 		Player_Assign_Mission(MISSION_ATTACK, object->As_Target());
 	}
 
-	if (action == ACTION_SELF && Class->IsFactory) {
+	if (action == ACTION_TOGGLE_PRIMARY && Class->IsFactory) {
 		OutList.Add(EventClass(EventClass::PRIMARY, As_Target()));
 	}
 }
@@ -1927,6 +2073,14 @@ void BuildingClass::Active_Click_With(ActionType action, CELL cell)
 	Validate();
 	if (action == ACTION_ATTACK) {
 		Player_Assign_Mission(MISSION_ATTACK, ::As_Target(cell));
+	}
+
+	if (action == ACTION_MOVE && *this == STRUCT_CONST) {
+		OutList.Add(EventClass(EventClass::ARCHIVE, As_Target(), ::As_Target(cell)));
+		OutList.Add(EventClass(EventClass::SELL, As_Target()));
+
+		COORDINATE coord = Map.Pixel_To_Coord(Get_Mouse_X(), Get_Mouse_Y());
+		OutList.Add(EventClass(ANIM_MOVE_FLASH, PlayerPtr->Class->House, coord, 1 << PlayerPtr->Class->House));
 	}
 }
 
@@ -2166,7 +2320,10 @@ int BuildingClass::Exit_Object(TechnoClass * base)
 				**	routine will return failure. The calling routine will probably abandon this
 				**	building in preference to building another.
 				*/
+				
 				BaseNodeClass * node = Base.Next_Buildable(((BuildingClass *)base)->Class->Type);
+				// Replaced with RA AI functioality. ST - 7/25/2019 4:14PM
+#ifndef USE_RA_AI
 				if (node) {
 					if (Flush_For_Placement(base, Coord_Cell(node->Coord))) {
 						return(1);
@@ -2175,6 +2332,42 @@ int BuildingClass::Exit_Object(TechnoClass * base)
 						return(2);
 					}
 				}
+#else
+				if (GameToPlay == GAME_NORMAL) {
+					if (node) {
+						if (Flush_For_Placement(base, Coord_Cell(node->Coord))) {
+							return(1);
+						}
+						if (base->Unlimbo(node->Coord)) {
+							return(2);
+						}
+					}
+				} else {
+					
+					COORDINATE coord = 0;
+					if (node) {
+						coord = node->Coord;
+					} else {
+
+						/*
+						**	Find a suitable new spot to place.
+						*/
+						coord = House->Find_Build_Location((BuildingClass *)base);
+					}
+
+					if (coord) {
+						if (Flush_For_Placement(base, Coord_Cell(coord))) {
+							return(1);
+						}
+						if (base->Unlimbo(coord)) {
+							if (node && ((BuildingClass *)base)->Class->Type == House->BuildStructure) {
+								House->BuildStructure = STRUCT_NONE;
+							}
+							return(2);
+						}
+					}
+				}
+#endif
 			}
 			break;
 	}
@@ -2184,6 +2377,9 @@ int BuildingClass::Exit_Object(TechnoClass * base)
 	*/
 	return(0);
 }
+
+
+
 
 
 /***********************************************************************************************
@@ -2205,6 +2401,105 @@ int BuildingClass::Exit_Object(TechnoClass * base)
 void BuildingClass::Update_Buildables(void)
 {
 	Validate();
+	
+	/*
+	** Only do this for real human players. ST - 3/22/2019 1:38PM
+	*/
+	if (House != PlayerPtr) {
+		if (GameToPlay != GAME_GLYPHX_MULTIPLAYER || House->IsHuman == false) {
+			return;
+		}
+	}
+
+	bool buildable_via_capture = (IsCaptured && ActLike != House->ActLike) ? true : false;
+
+	if (!IsInLimbo && Is_Discovered_By_Player()) {
+		switch (Class->ToBuild) {
+			StructType i;
+			UnitType u;
+			InfantryType f;
+			AircraftType a;
+
+			case RTTI_BUILDINGTYPE:
+				for (i = STRUCT_FIRST; i < STRUCT_COUNT; i++) {
+					if (PlayerPtr->Can_Build(i, ActLike)) {
+//						if (BuildingTypeClass::As_Reference(i).Who_Can_Build_Me(true, true, ActLike)) {
+							if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+								Sidebar_Glyphx_Add(RTTI_BUILDINGTYPE, i, House, buildable_via_capture);
+							} else {
+								Map.Add(RTTI_BUILDINGTYPE, i, buildable_via_capture);
+							}
+//						}
+					}
+				}
+				break;
+
+			case RTTI_UNITTYPE:
+				for (u = UNIT_FIRST; u < UNIT_COUNT; u++) {
+					if (PlayerPtr->Can_Build(u, ActLike)) {
+//						if (UnitTypeClass::As_Reference(u).Who_Can_Build_Me(true, true, ActLike)) {
+							if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+								Sidebar_Glyphx_Add(RTTI_UNITTYPE, u, House, buildable_via_capture);
+							} else {
+								Map.Add(RTTI_UNITTYPE, u, buildable_via_capture);
+							}
+//						}
+					}
+				}
+				break;
+
+			case RTTI_INFANTRYTYPE:
+				for (f = INFANTRY_FIRST; f < INFANTRY_COUNT; f++) {
+					if (PlayerPtr->Can_Build(f, ActLike)) {
+//						if (InfantryTypeClass::As_Reference(f).Who_Can_Build_Me(true, true, ActLike)) {
+							if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+								Sidebar_Glyphx_Add(RTTI_INFANTRYTYPE, f, House, buildable_via_capture);
+							} else {
+								Map.Add(RTTI_INFANTRYTYPE, f, buildable_via_capture);
+							}
+//						}
+					}
+				}
+				break;
+
+			case RTTI_AIRCRAFTTYPE:
+				for (a = AIRCRAFT_FIRST; a < AIRCRAFT_COUNT; a++) {
+					if (PlayerPtr->Can_Build(a, ActLike)) {
+//						if (AircraftTypeClass::As_Reference(a).Who_Can_Build_Me(true, true, ActLike)) {
+							if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+								Sidebar_Glyphx_Add(RTTI_AIRCRAFTTYPE, a, House, buildable_via_capture);
+							} else {
+								Map.Add(RTTI_AIRCRAFTTYPE, a, buildable_via_capture);
+							}
+//						}
+					}
+				}
+				break;
+		}
+	}
+}
+
+#if (0)	//ST - 3/22/2019 1:33PM
+/***********************************************************************************************
+ * BuildingClass::Update_Buildables -- Informs sidebar of additional construction options.     *
+ *                                                                                             *
+ *    This routine will tell the sidebar of objects that can be built. The function is called  *
+ *    whenever a building matures.                                                             *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/11/1994 JLB : Created.                                                                 *
+ *   12/23/1994 JLB : Only updates for PLAYER buildings.                                       *
+ *=============================================================================================*/
+void BuildingClass::Update_Buildables(void)
+{
+	Validate();
+
 	if (House == PlayerPtr && !IsInLimbo && IsDiscoveredByPlayer) {
 		switch (Class->ToBuild) {
 			StructType i;
@@ -2254,7 +2549,7 @@ void BuildingClass::Update_Buildables(void)
 		}
 	}
 }
-
+#endif
 
 /***********************************************************************************************
  * BuildingClass::Fire_Out -- Handles when attached animation expires.                         *
@@ -2330,12 +2625,18 @@ bool BuildingClass::Limbo(void)
 
 		House->IsRecalcNeeded = true;
 
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:25AM
+		//
+		House->Recalc_Center();
+#endif
 		/*
 		**	Update the power status of the owner's house.
 		*/
 		House->Adjust_Power(-Power_Output());
 		House->Adjust_Drain(-Class->Drain);
-		House->Adjust_Capacity(-Class->Capacity, true);
+		House->Adjust_Capacity(-(int)Class->Capacity, true);
 		if (House == PlayerPtr) {
 			Map.PowerClass::IsToRedraw = true;
 			Map.Flag_To_Redraw(false);
@@ -2438,6 +2739,39 @@ bool BuildingClass::Limbo(void)
  * HISTORY:                                                                                    *
  *   12/24/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
+FireDataType BuildingClass::Fire_Data(int ) const
+{
+	Validate();
+	COORDINATE coord = Center_Coord();
+	int dist = 0;
+
+	/*
+	**	Make adjustments to the firing coordinate to account for turret
+	**	position. This depends on building type and turret facing.
+	*/
+	switch (Class->Type) {
+		default:
+		case STRUCT_GTOWER:
+		case STRUCT_ATOWER:
+			coord = Coord_Move(coord, DIR_N, 0x0030);
+			dist = 0x0040;
+			break;
+		case STRUCT_OBELISK:
+			coord = Coord_Move(coord, DIR_N, 0x00A8);
+			coord = Coord_Move(coord, DIR_W, 0x0018);
+			break;
+
+		case STRUCT_SAM:
+		case STRUCT_TURRET:
+			coord = Coord_Move(coord, DIR_N, 0x0030);
+			dist = 0x0080;
+			break;
+	}
+
+	return{coord,dist};
+}
+
+
 COORDINATE BuildingClass::Fire_Coord(int ) const
 {
 	Validate();
@@ -2647,13 +2981,15 @@ void BuildingClass::Repair(int control)
 			sound = VOC_SCOLD;
 		} else {
 			sound = VOC_BUTTON;
-			Clicked_As_Target();
+			Clicked_As_Target(PlayerPtr->Class->House); // 2019/09/20 JAS - Added record of who clicked on the object
 			IsWrenchVisible = true;
 		}
 	} else {
 		sound = VOC_BUTTON;
 	}
-	if (IsOwnedByPlayer) {
+	//Changed for multiplayer ST - 3/13/2019 5:31PM
+	if (Is_Owned_By_Player()) {
+	//if (IsOwnedByPlayer) {
 		Sound_Effect(sound, Coord);
 	}
 }
@@ -2704,11 +3040,15 @@ void BuildingClass::Sell_Back(int control)
 //			Transmit_Message(RADIO_RUN_AWAY);
 //			Transmit_Message(RADIO_OVER_OUT);
 			Assign_Mission(MISSION_DECONSTRUCTION);
-			if (IsOwnedByPlayer) {
-				Clicked_As_Target();
+			//Changed for multiplayer ST - 3/13/2019 5:31PM
+			if (Is_Owned_By_Player()) {
+			//if (IsOwnedByPlayer) {
+				Clicked_As_Target(PlayerPtr->Class->House); // 2019/09/20 JAS - Added record of who clicked on the object
 			}
 		}
-		if (IsOwnedByPlayer) {
+		//Changed for multiplayer ST - 3/13/2019 5:31PM
+		if (Is_Owned_By_Player()) {
+		//if (IsOwnedByPlayer) {
 			Sound_Effect(VOC_BUTTON);
 		}
 	}
@@ -2745,17 +3085,26 @@ ActionType BuildingClass::What_Action(ObjectClass * object) const
 					if (House->AircraftFactories < 2) {
 						action = ACTION_NONE;
 					}
+					else {
+						action = ACTION_TOGGLE_PRIMARY;
+					}
 					break;
 
 				case RTTI_INFANTRYTYPE:
 					if (House->InfantryFactories < 2) {
 						action = ACTION_NONE;
 					}
+					else {
+						action = ACTION_TOGGLE_PRIMARY;
+					}
 					break;
 
 				case RTTI_UNITTYPE:
 					if (House->UnitFactories < 2) {
 						action = ACTION_NONE;
+					}
+					else {
+						action = ACTION_TOGGLE_PRIMARY;
 					}
 					break;
 
@@ -2806,7 +3155,7 @@ ActionType BuildingClass::What_Action(CELL cell) const
 	Validate();
 	ActionType action = TechnoClass::What_Action(cell);
 
-	if (action == ACTION_MOVE) {
+	if (action == ACTION_MOVE && (*this != STRUCT_CONST || !Special.IsMCVDeploy)) {
 		action = ACTION_NONE;
 	}
 
@@ -2937,6 +3286,7 @@ void BuildingClass::Read_INI(char *buffer)
 			*/
 			trigname = strtok(NULL,",");
 
+			if (HouseClass::As_Pointer(bhouse) != NULL) {
 			b = new BuildingClass(classid, bhouse);
 			if (b) {
 				if (b->Unlimbo(Cell_Coord(cell), facing)) {
@@ -2955,6 +3305,7 @@ void BuildingClass::Read_INI(char *buffer)
 					**	a serious error. Delete the building.
 					*/
 					delete b;
+					}
 				}
 			}
 		}
@@ -3061,6 +3412,40 @@ COORDINATE BuildingClass::Center_Coord(void) const
 {
 	Validate();
 	return(Coord_Add(Coord, CenterOffset[Class->Size]));
+}
+
+static bool Occupy_List_Contains(const short * list, short cell)
+{
+	while (*list != REFRESH_EOL) {
+		if (*list == cell) {
+			return true;
+		}
+		list++;
+	}
+	return false;
+}
+
+COORDINATE BuildingClass::Target_Coord(void) const
+{
+	static constexpr int _num_facings = 3;
+	static const FacingType _facings[_num_facings] = { FACING_S, FACING_E, FACING_SE };
+	static const COORDINATE _offsets[_num_facings] = { 0x00800000, 0x00000080, 0x00800080 };
+
+	Validate();
+	COORDINATE offset = CenterOffset[Class->Size];
+
+	const short * list = Occupy_List();
+	CELL cell = Coord_Cell(offset);
+	if (!Occupy_List_Contains(list, cell)) {
+		for (int i = 0; i < _num_facings; ++i) {
+			CELL adjcell = Adjacent_Cell(cell, _facings[i]);
+			if (Occupy_List_Contains(list, adjcell)) {
+				offset = Coord_Add(offset, _offsets[i]) & 0xFF80FF80;
+				break;
+			}
+		}
+	}
+	return(Coord_Add(Coord, offset));
 }
 
 
@@ -3172,8 +3557,14 @@ bool BuildingClass::Toggle_Primary(void)
 			}
 		}
 		IsLeader = true;
-		if (House == PlayerPtr) {
-			Speak(VOX_PRIMARY_SELECTED);
+		//
+		// MBL 07.22.2020 - Update so that each player in multiplayer will properly hear this when it applies to them
+		//
+		// if (House == PlayerPtr) {
+		// 	Speak(VOX_PRIMARY_SELECTED);
+		// }
+		if ((HouseClass *)House->IsHuman) {
+			Speak(VOX_PRIMARY_SELECTED, House);
 		}
 	}
 	Mark(MARK_CHANGE);
@@ -3202,7 +3593,7 @@ bool BuildingClass::Toggle_Primary(void)
 bool BuildingClass::Captured(HouseClass * newowner)
 {
 	Validate();
-	if (Class->IsCaptureable && newowner != House) {
+	if (Can_Capture() && newowner != House) {
 		switch (Owner()) {
 			case HOUSE_GOOD:
 				Speak(VOX_GDI_CAPTURED);
@@ -3219,6 +3610,20 @@ bool BuildingClass::Captured(HouseClass * newowner)
 		}
 
 		/*
+		** Maybe trigger an achivement. ST - 11/14/2019 1:53PM
+		*/
+		if (newowner->IsHuman) {
+			TechnoTypeClass const *object_type = Techno_Type_Class();
+			if (object_type) {
+				if (newowner->ActLike != House->ActLike) {
+					On_Achievement_Event(newowner, "OPPOSING_BUILDING_CAPTURED", object_type->IniName);
+				} else {
+					On_Achievement_Event(newowner, "BUILDING_CAPTURED", object_type->IniName);
+				}	
+			}
+		}
+
+		/*
 		** Add this building to the list of buildings captured this game. For internet stats purposes
 		*/
 		if (GameToPlay == GAME_INTERNET){
@@ -3228,7 +3633,7 @@ bool BuildingClass::Captured(HouseClass * newowner)
 		House->Adjust_Power(-Power_Output());
 		LastStrength = 0;
 		House->Adjust_Drain(-Class->Drain);
-		int booty = House->Adjust_Capacity(-Class->Capacity, true);
+		int booty = House->Adjust_Capacity(-(int)Class->Capacity, true);
 
 		/*
 		**	If there is something loaded, then it gets captured as well.
@@ -3290,8 +3695,19 @@ bool BuildingClass::Captured(HouseClass * newowner)
 		House->IsRecalcNeeded = true;
 		newowner->IsRecalcNeeded = true;
 
+		HouseClass * oldowner = House;				// Added for RA AI in TD. ST - 7/26/2019 9:25AM
+
 		IsCaptured = true;
 		TechnoClass::Captured(newowner);
+
+
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:25AM
+		//
+		oldowner->Recalc_Center();
+		House->Recalc_Center();
+#endif
 
 		SmudgeType bib;
 		CELL cell = Coord_Cell(Coord);
@@ -3303,8 +3719,6 @@ bool BuildingClass::Captured(HouseClass * newowner)
 			}
 			new SmudgeClass(bib, Cell_Coord(cell), House->Class->House);
 		}
-
-		House->Harvested(booty);
 
 		/*
 		**	Increment the factory count for the new owner.
@@ -3332,6 +3746,7 @@ bool BuildingClass::Captured(HouseClass * newowner)
 
 		IsRepairing = false;
 		Grand_Opening(true);
+		House->Harvested(booty);
 
 		Mark(MARK_CHANGE);
 
@@ -3339,8 +3754,16 @@ bool BuildingClass::Captured(HouseClass * newowner)
 		**	Perform a look operation when catpured if it was the player
 		**	that performed the capture.
 		*/
+		if (GameToPlay == GAME_GLYPHX_MULTIPLAYER && House->IsHuman) {
+			Look(false);
+		} else {
 		if (House == PlayerPtr) {
 			Look(false);
+			}
+		}
+
+		if (oldowner) {
+			oldowner->Check_Pertinent_Structures();
 		}
 
 		return(true);
@@ -3370,6 +3793,9 @@ COORDINATE BuildingClass::Sort_Y(void) const
 	Validate();
 	if (*this == STRUCT_REPAIR) {
 		return(Coord);
+	}
+	if (*this == STRUCT_HELIPAD) {
+		return(Center_Coord());
 	}
 	if (*this == STRUCT_BARRACKS /*|| *this == STRUCT_POWER*/) {
 		return(Center_Coord());
@@ -3401,6 +3827,11 @@ COORDINATE BuildingClass::Sort_Y(void) const
 MoveType BuildingClass::Can_Enter_Cell(CELL cell, FacingType) const
 {
 	Validate();
+
+	if (*this == STRUCT_CONST && IsDown) {
+		return(Map[cell].Is_Generally_Clear() ? MOVE_OK : MOVE_NO);
+	}
+
 	return(Class->Legal_Placement(cell) ? MOVE_OK : MOVE_NO);
 }
 
@@ -3425,11 +3856,35 @@ MoveType BuildingClass::Can_Enter_Cell(CELL cell, FacingType) const
 bool BuildingClass::Can_Demolish(void) const
 {
 	Validate();
-	if (Class->Get_Buildup_Data() && BState != BSTATE_CONSTRUCTION && !Mission != MISSION_DECONSTRUCTION && Mission != MISSION_CONSTRUCTION) {
+	// !Mission !=  sounds a bit fishy. ST - 2018
+	//if (Class->Get_Buildup_Data() && BState != BSTATE_CONSTRUCTION && !Mission != MISSION_DECONSTRUCTION && Mission != MISSION_CONSTRUCTION) {
+	if (Class->IsUnsellable) return(false);
+	if (Class->Get_Buildup_Data() && BState != BSTATE_CONSTRUCTION && Mission != MISSION_DECONSTRUCTION && Mission != MISSION_CONSTRUCTION) {
 		if (*this == STRUCT_REFINERY && Is_Something_Attached()) return(false);
 		return(true);
 	}
 	return(false);
+}
+
+
+bool BuildingClass::Can_Demolish_Unit(void) const
+{
+	return(*this == STRUCT_REPAIR && In_Radio_Contact() && Distance(Contact_With_Whom()) < 0x0080);
+}
+
+
+bool BuildingClass::Can_Capture(void) const
+{
+	bool can_capture = Class->IsCaptureable && Mission != MISSION_DECONSTRUCTION;
+
+	// Override capturable state if this building has a capture win trigger
+	if (GameToPlay == GAME_NORMAL) {
+		if (!House->IsHuman && Trigger != NULL && Trigger->Action == TriggerClass::ACTION_WINLOSE) {
+			can_capture = true;
+		}
+	}
+
+	return(can_capture);
 }
 
 
@@ -3547,7 +4002,9 @@ int BuildingClass::Mission_Construction(void)
 		case INITIAL:
 			Begin_Mode(BSTATE_CONSTRUCTION);
 			Transmit_Message(RADIO_BUILDING);
-			if (IsOwnedByPlayer) {
+			//Changed for multiplayer ST - 3/13/2019 5:31PM
+			if (Is_Owned_By_Player()) {
+			//if (IsOwnedByPlayer) {
 				Sound_Effect(VOC_CONSTRUCTION, Coord);
 			}
 			Status = DURING;
@@ -3564,7 +4021,10 @@ int BuildingClass::Mission_Construction(void)
 				Transmit_Message(RADIO_COMPLETE);		// "I'm finished."
 				Transmit_Message(RADIO_OVER_OUT);		// "You're free."
 				Begin_Mode(BSTATE_IDLE);
+				// Construction yard already called this on reveal in normal game mode, so don't do twice
+				if (*this != STRUCT_CONST || GameToPlay != GAME_NORMAL) {
 				Grand_Opening();
+				}
 				Assign_Mission(MISSION_GUARD);
 				PrimaryFacing = Class->StartFace;
 			}
@@ -3613,12 +4073,13 @@ int BuildingClass::Mission_Deconstruction(void)
 			**	it will be sold. If there is nothing on the repair bay, then
 			**	the repair bay itself will be sold.
 			*/
-			if (*this == STRUCT_REPAIR && Transmit_Message(RADIO_NEED_TO_MOVE) == RADIO_ROGER && Distance(Contact_With_Whom()) < 0x0080) {
+			if (Can_Demolish_Unit() && Transmit_Message(RADIO_NEED_TO_MOVE) == RADIO_ROGER) {
 				TechnoClass * tech = Contact_With_Whom();
 				Transmit_Message(RADIO_OVER_OUT);
 				tech->Sell_Back(1);
 //				House->Refund_Money(tech->Refund_Amount());
 //				tech->Limbo();
+				IsReadyToCommence = true;
 				Assign_Mission(MISSION_GUARD);
 				return(1);
 			}
@@ -3636,7 +4097,7 @@ int BuildingClass::Mission_Deconstruction(void)
 				**	members leaving is equal to the unrecovered cost of the building
 				**	divided by 100 (the typical cost of a minigunner infantryman).
 				*/
-				if (!Special.IsMCVDeploy || *this != STRUCT_CONST) {
+				if (!Target_Legal(ArchiveTarget) || !Special.IsMCVDeploy || *this != STRUCT_CONST) {
 					int divisor = 200;
 					if (IsCaptured) divisor *= 2;
 					int count = (Class->Raw_Cost()+(divisor-1)) / divisor;
@@ -3676,14 +4137,34 @@ int BuildingClass::Mission_Deconstruction(void)
 					}
 				}
 
-				if (IsOwnedByPlayer) {
+				// MBL 07.10.2020 - In 1v1, sometimes both players will hear this SFX, or neither player will hear it
+				// Making it so all players hear it positionally in the map; Per thread discussion in https://jaas.ea.com/browse/TDRA-7245
+				//
+				#if 0
+					//Changed for multiplayer ST - 3/13/2019 5:31PM
+					if (Is_Owned_By_Player()) {
+					//if (IsOwnedByPlayer) {
 					Sound_Effect(VOC_CASHTURN, Coord);
 				}
+				#else
+					Sound_Effect(VOC_CASHTURN, Coord);
+				#endif
+				
+				/*
+				**	Destroy all attached objects. ST - 4/24/2020 9:38PM
+				*/
+				while (Attached_Object()) {
+					FootClass * obj = Detach_Object();
+
+				Detach_All(true);
+					delete obj;
+				}
+				
+				Transmit_Message(RADIO_OVER_OUT);
 				Status = DURING;
 				Begin_Mode(BSTATE_CONSTRUCTION);
-				Detach_All(true);
-				Transmit_Message(RADIO_OVER_OUT);
 				IsReadyToCommence = false;
+				IsSurvivorless = true;
 				break;
 			}
 			Transmit_Message(RADIO_RUN_AWAY);
@@ -3696,7 +4177,7 @@ int BuildingClass::Mission_Deconstruction(void)
 				**	Construction yards that deconstruct, really just revert back
 				**	to an MCV.
 				*/
-				if (Special.IsMCVDeploy && *this == STRUCT_CONST && House->IsHuman) {
+				if (Target_Legal(ArchiveTarget) && Special.IsMCVDeploy && *this == STRUCT_CONST && House->IsHuman) {
 					ScenarioInit++;
 					UnitClass * unit = new UnitClass(UNIT_MCV, House->Class->House);
 					ScenarioInit--;
@@ -3708,11 +4189,22 @@ int BuildingClass::Mission_Deconstruction(void)
 						*/
 						int ratio = Health_Ratio();
 						int money = Refund_Amount();
+						TARGET arch = ArchiveTarget;
+						COORDINATE place = Coord_Snap(Adjacent_Cell(Coord, DIR_SE));
 
-						delete this;
+						Delete_This();
 
-						if (unit->Unlimbo(Coord_Snap(Adjacent_Cell(Coord, DIR_SE)), DIR_SW)) {
+						if (unit->Unlimbo(place, DIR_SW)) {
 							unit->Strength = Fixed_To_Cardinal(unit->Class_Of().MaxStrength, ratio);
+
+							/*
+							**	Lift the move destination from the building and assign
+							**	it to the unit.
+							*/
+							if (Target_Legal(arch)) {
+								unit->Assign_Destination(arch);
+								unit->Assign_Mission(MISSION_MOVE);
+							}
 						} else {
 
 							/*
@@ -3723,7 +4215,7 @@ int BuildingClass::Mission_Deconstruction(void)
 						}
 					} else {
 						House->Refund_Money(Refund_Amount());
-						delete this;
+						Delete_This();
 					}
 
 				} else {
@@ -3741,10 +4233,14 @@ int BuildingClass::Mission_Deconstruction(void)
 					House->Refund_Money(Refund_Amount());
 					Limbo();
 
+					if (House) {
+						House->Check_Pertinent_Structures();
+					}
+
 					/*
 					**	Finally, delete the building from the game.
 					*/
-					delete this;
+					Delete_This();
 				}
 				House->IsRecalcNeeded = true;
 			}
@@ -4113,6 +4609,11 @@ int BuildingClass::Mission_Repair(void)
 
 				if (Transmit_Message(RADIO_NEED_TO_MOVE) == RADIO_ROGER) {
 					if (Contact_With_Whom()->Health_Ratio() < 0x0100 && Transmit_Message(RADIO_REPAIR) == RADIO_ROGER) {
+
+						// MBL 07.06.2020 - Patch 3: Change to TD Legacy: Adding "Repairing" VO for units on repair bay
+						// Per https://jaas.ea.com/browse/TDRA-7271
+						if (IsOwnedByPlayer && House) Speak(VOX_REPAIRING, House);
+
 						Status = DURING;
 						Begin_Mode(BSTATE_ACTIVE);
 						IsReadyToCommence = false;
@@ -4274,8 +4775,11 @@ int BuildingClass::Mission_Missile(void)
 						} else {
 							bullet->PrimaryFacing.Set_Current(DIR_N);
 							Sound_Effect(VOC_NUKE_FIRE, launch);
-							if (House == PlayerPtr) {
-								Speak(VOX_NUKE_LAUNCHED);
+
+							// MBL 03.27.2020 This is never getting triggered for any player in multiplayer, so removing the check (https://jaas.ea.com/browse/TDRA-5458)
+							// if (House == PlayerPtr) 
+							{
+								Speak(VOX_NUKE_LAUNCHED); // "NUKLNCH1" - "Nuclear Weapon Launched"
 							}
 						}
 					}
@@ -4299,14 +4803,21 @@ int BuildingClass::Mission_Missile(void)
 //						Theme.Queue_Song(THEME_NONE);
 						COORDINATE start = Cell_Coord(XY_Cell(Cell_X(House->NukeDest), 1));
 						bullet->Assign_Target(::As_Target(House->NukeDest));
-						bullet->Payback = NULL;
+
+						// MBL 05.20.2020
+						// Fix for Nuke or Atom Bomb killing structures and units during animation sequence and not getting kills tracked
+						// Per https://jaas.ea.com/browse/TDRA-6610
+						//
+						// bullet->Payback = NULL;
+						bullet->Payback = this;
+
 						bullet->Strength = 1;
 						if (!bullet->Unlimbo(start, DIR_S)) {
 							delete bullet;
 						} else {
 							bullet->PrimaryFacing.Set_Current(DIR_S);
 						}
-						Speak(VOX_INCOMING_NUKE);
+						Speak(VOX_INCOMING_NUKE); // "Nuclear Warhead Approaching" - "NUKE1"
 						Sound_Effect(VOC_NUKE_FIRE, start);
 					}
 					if (bullet) {
@@ -4361,7 +4872,11 @@ bool BuildingClass::Revealed(HouseClass * house)
 		**	owned house is not yet revealed, it won't be reflected in the sidebar
 		**	selection icons.
 		*/
-		if (!In_Radio_Contact() && (house == House || GameToPlay != GAME_NORMAL) && Mission != MISSION_CONSTRUCTION) {
+		/*
+		** Making a change here to avoid Grand_Opening happening multiple times in MP/skirmish. ST - 7/26/2019 11:26AM
+		*/
+		//if (!In_Radio_Contact() && (house == House || GameToPlay != GAME_NORMAL) && Mission != MISSION_CONSTRUCTION) {
+		if (!In_Radio_Contact() && (house == House && GameToPlay == GAME_NORMAL) && Mission != MISSION_CONSTRUCTION) {
 			Grand_Opening();
 		}
 
@@ -4468,7 +4983,9 @@ int BuildingClass::Pip_Count(void) const
 void BuildingClass::Death_Announcement(TechnoClass const * ) const
 {
 	Validate();
-	if (IsDiscoveredByPlayer || IsOwnedByPlayer) {
+	//Changed for multiplayer ST - 3/13/2019 5:31PM
+	if (Is_Discovered_By_Player() || Is_Owned_By_Player()) {
+	//if (IsDiscoveredByPlayer || IsOwnedByPlayer) {
 		if (House != PlayerPtr && GameToPlay != GAME_NORMAL) {
 			if (Options.IsDeathAnnounce) Speak(VOX_ENEMY_STRUCTURE);
 		} else {
@@ -4565,8 +5082,12 @@ int BuildingClass::Mission_Unload(void)
 {
 	Validate();
 	if (*this == STRUCT_WEAP) {
+		COORDINATE coord = Adjacent_Cell(Center_Coord(), FACING_SW);
+		CELL cell = Coord_Cell(coord);
+		CellClass * cellptr = &Map[cell];
 		enum {
 			INITIAL,
+			CLEAR_BIB,
 			OPEN,
 			LEAVE,
 			CLOSE
@@ -4580,7 +5101,33 @@ int BuildingClass::Mission_Unload(void)
 					unit->Commence();
 				}
 				Open_Door(2, 11);
+				Status = CLEAR_BIB;
+				break;
+
+			/*
+			**	Now that the occupants can peek out the door, they will tell
+			**	everyone that could be blocking the way, that they should
+			**	scatter away.
+			*/
+			case CLEAR_BIB:
+				unit = (UnitClass *)Contact_With_Whom();
+				if (cellptr->Cell_Unit() || cellptr->Cell_Infantry()) {
+					cellptr->Incoming(0, true, true);
+
+					/*
+					**	Scatter everything around the weapon's factory door.
+					*/
+					for (FacingType f = FACING_FIRST; f < FACING_COUNT; f++) {
+						CellClass * cptr = cellptr->Adjacent_Cell(f);
+						if (!cptr) continue;
+						UnitClass * cellunit = cptr->Cell_Unit();
+						if ((cellunit && cellunit != unit) || cptr->Cell_Infantry()) {
+							cptr->Incoming(coord, true, true);
+						}
+					}
+				} else {
 				Status = OPEN;
+				}
 				break;
 
 			case OPEN:
@@ -4898,6 +5445,27 @@ CELL BuildingClass::Find_Exit_Cell(TechnoClass const * techno) const
 }
 
 /***********************************************************************************************
+ * BuildingClass::Can_Player_Move -- Can this building be moved?                               *
+ *                                                                                             *
+ *    This routine answers the question 'can this building be moved?' Typically, only the      *
+ *    construction yard can be moved and it does this by undeploying back into a MCV.          *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Can the building move to a new location under player control?                      *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/04/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool BuildingClass::Can_Player_Move(void) const
+{
+	Validate();
+	return(*this == STRUCT_CONST && (Mission == MISSION_GUARD) && Special.IsMCVDeploy);
+}
+
+/***********************************************************************************************
  * BuildingClass::Passes_Proximity_Check -- Determines if building placement is near friendly sq*
  *                                                                                             *
  *    This routine is used by the building placement cursor logic to determine whether the     *
@@ -4940,7 +5508,7 @@ bool BuildingClass::Passes_Proximity_Check(CELL homecell)
 		for (FacingType facing = FACING_N; facing < FACING_COUNT; facing++) {
 			CELL	newcell = Adjacent_Cell(cell, facing);
 
-			TechnoClass * base = Map[newcell].Cell_Techno();
+			BuildingClass * base = Map[newcell].Cell_Building();
 
 			/*
 			**	The special cell ownership flag allows building adjacent
@@ -4951,7 +5519,7 @@ bool BuildingClass::Passes_Proximity_Check(CELL homecell)
 				return(true);
 			}
 
-			if (base && base->What_Am_I() == RTTI_BUILDING && base->House->Class->House == House->Class->House) {
+			if (base && base->House->Class->House == House->Class->House) {
 				return(true);
 			}
 		}

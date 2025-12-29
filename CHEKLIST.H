@@ -70,7 +70,7 @@ class CheckListClass : public ListClass
 			UNCHECK_CHAR = ' ',
 		};
 
-		void Set_Read_Only(int rdonly) {IsReadOnly = rdonly;}
+		void Set_Read_Only(int rdonly) {IsReadOnly = rdonly ? true : false;}
 
 	protected:
 		virtual int Action(unsigned flags, KeyNumType &key);

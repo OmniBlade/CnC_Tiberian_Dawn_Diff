@@ -59,6 +59,8 @@ bool Debug_Heap_Dump = false;			// true = print the Heap Dump
 bool Debug_Smart_Print = false;		// true = print everything that calls Smart_Printf
 bool Debug_Trap_Check_Heap = false;	// true = check the Heap
 bool Debug_Instant_Build = false;
+bool Debug_Force_Crash = false;
+
 
 TFixedIHeapClass<UnitClass>		Units;
 TFixedIHeapClass<FactoryClass>	Factories;
@@ -87,10 +89,9 @@ char OverridePath[128]=".";
 
 
 /***************************************************************************
-**	This is a list of all selected objects (for this map). The support functions
-**	are used to control access to this list. Do not modify it directly.
+**	This tracks all selected objects per house (for this map).
 */
-DynamicVectorClass<ObjectClass *> CurrentObject;
+SelectedObjectsType CurrentObject;
 
 
 /***************************************************************************
@@ -104,7 +105,8 @@ char VersionText[16];
 **	This is the VQ animation controller structure. It is filled in by reading
 **	the PLAYER.INI and overridden through program control.
 */
-VQAConfig AnimControl;
+//PG_TO_FIX
+//VQAConfig AnimControl;
 
 int PreserveVQAScreen;			// Used for screen mode transition control.
 bool BreakoutAllowed = true;	// "true" if aborting of movies is allowed.
@@ -119,8 +121,12 @@ bool SlowPalette = true;		// Slow palette flag set?
 char IntroMovie[_MAX_FNAME+_MAX_EXT];
 char BriefMovie[_MAX_FNAME+_MAX_EXT];
 char WinMovie[_MAX_FNAME+_MAX_EXT];
+char WinMovie2[_MAX_FNAME + _MAX_EXT];
+char WinMovie3[_MAX_FNAME + _MAX_EXT];
+char WinMovie4[_MAX_FNAME + _MAX_EXT];
 char LoseMovie[_MAX_FNAME+_MAX_EXT];
 char ActionMovie[_MAX_FNAME+_MAX_EXT];
+char MovieThemeName[_MAX_FNAME + _MAX_EXT];
 char BriefingText[512];
 ThemeType TransitTheme = THEME_NONE;
 
@@ -237,7 +243,7 @@ int MonoPage;			// The current page.
 **	This is true if the game is the currently in focus windows app
 **
 */
-bool GameInFocus;
+bool GameInFocus = true;
 
 /***************************************************************************
 **	This holds the theater specific mixfiles.
@@ -308,6 +314,12 @@ SpecialClass Special;
 
 
 /***************************************************************************
+**	General rules that control the game.
+*/
+RulesClass Rule;
+
+
+/***************************************************************************
 **	This is the scenario data for the currently loaded scenario.
 ** These variables should all be set together.
 */
@@ -320,7 +332,7 @@ char ScenarioName[_MAX_FNAME+_MAX_EXT];	// name of scenario
 int CarryOverMoney;						// Carry over money from last scenario.
 int CarryOverPercent;					// Carry over money percentage control.
 int CarryOverCap;							// Maxmimum carry over money allowed.
-bool ScenarioInit;
+int ScenarioInit;
 bool SpecialFlag = false;
 
 
@@ -461,6 +473,7 @@ int AllowAttract = 0;		// 1 = allow attract mode
 ** perform any allocations;
 ** the class itself is ?? bytes.
 */
+#if (0)	//PG_TO_FIX
 bool ModemService = true;					// When false disable servicing modem.
 NullModemClass NullModem (
    16,											// number of send entries
@@ -470,6 +483,7 @@ NullModemClass NullModem (
 	0x1234);										// Magic number must have each digit unique
 													// and different from the queue magic number
 
+
 DynamicVectorClass <PhoneEntryClass *> PhoneBook;
 int CurPhoneIdx;								// current phonebook index, for dialing
 
@@ -477,7 +491,7 @@ DynamicVectorClass <char *> InitStrings;
 
 SerialSettingsType SerialDefaults;		// serial port default settings
 
-ModemGameType ModemGameToPlay;			// type of modem play Dialer, answerer, null
+//ModemGameType ModemGameToPlay;			// type of modem play Dialer, answerer, null
 
 char *DialMethodCheck[ DIAL_METHODS ] = {
 	"T",
@@ -490,7 +504,9 @@ char *CallWaitStrings[ CALL_WAIT_STRINGS_NUM ] = {
 	"1170,",
 	"CUSTOM -                "
 };
+#endif
 
+ModemGameType ModemGameToPlay;			// type of modem play Dialer, answerer, null
 
 /***************************************************************************
 **	Index into scenario description list box
@@ -547,7 +563,7 @@ DynamicVectorClass <int> MPlayerFilenum;
 /***************************************************************************
 **	This value determines the max allowable # of players.
 */
-int MPlayerMax = 4;
+int MPlayerMax = 6;
 
 
 /***************************************************************************
@@ -919,6 +935,8 @@ int WindowList[][8] = {
 	// Custom window.
 	{0, 0, 0, 0, 0, 0, 0, 0},
 
+	// Virtual window for external rendering. ST - 1/15/2019 3:02PM
+	{0, 0, 0, 0, 0, 0, 0, 0},
 };
 
 
@@ -930,9 +948,9 @@ int MenuList[][8]={
 GraphicBufferClass		VisiblePage;
 GraphicBufferClass		HiddenPage;
 
-GraphicViewPortClass	SeenBuff(&VisiblePage, 0,0,640,480);
+GraphicViewPortClass	SeenBuff(&VisiblePage, 0,0,1536,1536);
 GraphicBufferClass		ModeXBuff;
-GraphicViewPortClass	HidPage(&HiddenPage, 0,0,640,480);
+GraphicViewPortClass	HidPage(&HiddenPage, 0,0, 1536,1536);
 GraphicBufferClass		SysMemPage(DEFAULT_SCREEN_WIDTH, 200, (void*)NULL);
 int 						SoundOn;
 CountDownTimerClass	FrameTimer(BT_SYSTEM, 0L);
@@ -1020,16 +1038,18 @@ int					Argc;				//Command line argument count
 
 
 WWKeyboardClass	Kbd;
-int					ScreenWidth=640;
-int					ScreenHeight=400;
+int					ScreenWidth=1536;
+int					ScreenHeight=1536;
 WWMouseClass		*WWMouse = NULL;
 HANDLE hInstance;
 int AllDone;
 BOOL				InMovie = FALSE;	//Are we currently playing a VQ movie?
 bool				MMXAvailable = false;	//Does this CPU support MMX extensions?
-GetCDClass		CDList;
+//GetCDClass		CDList;
 bool				GameStatisticsPacketSent;
 bool				ConnectionLost;
 
 TheaterType		LastTheater = THEATER_NONE;
 
+
+bool RunningAsDLL = false;

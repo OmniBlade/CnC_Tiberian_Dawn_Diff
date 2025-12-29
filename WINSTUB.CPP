@@ -182,6 +182,9 @@ void Focus_Restore(void)
 
 void Check_For_Focus_Loss(void)
 {
+
+// ST - 1/3/2019 10:40AM	  
+#if (0)
 	static BOOL	focus_last_time = 1;
 			 MSG	msg;
 
@@ -221,13 +224,13 @@ void Check_For_Focus_Loss(void)
 	}
 
 	focus_last_time = GameInFocus;
-
+#endif
 }
 
 
 
 extern BOOL InMovie;
-
+#if (0) //PG_TO_FIX
 long FAR PASCAL _export Windows_Procedure (HWND hwnd, UINT message, UINT wParam, LONG lParam)
 {
 
@@ -358,7 +361,7 @@ long FAR PASCAL _export Windows_Procedure (HWND hwnd, UINT message, UINT wParam,
 	return (DefWindowProc (hwnd, message, wParam, lParam));
 }
 
-
+#endif
 
 
 
@@ -388,6 +391,9 @@ int ShowCommand;
 void Create_Main_Window ( HANDLE instance ,int command_show , int width , int height )
 
 {
+	MainWindow = NULL;
+	return;
+#if (0)
 	HWND        	hwnd ;
 	WNDCLASS    	wndclass ;
 	//
@@ -438,10 +444,12 @@ void Create_Main_Window ( HANDLE instance ,int command_show , int width , int he
 	Misc_Focus_Loss_Function = &Focus_Loss;
 	Misc_Focus_Restore_Function = &Focus_Restore;
 	Gbuffer_Focus_Loss_Function = &Focus_Loss;
+#endif
 }
 
 void Window_Dialog_Box(HANDLE  hinst, LPCTSTR  lpszTemplate, HWND  hwndOwner, DLGPROC  dlgprc)
 {
+#if (0)
 	MSG					msg;
 	/*
 	** Get rid of the Westwood mouse cursor because we are showing a
@@ -469,6 +477,7 @@ void Window_Dialog_Box(HANDLE  hinst, LPCTSTR  lpszTemplate, HWND  hwndOwner, DL
 	*/
 	ShowCursor(FALSE);
 	Show_Mouse();
+#endif
 }
 
 
@@ -499,7 +508,7 @@ int	DebugColour=1;
 
 
 extern "C" void Set_Palette_Register(int number,int red ,int green ,int blue);
-#pragma off (unreferenced)
+//#pragma off (unreferenced)
 void Colour_Debug (int call_number)
 {
 	//#if 0
@@ -509,14 +518,15 @@ void Colour_Debug (int call_number)
 		//	Wait_Vert_Blank();
 		//}
 
-		Set_Palette_Register (0,ColourLookup[call_number].Red ,
-										ColourLookup[call_number].Green,
-										ColourLookup[call_number].Blue);
+		// ST - 1/3/2019 10:43AM
+		//Set_Palette_Register (0,ColourLookup[call_number].Red ,
+		//								ColourLookup[call_number].Green,
+		//								ColourLookup[call_number].Blue);
 	//}
 	//#endif
 }
 
-#pragma on (unreferenced)
+//#pragma on (unreferenced)
 
 
 
@@ -730,14 +740,16 @@ void __cdecl SetPalette(unsigned char *palette,long,unsigned long)
  *=============================================================================================*/
 void Memory_Error_Handler(void)
 {
+	GlyphX_Debug_Print("Error - out of memory.");
 	VisiblePage.Clear();
 	Set_Palette(GamePalette);
 	while (Get_Mouse_State()){Show_Mouse();};
 	CCMessageBox().Process("Error - out of memory.", "Abort", false);
-	Prog_End();
 	Invalidate_Cached_Icons();
-	PostQuitMessage( 0 );
-	ExitProcess(0);
+	
+	// Nope. ST - 1/10/2019 10:38AM
+	//PostQuitMessage( 0 );
+	//ExitProcess(0);
 }
 
 
@@ -823,20 +835,28 @@ void Load_Title_Screen(char *name, GraphicViewPortClass *video_page, unsigned ch
 								 file_ptr = pool ; \
 							 }
 
+/*
+** The old RGB was signed, so the shift right didn't work. ST - 1/4/2019 4:49PM
+*/
+typedef	struct {
+	unsigned char	red ;
+	unsigned char	green ;
+	unsigned char	blue ;
+} PG_RGB ;
 
 GraphicBufferClass* Read_PCX_File(char* name, char* palette, void *Buff, long Size)
 {
-	unsigned					i, j;
+	int					i, j;
 	unsigned					rle;
 	unsigned					color;
-	unsigned					scan_pos;
-	char						*file_ptr;
+	int					scan_pos;
+	unsigned char			*file_ptr;
 	int						width;
 	int						height;
-	char						*buffer;
+	unsigned char						*buffer;
 	PCX_HEADER				header;
-	RGB						*pal;
-	char						pool [POOL_SIZE];
+	PG_RGB					*pal;
+	unsigned char						pool [POOL_SIZE];
 	GraphicBufferClass	*pic;
 
 	CCFileClass file_handle(name);
@@ -853,7 +873,7 @@ GraphicBufferClass* Read_PCX_File(char* name, char* palette, void *Buff, long Si
 	height = header.height - header.y + 1;
 
 	if (Buff) {
-    	buffer = (char *)Buff;
+    	buffer = (unsigned char*) Buff;
     	i = Size / width;
     	height = MIN (i - 1, height);
     	pic = new GraphicBufferClass(width, height, buffer, Size);
@@ -863,7 +883,7 @@ GraphicBufferClass* Read_PCX_File(char* name, char* palette, void *Buff, long Si
     	if ( !(pic && pic->Get_Buffer()) ) return NULL ;
 	}
 
-	buffer = (char *) pic->Get_Buffer();
+	buffer = (unsigned char *) pic->Get_Buffer();
 	file_ptr = pool ;
 	file_handle.Read (pool , POOL_SIZE);
 
@@ -897,16 +917,16 @@ GraphicBufferClass* Read_PCX_File(char* name, char* palette, void *Buff, long Si
   				memset ( buffer + i , color , rle );
         		i += rle ;
       		}else{
-				*(buffer + i++) = (char)rle;
+				*(buffer + i++) = rle;
 			}
 		}
 	}
 
 	if ( palette ) {
-		file_handle.Seek (- (256 * sizeof ( RGB )) , SEEK_END );
-		file_handle.Read (palette , 256L * sizeof ( RGB ));
+		file_handle.Seek (- (256 * (int)sizeof ( PG_RGB )) , SEEK_END );
+		file_handle.Read (palette , 256L * sizeof ( PG_RGB ));
 
-		pal = ( RGB * ) palette;
+		pal = ( PG_RGB * ) palette;
 		for (i = 0 ; i < 256 ; i ++) {
 			pal ->red	>>= 2;
 			pal ->green	>>= 2;
@@ -918,4 +938,3 @@ GraphicBufferClass* Read_PCX_File(char* name, char* palette, void *Buff, long Si
 	file_handle.Close();
 	return pic;
 }
-

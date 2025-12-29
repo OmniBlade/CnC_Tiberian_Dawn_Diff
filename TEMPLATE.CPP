@@ -356,7 +356,7 @@ void * TemplateClass::operator new(size_t )
 {
 	void * ptr = Templates.Allocate();
 	if (ptr) {
-		((TemplateClass *)ptr)->IsActive = true;
+		((TemplateClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }

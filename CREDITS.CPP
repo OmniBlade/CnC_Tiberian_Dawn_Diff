@@ -127,6 +127,8 @@ void CreditClass::Graphic_Logic(bool forced)
  * INPUT:   forced   -- Should the credit display immediately reflect the current credit       *
  *                      total for the player? This is usually desired when initially loading   *
  *                      a scenario or saved game.                                              *
+ *          player_ptr -- Player to calculate visible credits for                              *
+ *          logic_only -- If true, don't flag map for redraw                                   *
  *                                                                                             *
  * OUTPUT:  none                                                                               *
  *                                                                                             *
@@ -134,10 +136,15 @@ void CreditClass::Graphic_Logic(bool forced)
  *                                                                                             *
  * HISTORY:                                                                                    *
  *   03/13/1995 JLB : Created.                                                                 *
+ *   10/16/2019  ST : Added house and logic parameters so we can call this from HouseClass::AI *
  *=============================================================================================*/
-void CreditClass::AI(bool forced)
+void CreditClass::AI(bool forced, HouseClass *player_ptr, bool logic_only)
 {
-	Credits = PlayerPtr->Available_Money();
+	if (player_ptr == NULL) {
+		return;
+	}
+
+	Credits = player_ptr->Available_Money();
 
 	/*
 	**	Make sure that the credit counter doesn't drop below zero.
@@ -172,5 +179,8 @@ void CreditClass::AI(bool forced)
 		}
 	}
 	IsToRedraw = true;
+
+	if (!logic_only) {
 	Map.Flag_To_Redraw(false);
+}
 }

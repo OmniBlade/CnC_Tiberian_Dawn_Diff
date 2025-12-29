@@ -101,7 +101,7 @@ class TerrainClass : public ObjectClass, public StageClass
 		/*
 		**	User I/O.
 		*/
-		virtual void Clicked_As_Target(int) {};
+		virtual void Clicked_As_Target(HousesType, int) {};
 
 		/*
 		**	Combat related.
@@ -167,6 +167,11 @@ class TerrainClass : public ObjectClass, public StageClass
 		** out spores?
 		*/
 		unsigned IsSporing:1;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[8];
 
 		/*
 		** This contains the value of the Virtual Function Table Pointer

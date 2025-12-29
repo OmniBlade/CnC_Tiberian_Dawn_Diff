@@ -40,6 +40,8 @@
  *   Total_Ram_Free -- Total amount of free RAM.                           *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#if (0)
+
 #include <malloc.h>
 #include <string.h>
 #include <stdlib.h>
@@ -588,3 +590,4 @@ long Total_Ram_Free(MemoryFlagType )
 //	return Largest_Mem_Block () ;
 }
 
+#endif

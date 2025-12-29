@@ -53,6 +53,8 @@
 #include "modemreg.h"
 #include "tcpip.h"
 
+//PG_TO_FIX
+#if (0)
 ModemRegistryEntryClass *ModemRegistry = NULL;		//Ptr to modem registry data
 
 //
@@ -276,7 +278,7 @@ int Test_Null_Modem( void )
 	*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 
 	Dialog_Box(x, y, width, height);
 	Draw_Caption(TXT_NONE, x, y, width);
@@ -1058,7 +1060,7 @@ Debug_Smart_Print = true;
 				..................... Refresh the backdrop ......................
 				*/
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				/*
 				..................... Draw the background .......................
 				*/
@@ -1500,7 +1502,7 @@ Advanced_Modem_Settings (SerialSettingsType *settings)
 			*/
 			if (display >= REDRAW_BACKGROUND) {
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -1601,35 +1603,35 @@ Advanced_Modem_Settings (SerialSettingsType *settings)
 /***************************************************************************
  * Com_Settings_Dialog -- Lets user select serial port settings            *
  *                                                                         *
- *  ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿               *
- *  ³                    Settings                          ³               *
- *  ³                                                      ³               *
- *  ³     Port:____       IRQ:__        Baud:______        ³               *
- *  ³  ÚÄÄÄÄÄÄÄÄÄÄÄÄ¿  ÚÄÄÄÄÄÄÄÄÄÄÄÄ¿  ÚÄÄÄÄÄÄÄÄÄÄÄÄ¿      ³               *
- *  ³  ³            ³  ³            ³  ³            ³      ³               *
- *  ³  ³            ³  ³            ³  ³            ³      ³               *
- *  ³  ³            ³  ³            ³  ³            ³      ³               *
- *  ³  ³            ³  ³            ³  ³            ³      ³               *
- *  ³  ÀÄÄÄÄÄÄÄÄÄÄÄÄÙ  ÀÄÄÄÄÄÄÄÄÄÄÄÄÙ  ÀÄÄÄÄÄÄÄÄÄÄÄÄÙ      ³               *
- *  ³                                                      ³               *
- *  ³   Initialization:        [Add]   [Delete]            ³               *
- *  ³    _____________________________                     ³               *
- *  ³   ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿     ³               *
- *  ³   ³                                            ³     ³               *
- *  ³   ³                                            ³     ³               *
- *  ³   ³                                            ³     ³               *
- *  ³   ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ     ³               *
- *  ³                                                      ³               *
- *  ³   Call Waiting:                                      ³               *
- *  ³    _______________                                   ³               *
- *  ³   ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿          [Tone Dialing]        ³               *
- *  ³   ³                 ³                                ³               *
- *  ³   ³                 ³          [Pulse Dialing]       ³               *
- *  ³   ³                 ³                                ³               *
- *  ³   ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ                                ³               *
- *  ³                                                      ³               *
- *  ³                   [OK]   [Cancel]                    ³               *
- *  ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ               *
+ *  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿               *
+ *  ï¿½                    Settings                          ï¿½               *
+ *  ï¿½                                                      ï¿½               *
+ *  ï¿½     Port:____       IRQ:__        Baud:______        ï¿½               *
+ *  ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿      ï¿½               *
+ *  ï¿½  ï¿½            ï¿½  ï¿½            ï¿½  ï¿½            ï¿½      ï¿½               *
+ *  ï¿½  ï¿½            ï¿½  ï¿½            ï¿½  ï¿½            ï¿½      ï¿½               *
+ *  ï¿½  ï¿½            ï¿½  ï¿½            ï¿½  ï¿½            ï¿½      ï¿½               *
+ *  ï¿½  ï¿½            ï¿½  ï¿½            ï¿½  ï¿½            ï¿½      ï¿½               *
+ *  ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½      ï¿½               *
+ *  ï¿½                                                      ï¿½               *
+ *  ï¿½   Initialization:        [Add]   [Delete]            ï¿½               *
+ *  ï¿½    _____________________________                     ï¿½               *
+ *  ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿     ï¿½               *
+ *  ï¿½   ï¿½                                            ï¿½     ï¿½               *
+ *  ï¿½   ï¿½                                            ï¿½     ï¿½               *
+ *  ï¿½   ï¿½                                            ï¿½     ï¿½               *
+ *  ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½     ï¿½               *
+ *  ï¿½                                                      ï¿½               *
+ *  ï¿½   Call Waiting:                                      ï¿½               *
+ *  ï¿½    _______________                                   ï¿½               *
+ *  ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿          [Tone Dialing]        ï¿½               *
+ *  ï¿½   ï¿½                 ï¿½                                ï¿½               *
+ *  ï¿½   ï¿½                 ï¿½          [Pulse Dialing]       ï¿½               *
+ *  ï¿½   ï¿½                 ï¿½                                ï¿½               *
+ *  ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                                ï¿½               *
+ *  ï¿½                                                      ï¿½               *
+ *  ï¿½                   [OK]   [Cancel]                    ï¿½               *
+ *  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½               *
  *                                                                         *
  * INPUT:                                                                  *
  *		settings		ptr to SerialSettingsType structure								*
@@ -2333,7 +2335,7 @@ static int Com_Settings_Dialog( SerialSettingsType *settings )
 			*/
 			if (display >= REDRAW_BACKGROUND) {
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -2934,7 +2936,7 @@ static int Com_Settings_Dialog( SerialSettingsType *settings )
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	/*------------------------------------------------------------------------
@@ -3050,31 +3052,31 @@ static int Init_String_Compare (const void *p1, const void *p2)
  * Com_Scenario_Dialog -- Serial game scenario selection dialog										  *
  *                                                                         						  *
  *                                                                         						  *
- *    ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿                      	  *
- *    ³                        Serial Game                         ³                       	  *
- *    ³                                                            ³                      	  *
- *    ³     Your Name: __________          House: [GDI] [NOD]      ³                    	 	  *
- *    ³       Credits: ______      Desired Color: [ ][ ][ ][ ]     ³ 	   						  *
- *    ³      Opponent: Name                                        ³                    	 	  *
- *    ³                                                            ³                    	 	  *
- *    ³                         Scenario                           ³   								  *
- *    ³                  ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄ¿                    ³ 								  *
- *    ³                  ³ Hell's Kitchen   ³³                    ³ 								  *
- *    ³                  ³ Heaven's Gate    ÃÄ´                    ³									  *
- *    ³                  ³      ...         ³ ³                    ³									  *
- *    ³                  ³                  ÃÄ´                    ³ 								  *
- *    ³                  ³                  ³³                    ³ 								  *
- *    ³                  ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÙ                    ³ 								  *
- *    ³                 [  Bases   ] [ Crates     ]                ³                           *
- *    ³                 [ Tiberium ] [ AI Players ]                ³           					  *
- *    ³                                                            ³                   	 	  *
- *    ³                      [OK]    [Cancel]                      ³                    	 	  *
- *    ³   ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿   ³                   	 	  *
- *    ³   ³                                                    ³   ³                   	 	  *
- *    ³   ³                                                    ³   ³                   	 	  *
- *    ³   ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ   ³                   	 	  *
- *    ³                       [Send Message]                       ³                   	 	  *
- *    ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ                      	  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿                      	  *
+ *    ï¿½                        Serial Game                         ï¿½                       	  *
+ *    ï¿½                                                            ï¿½                      	  *
+ *    ï¿½     Your Name: __________          House: [GDI] [NOD]      ï¿½                    	 	  *
+ *    ï¿½       Credits: ______      Desired Color: [ ][ ][ ][ ]     ï¿½ 	   						  *
+ *    ï¿½      Opponent: Name                                        ï¿½                    	 	  *
+ *    ï¿½                                                            ï¿½                    	 	  *
+ *    ï¿½                         Scenario                           ï¿½   								  *
+ *    ï¿½                  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿                    ï¿½ 								  *
+ *    ï¿½                  ï¿½ Hell's Kitchen   ï¿½ï¿½                    ï¿½ 								  *
+ *    ï¿½                  ï¿½ Heaven's Gate    ï¿½Ä´                    ï¿½									  *
+ *    ï¿½                  ï¿½      ...         ï¿½ ï¿½                    ï¿½									  *
+ *    ï¿½                  ï¿½                  ï¿½Ä´                    ï¿½ 								  *
+ *    ï¿½                  ï¿½                  ï¿½ï¿½                    ï¿½ 								  *
+ *    ï¿½                  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                    ï¿½ 								  *
+ *    ï¿½                 [  Bases   ] [ Crates     ]                ï¿½                           *
+ *    ï¿½                 [ Tiberium ] [ AI Players ]                ï¿½           					  *
+ *    ï¿½                                                            ï¿½                   	 	  *
+ *    ï¿½                      [OK]    [Cancel]                      ï¿½                    	 	  *
+ *    ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿   ï¿½                   	 	  *
+ *    ï¿½   ï¿½                                                    ï¿½   ï¿½                   	 	  *
+ *    ï¿½   ï¿½                                                    ï¿½   ï¿½                   	 	  *
+ *    ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   ï¿½                   	 	  *
+ *    ï¿½                       [Send Message]                       ï¿½                   	 	  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                      	  *
  *                                                                         						  *
  * INPUT:                                                                  						  *
  *		none.																												  *
@@ -3481,7 +3483,7 @@ int Com_Scenario_Dialog(void)
 	Messages.Init (d_message_x + 2*factor, d_message_y + 2*factor, 4, MAX_MESSAGE_LENGTH, d_txt6_h);
 
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Set_Palette(Palette);
 
 	extern char ModemRXString[];
@@ -4498,7 +4500,7 @@ CCDebugString (flip);
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	/*------------------------------------------------------------------------
@@ -4517,29 +4519,29 @@ CCDebugString (flip);
  * Com_Show_Scenario_Dialog -- Serial game scenario selection dialog									  *
  *                                                                         						  *
  *                                                                         						  *
- *    ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿                      	  *
- *    ³                        Serial Game                         ³                       	  *
- *    ³                                                            ³                      	  *
- *    ³                   Your Name: __________                    ³     							  *
- *    ³                       House: [GDI] [NOD]                   ³									  *
- *    ³               Desired Color: [ ][ ][ ][ ]                  ³ 	   						  *
- *    ³                                                            ³                    	 	  *
- *    ³                     Opponent: Name                         ³                    	 	  *
- *    ³                     Scenario: Description                  ³   								  *
- *    ³                      Credits: xxxx                         ³   								  *
- *    ³                        Bases: ON                           ³                   	 	  *
- *    ³                       Crates: ON                           ³                   	 	  *
- *    ³                     Tiberium: ON                           ³                   	 	  *
- *    ³                       Ghosts: ON                           ³                   	 	  *
- *    ³                                                            ³                   	 	  *
- *    ³                         [Cancel]                           ³                    	 	  *
- *    ³                                                            ³                   	 	  *
- *    ³   ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿   ³                   	 	  *
- *    ³   ³                                                    ³   ³                   	 	  *
- *    ³   ³                                                    ³   ³                   	 	  *
- *    ³   ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ   ³                   	 	  *
- *    ³                       [Send Message]                       ³                   	 	  *
- *    ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ                      	  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿                      	  *
+ *    ï¿½                        Serial Game                         ï¿½                       	  *
+ *    ï¿½                                                            ï¿½                      	  *
+ *    ï¿½                   Your Name: __________                    ï¿½     							  *
+ *    ï¿½                       House: [GDI] [NOD]                   ï¿½									  *
+ *    ï¿½               Desired Color: [ ][ ][ ][ ]                  ï¿½ 	   						  *
+ *    ï¿½                                                            ï¿½                    	 	  *
+ *    ï¿½                     Opponent: Name                         ï¿½                    	 	  *
+ *    ï¿½                     Scenario: Description                  ï¿½   								  *
+ *    ï¿½                      Credits: xxxx                         ï¿½   								  *
+ *    ï¿½                        Bases: ON                           ï¿½                   	 	  *
+ *    ï¿½                       Crates: ON                           ï¿½                   	 	  *
+ *    ï¿½                     Tiberium: ON                           ï¿½                   	 	  *
+ *    ï¿½                       Ghosts: ON                           ï¿½                   	 	  *
+ *    ï¿½                                                            ï¿½                   	 	  *
+ *    ï¿½                         [Cancel]                           ï¿½                    	 	  *
+ *    ï¿½                                                            ï¿½                   	 	  *
+ *    ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿   ï¿½                   	 	  *
+ *    ï¿½   ï¿½                                                    ï¿½   ï¿½                   	 	  *
+ *    ï¿½   ï¿½                                                    ï¿½   ï¿½                   	 	  *
+ *    ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   ï¿½                   	 	  *
+ *    ï¿½                       [Send Message]                       ï¿½                   	 	  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                      	  *
  *                                                                         						  *
  * INPUT:                                                                  						  *
  *		none.																												  *
@@ -4749,7 +4751,7 @@ int Com_Show_Scenario_Dialog(void)
 	Messages.Init (d_message_x + 2*factor, d_message_y + 2*factor, 4, MAX_MESSAGE_LENGTH, d_txt6_h);
 
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Set_Palette(Palette);
 
 	extern char ModemRXString[];
@@ -5666,7 +5668,7 @@ CCDebugString (flip);
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	/*------------------------------------------------------------------------
@@ -5901,7 +5903,7 @@ static int Phone_Dialog (void)
 			*/
 			if (display >= REDRAW_BACKGROUND) {
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -6506,7 +6508,7 @@ static int Edit_Phone_Dialog (PhoneEntryClass *phone)
 			*/
 			if (display >= REDRAW_BACKGROUND) {
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -7042,7 +7044,7 @@ void Hex_Dump_Data( char *buffer, int length )
 			itoh(c, buff);
 
 			if (!(i & 0x3) && i) {
-				Smart_Printf("³ ");
+				Smart_Printf("ï¿½ ");
 			}
 
 			Smart_Printf("%s ", buff);
@@ -7076,7 +7078,7 @@ void Hex_Dump_Data( char *buffer, int length )
 				c = ptr[i];
 				itoh(c, buff);
 				if (!(i & 0x3) && i) {
-					Smart_Printf("³ ");
+					Smart_Printf("ï¿½ ");
 				}
 				Smart_Printf("%s ", buff);
 			} else {
@@ -7277,7 +7279,7 @@ int Com_Fake_Scenario_Dialog(void)
 		if (display) {
 			Hide_Mouse();
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 			Set_Palette(Palette);
 			/*
 			..................... Draw the background .......................
@@ -7636,7 +7638,7 @@ int Com_Fake_Scenario_Dialog(void)
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	/*------------------------------------------------------------------------
@@ -7786,7 +7788,7 @@ int Com_Show_Fake_Scenario_Dialog(void)
 			.................. Redraw backgound & dialog box ...................
 			*/
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 			Set_Palette(Palette);
 			/*
 			..................... Draw the background .......................
@@ -8167,6 +8169,7 @@ int Com_Show_Fake_Scenario_Dialog(void)
 #endif	//(0)
 
 
+#endif	//(0)
 
 
 
@@ -8175,4 +8178,186 @@ int Com_Show_Fake_Scenario_Dialog(void)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void Smart_Printf( char *format, ... )
+{
+	va_list arglist;
+	char buf[501];
+
+
+	va_start(arglist,format);
+	vsprintf(buf,format,arglist);
+	va_end(arglist);
+
+	if (Debug_Smart_Print) {
+		if (Special.IsMonoEnabled) {
+//			Mono_Set_Cursor(0,0);
+			Mono_Printf("%s",buf);
+		} else {
+//			Mono_Printf("%s",buf);
+			printf("%s",buf);
+		}
+	} else {
+		if (Debug_Heap_Dump) {
+			printf("%s",buf);
+		}
+	}
+}
+
+
+void Hex_Dump_Data( char *buffer, int length )
+{
+	int i;
+	int offset = 0;
+	char buff[10];
+	char ptr[16];
+	char c;
+
+
+	while (length >= 16) {
+		memcpy( ptr, (buffer + offset), 16);
+
+		Smart_Printf("%05lX  ", offset);
+
+		for (i = 0; i < 16; i++) {
+
+			c = ptr[i];
+			itoh(c, buff);
+
+			if (!(i & 0x3) && i) {
+				Smart_Printf("ï¿½ ");
+			}
+
+			Smart_Printf("%s ", buff);
+		}
+
+		Smart_Printf("  ");
+
+		for (i = 0; i < 16; i++) {
+			c = ptr[i];
+
+			if (c && ((c < 7) || (c > 11)) && (c != 13)) {
+				Smart_Printf("%c", c);
+			} else {
+				Smart_Printf(".");
+			}
+		}
+
+		Smart_Printf("\n");
+
+		offset += 16;
+		length -= 16;
+	}
+
+	if (length) {
+		memcpy( ptr, (buffer + offset), 16);
+
+		Smart_Printf("%05lX  ", offset);
+
+		for (i = 0; i < 16; i++) {
+			if (i < length) {
+				c = ptr[i];
+				itoh(c, buff);
+				if (!(i & 0x3) && i) {
+					Smart_Printf("ï¿½ ");
+				}
+				Smart_Printf("%s ", buff);
+			} else {
+				if (!(i & 0x3) && i) {
+					Smart_Printf("  ");
+				}
+				Smart_Printf("   ");
+			}
+		}
+
+		Smart_Printf("  ");
+
+		for (i = 0; i < length; i++) {
+
+			c = ptr[i];
+
+			if (c && ((c < 7) || (c > 11)) && (c != 13)) {
+				Smart_Printf("%c", c);
+			} else {
+				Smart_Printf(".");
+			}
+		}
+
+		Smart_Printf("\n");
+	}
+
+}	/* end of Hex_Dump_Data */
+
+
+void itoh( int i, char *s)
+{
+
+	int nibble, loop;
+
+//	*s++ = '0';
+//	*s++ = 'x';
+
+	if (i == 0) {
+		*s++ = '0';
+		*s++ = '0';
+	} else {
+		for (loop = 1; loop >= 0; loop--) {
+			nibble = (i >> (loop << 2)) & 0x000F;
+
+			/* decimal range */
+			if (nibble < 10) {
+				*s++ = '0' + nibble;
+			} else {
+				*s++ = 'A' + (nibble - 10);
+			}
+		}
+	}
+	*s = 0;							/* null terminate it */
+}
 

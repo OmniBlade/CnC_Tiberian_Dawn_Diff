@@ -81,7 +81,7 @@ int CCMessageBox::Process(const char *msg, const char *b1txt, const char *b2txt,
 #define BUFFSIZE (511)
 //#define BUFFSIZE (255)
 	char buffer[BUFFSIZE];
-	bool retval;
+	int retval;
 	bool process;								// loop while true
 	KeyNumType input;							// user input
 	int selection;
@@ -115,12 +115,12 @@ int CCMessageBox::Process(const char *msg, const char *b1txt, const char *b2txt,
 		**	Build the button list.
 		*/
 		bheight = FontHeight + FontYSpacing + (2*factor);
-		bwidth = MAX((String_Pixel_Width(b1txt) + (8 *factor)), 30 * factor);
+		bwidth = MAX((String_Pixel_Width(b1txt) + (8 *factor)), 30U * (unsigned)factor);
 
 		if (b2txt) {
 			numbuttons = 2;
 			b2char = toupper(b2txt[0]);
-			bwidth = MAX((String_Pixel_Width( b2txt ) + (8*factor)), bwidth);
+			bwidth = MAX((String_Pixel_Width( b2txt ) + (8*factor)), (unsigned)bwidth);
 
 			if (b3txt) {
 				numbuttons = 3;

@@ -140,7 +140,7 @@ void * BulletClass::operator new(size_t )
 {
 	void * ptr = Bullets.Allocate();
 	if (ptr) {
-		((BulletClass *)ptr)->IsActive = true;
+		((BulletClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -378,7 +378,7 @@ void BulletClass::AI(void)
 		case IMPACT_EDGE:
 //			if (IsLocked) {
 				Mark();
-				delete this;
+				Delete_This();
 //			}
 			break;
 
@@ -465,9 +465,22 @@ void BulletClass::AI(void)
 					Coord = Coord_Scatter(Coord, 0x0020);
 				}
 				if (Class->Explosion != ANIM_NONE) {
-					new AnimClass(Class->Explosion, Coord);
+					AnimClass * newanim = new AnimClass(Class->Explosion, Coord);
+					if (newanim) {
+						newanim->Sort_Above(TarCom);
+					}
+
+					// MBL 05.20.2020
+					// Fix for Nuke or Atom Bomb killing structures and units during animation sequence and not getting kills tracked
+					// Per https://jaas.ea.com/browse/TDRA-6610
+					//
+					if (newanim && Class->Explosion == ANIM_ATOM_BLAST && newanim->OwnerHouse == HOUSE_NONE) {
+						if (Payback && Payback->House && Payback->House->Class) {
+							newanim->Set_Owner(Payback->House->Class->House);
+						}
+					}
 				}
-				delete this;
+				Delete_This();
 				return;
 			}
 			break;
@@ -547,7 +560,7 @@ void BulletClass::Draw_It(int x, int y, WindowNumberType window)
 	if (Class->IsTranslucent) {
 		flags = SHAPE_GHOST;
 	}
-	CC_Draw_Shape(shapeptr, shapenum, x, y, window, flags|SHAPE_CENTER|SHAPE_WIN_REL, NULL, Map.UnitShadow);
+	CC_Draw_Shape(this, shapeptr, shapenum, x, y, window, flags|SHAPE_CENTER|SHAPE_WIN_REL, NULL, Map.UnitShadow);
 }
 
 
@@ -749,7 +762,7 @@ bool BulletClass::Unlimbo(COORDINATE coord, DirType dir)
 		if (Class->IsArcing) {
 			Altitude = 1;
 			Riser = ((Distance(tcoord)/2) / (speed+1))*GRAVITY;
-			Riser = MAX(Riser, 10);
+			Riser = MAX(Riser, (signed char)10);
 		}
 		if (Class->IsDropping) {
 			Altitude = Pixel_To_Lepton(24);
@@ -783,4 +796,3 @@ TARGET BulletClass::As_Target(void) const
 	Validate();
 	return(Build_Target(KIND_BULLET, Bullets.ID(this)));
 }
-

@@ -58,7 +58,7 @@
 #include	"function.h"
 
 
-DriveClass::DriveClass(void) : Class(0) {};
+DriveClass::DriveClass(void) : Class(0), SimLeptonX(0), SimLeptonY(0) {};			// Added SimLeptonX and Y. ST - 4/30/2019 8:06AM
 
 
 /***********************************************************************************************
@@ -102,7 +102,8 @@ void DriveClass::Do_Turn(DirType dir)
 			}
 		} else {
 			PrimaryFacing.Set_Desired(dir);
-			if (Special.IsJurassic && AreThingiesEnabled && What_Am_I() == RTTI_UNIT && ((UnitClass *)this)->Class->IsPieceOfEight) PrimaryFacing.Set_Current(dir);
+			//if (Special.IsJurassic && AreThingiesEnabled && What_Am_I() == RTTI_UNIT && ((UnitClass *)this)->Class->IsPieceOfEight) PrimaryFacing.Set_Current(dir);
+			if (What_Am_I() == RTTI_UNIT && ((UnitClass *)this)->Class->IsPieceOfEight) PrimaryFacing.Set_Current(dir);
 		}
 	}
 }
@@ -241,7 +242,8 @@ void DriveClass::Overrun_Square(CELL cell, bool threaten)
 				/*
 				**	Scattering is controlled by the game difficulty level.
 				*/
-				if ((Special.IsDifficult || Special.IsScatter || Scenario > 8) && !Special.IsEasy) {
+				if (((GameToPlay == GAME_NORMAL && PlayerPtr->Difficulty == DIFF_HARD) || Special.IsScatter || Scenario > 8) &&
+					!(GameToPlay == GAME_NORMAL && PlayerPtr->Difficulty == DIFF_EASY)) {
 					cellptr->Incoming(0, true);
 				}
 			}
@@ -522,8 +524,8 @@ void DriveClass::Assign_Destination(TARGET target)
 	**	facility is currently not involved with some other unit (radio or unloading).
 	*/
 	if (b && *b == STRUCT_REPAIR) {
-		if (b->In_Radio_Contact()) {
-			target = 0;
+		if (b->In_Radio_Contact() && (b->Contact_With_Whom() != this)) {
+			ArchiveTarget = target;
 		} else {
 
 			/*
@@ -599,10 +601,11 @@ bool DriveClass::While_Moving(void)
 	**	visibly move on the map, then process accordingly.
 	** Slow the unit down if he's carrying a flag.
 	*/
+	MPHType maxspeed = MPHType(min((int)(Class->MaxSpeed * House->GroundspeedBias), (int)MPH_LIGHT_SPEED));
 	if (((UnitClass *)this)->Flagged != HOUSE_NONE) {
-		actual = SpeedAccum + Fixed_To_Cardinal(Class->MaxSpeed/2, Speed);
+		actual = SpeedAccum + Fixed_To_Cardinal(maxspeed /2, Speed);
 	} else {
-		actual = SpeedAccum + Fixed_To_Cardinal(Class->MaxSpeed, Speed);
+		actual = SpeedAccum + Fixed_To_Cardinal(maxspeed, Speed);
 	}
 
 	if (actual > PIXEL_LEPTON_W) {
@@ -737,6 +740,66 @@ bool DriveClass::While_Moving(void)
 			Mark(MARK_DOWN);
 		}
 	}
+
+
+
+	/*
+	**  NEW 4/30/2019 7:59AM
+	** 
+	**  When we don't have enough speed accumulated to move another pixel, it would be good to know at a sub-pixel (lepton) level
+	**  how far we would move if we could. It didn't matter in the original when it was 320x200 pixels, but on a 3840x2160
+	**  screen, what was half a pixel could now be several pixels.
+	** 
+	**  ST
+	** 
+	*/
+	if (actual && actual <= PIXEL_LEPTON_W) {
+		TurnTrackType	const *track;	// Track control pointer.
+		TrackType		const	*ptr;		// Pointer to coord offset values.
+		int				tracknum;		// The track number being processed.
+		FacingType		nextface;		// Next facing queued in path.
+		bool				adj;				// Is a turn coming up?
+
+		track = &TrackControl[TrackNumber];
+		if (IsOnShortTrack) {
+			tracknum = track->StartTrack;
+		} else {
+			tracknum = track->Track;
+		}
+		ptr = RawTracks[tracknum-1].Track;
+		nextface = Path[0];
+
+		/*
+		**	Determine if there is a turn coming up. If there is
+		**	a turn, then track jumping might occur.
+		*/
+		adj = false;
+		if (nextface != FACING_NONE && Dir_Facing(track->Facing) != nextface) {
+			adj = true;
+		}
+
+		COORDINATE simulated_pos = Coord;
+
+		COORDINATE		offset;
+		DirType	dir;
+
+		offset = ptr[TrackIndex].Offset;
+		if (offset || !TrackIndex) {
+			dir = ptr[TrackIndex].Facing;
+			simulated_pos = Smooth_Turn(offset, &dir);
+		}
+
+		int x_diff = Coord_X(simulated_pos) - Coord_X(Coord);
+		int y_diff = Coord_Y(simulated_pos) - Coord_Y(Coord);
+
+		SimLeptonX = (x_diff * actual) / PIXEL_LEPTON_W;
+		SimLeptonY = (y_diff * actual) / PIXEL_LEPTON_W;
+	} else {
+		SimLeptonX = 0;
+		SimLeptonY = 0;
+	}	
+
+
 
 	/*
 	**	Replace any remainder back into the unit's movement
@@ -902,9 +965,17 @@ bool DriveClass::Start_Of_Move(void)
 				/*
 				**	If a basic path could be found, but the immediate move destination is
 				**	blocked by a friendly temporary blockage, then cause that blockage
-				**	to scatter.
+				**	to scatter. If the destination is also one cell away, then scatter
+				**	regardless of direction.
 				*/
-				CELL cell = Adjacent_Cell(Coord_Cell(Center_Coord()), PrimaryFacing.Current());
+				CELL ourcell = Coord_Cell(Center_Coord());
+				CELL navcell = As_Cell(NavCom);
+				CELL cell = -1;
+				if (::Distance(ourcell, navcell) < 2) {
+					cell = navcell;
+				} else {
+					cell = Adjacent_Cell(ourcell, PrimaryFacing.Current());
+				}
 				if (Map.In_Radar(cell)) {
 					if (Can_Enter_Cell(cell) == MOVE_TEMP) {
 						CellClass * cellptr = &Map[cell];
@@ -1246,7 +1317,7 @@ void DriveClass::AI(void)
 		**	For tracked units that are rotating in place, perform the rotation now.
 		*/
 		if ((Class->Speed == SPEED_FLOAT || Class->Speed == SPEED_HOVER || Class->Speed == SPEED_TRACK || (Class->Speed == SPEED_WHEEL && !Special.IsThreePoint)) && PrimaryFacing.Is_Rotating()) {
-			if (PrimaryFacing.Rotation_Adjust(Class->ROT)) {
+			if (PrimaryFacing.Rotation_Adjust((int)(Class->ROT * House->GroundspeedBias))) {
 				Mark(MARK_CHANGE);
 			}
 			if (!IsRotating) {
@@ -1538,12 +1609,18 @@ void DriveClass::Mark_Track(COORDINATE headto, MarkType type)
 
 					if (TrackIndex < cellidx && cellidx != -1) {
 						COORDINATE offset = Smooth_Turn(ptr[cellidx].Offset, &dir);
-						Map[Coord_Cell(offset)].Flag.Occupy.Vehicle = value;
+						CELL cell = Coord_Cell(offset);
+						if ((unsigned)cell < MAP_CELL_TOTAL) {
+							Map[cell].Flag.Occupy.Vehicle = value;
 					}
 				}
 			}
 		}
-		Map[Coord_Cell(headto)].Flag.Occupy.Vehicle = value;
+		}
+		CELL cell = Coord_Cell(headto);
+		if ((unsigned)cell < MAP_CELL_TOTAL) {
+			Map[cell].Flag.Occupy.Vehicle = value;
+		}
 	}
 }
 
@@ -1569,9 +1646,21 @@ int DriveClass::Offload_Tiberium_Bail(void)
 	if (Tiberium) {
 		Tiberium--;
 		if (House->IsHuman) {
-			return(UnitTypeClass::FULL_LOAD_CREDITS/UnitTypeClass::STEP_COUNT);
+			return(UnitTypeClass::FULL_LOAD_CREDITS/UnitTypeClass::STEP_COUNT); // 25 in debugger
 		}
-		return(UnitTypeClass::FULL_LOAD_CREDITS+(UnitTypeClass::FULL_LOAD_CREDITS/3)/UnitTypeClass::STEP_COUNT);
+
+		// MBL 05.14.2020: AI harvested credits fix for multiplayer, since they are miscalculated, and it's noticed
+		//
+		// return(UnitTypeClass::FULL_LOAD_CREDITS+(UnitTypeClass::FULL_LOAD_CREDITS/3)/UnitTypeClass::STEP_COUNT); 708 in debugger
+		//
+		if (GameToPlay == GAME_NORMAL) // Non-multiplayer game, keep the original calculation; 708 in debugger
+		{
+			return(UnitTypeClass::FULL_LOAD_CREDITS+(UnitTypeClass::FULL_LOAD_CREDITS/3)/UnitTypeClass::STEP_COUNT); // Original (708), wrong calcualation but preserving to not break missions
+		}
+		else // Multiplayer game, apply the 1/3 bonus credits correction, so not be as extreme; 33 in debugger
+		{
+			return((UnitTypeClass::FULL_LOAD_CREDITS+(UnitTypeClass::FULL_LOAD_CREDITS/3))/UnitTypeClass::STEP_COUNT); // Corrected calculation
+		}
 	}
 	return(0);
 }
@@ -1637,7 +1726,7 @@ ObjectTypeClass const & DriveClass::Class_Of(void) const
 **	Track 11= back up into refinery
 **	Track 12= drive out of refinery
 */
-#pragma warn -ias
+//#pragma warn -ias
 DriveClass::TrackType const DriveClass::Track1[24] = {
 	{0x00F50000L,(DirType)0},
 	{0x00EA0000L,(DirType)0},
@@ -2210,4 +2299,3 @@ DriveClass::TurnTrackType const DriveClass::TrackControl[67] = {
 	{12,	12,	DIR_SW_X2,	F_},															// Drive back into refinery.
 	{13,	13,	DIR_SW,	F_}																// Drive out of weapons factory.
 };
-

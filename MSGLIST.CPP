@@ -46,6 +46,10 @@
 
 #include "function.h"
 
+// ST = 12/17/2018 5:44PM
+#ifndef TickCount
+extern TimerClass					TickCount;
+#endif
 
 char MessageListClass::MessageBuffers[MAX_NUM_MESSAGES][MAX_MESSAGE_LENGTH + 30];
 char MessageListClass::BufferAvail[MAX_NUM_MESSAGES];
@@ -542,7 +546,7 @@ int MessageListClass::Manage (void)
 		/*.....................................................................
 		If this message's time is up, remove it from the list
 		.....................................................................*/
-		if (txtlabel->UserData != 0 && TickCount.Time() > txtlabel->UserData) {
+		if (txtlabel->UserData != 0 && (unsigned)TickCount.Time() > txtlabel->UserData) {
 			/*..................................................................
 			If we're about to delete the edit message, clear our edit message
 			values.

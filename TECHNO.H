@@ -147,6 +147,15 @@ class TechnoClass :	public RadioClass,
 		unsigned IsSecondShot:1;
 
 		/*
+		**	For units in area guard mode, this is the recorded home position. The guarding
+		**	unit will try to stay near this location in the course of it's maneuvers. This is
+		**	also used to record a pending transport for those passengers that are waiting for
+		**	the transport to become available. It is also used by harvesters so that they know
+		**	where to head back to after unloading.
+		*/
+		TARGET ArchiveTarget;
+
+		/*
 		**	This is the house that the unit belongs to.
 		*/
 		HouseClass * House;
@@ -183,11 +192,31 @@ class TechnoClass :	public RadioClass,
 		int Ammo;
 
 		/*
+		**	Used by the Obelisk laser to cache its laser weapon rendering data.
+		**  Line data is cleared after the specified delay.
+		**  Each line consists of: x, y, x1, y1, color, frame (max frame used to determine duration)
+		*/
+		int Lines[3][5];
+		int LineCount;
+		int LineFrame;
+		int LineMaxFrames;
+
+		/*
 		**	This is the amount of money spent to produce this object. This value really
 		**	only comes into play for the case of buildings that have special "free"
 		**	objects available when purchased at the more expensive rate.
 		*/
 		int PurchasePrice;
+
+		/*
+		**	Per-player view of whether a techno object is discovered. One bit for each house type. ST - 3/6/2019 11:15AM
+		*/
+		unsigned int IsDiscoveredByPlayerMask;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[16];
 
 		/*---------------------------------------------------------------------
 		**	Constructors, Destructors, and overloaded operators.
@@ -226,8 +255,8 @@ class TechnoClass :	public RadioClass,
 		/*
 		**	User I/O.
 		*/
-		virtual void Clicked_As_Target(int count=7);
-		virtual bool Select(void);
+		virtual void Clicked_As_Target(HousesType house, int count=7); // 2019/09/20 JAS - Added record of who clicked on the object
+		virtual bool Select(bool allow_mixed = false);
 		virtual void Response_Select(void);
 		virtual void Response_Move(void);
 		virtual void Response_Attack(void);
@@ -242,8 +271,8 @@ class TechnoClass :	public RadioClass,
 		virtual bool Target_Something_Nearby(ThreatType threat=THREAT_NORMAL);
 		virtual void Stun(void);
 		virtual bool In_Range(COORDINATE coord, int which=0) const;
-		virtual bool In_Range(TARGET target, int which=0) const;
-		virtual bool In_Range(ObjectClass const * target, int which=0) const;
+		virtual bool In_Range(TARGET target, int which=0, bool reciprocal_check = true) const;
+		virtual bool In_Range(ObjectClass const * target, int which=0, bool reciprocal_check = true) const;
 		virtual void Death_Announcement(TechnoClass const * source=0) const = 0;
 		virtual FireErrorType Can_Fire(TARGET target, int which=0) const;
 		virtual TARGET Greatest_Threat(ThreatType threat) const;
@@ -254,8 +283,11 @@ class TechnoClass :	public RadioClass,
 		virtual int Weapon_Range(int which) const;
 		virtual bool Captured(HouseClass * newowner);
 		virtual ResultType Take_Damage(int & damage, int distance, WarheadType warhead, TechnoClass * source);
-		bool  Evaluate_Cell(ThreatType method, int mask, CELL cell, int range, TechnoClass const ** object, int & value) const;
-		bool  Evaluate_Object(ThreatType method, int mask, int range, TechnoClass const * object, int & value) const;
+		bool Evaluate_Cell(ThreatType method, int mask, CELL cell, int range, TechnoClass const ** object, int & value) const;
+		bool Evaluate_Object(ThreatType method, int mask, int range, TechnoClass const * object, int & value) const;
+		bool Is_Cloaked(HousesType house) const;
+		bool Is_Cloaked(HouseClass const * house) const;
+		bool Is_Cloaked(ObjectClass const * object) const;
 
 		/*
 		**	AI.
@@ -284,6 +316,10 @@ class TechnoClass :	public RadioClass,
 		virtual void const * Remap_Table(void);
 		VisualType  Visual_Character(bool raw = false);
 		void  Techno_Draw_Object(void const * shapefile, int shapenum, int x, int y, WindowNumberType window);
+		
+		// Added. ST - 6/20/2019 1:34PM
+		void  Techno_Draw_Object_Virtual(void const * shapefile, int shapenum, int x, int y, WindowNumberType window, const char *shape_name);
+		
 		virtual void Draw_It(int x, int y, WindowNumberType window);
 		virtual void Draw_Pips(int x, int y, WindowNumberType window);
 		virtual void Hidden(void);
@@ -298,7 +334,7 @@ class TechnoClass :	public RadioClass,
 		*/
 		virtual void Random_Animate(void);
 		virtual void Assign_Destination(TARGET target);
-		virtual void Scatter(COORDINATE source = NULL, bool forced=false);
+		virtual void Scatter(COORDINATE source = NULL, bool forced=false, bool nokidding=false);
 		virtual void Per_Cell_Process(bool);
 		virtual void Enter_Idle_Mode(bool initial=false);
 
@@ -308,12 +344,35 @@ class TechnoClass :	public RadioClass,
 		virtual bool Unlimbo(COORDINATE , DirType facing=DIR_N);
 		virtual void Detach(TARGET target, bool all);
 
+
+
+
+		/*
+		** New functions for per-player discovery for multiplayer. ST - 3/6/2019 11:17AM
+		*/
+		bool Is_Discovered_By_Player(HouseClass *player = NULL) const;
+		void Set_Discovered_By_Player(HouseClass *player = NULL);
+		void Clear_Discovered_By_Players();
+		bool Is_Owned_By_Player(HouseClass *player = NULL) const;
+
+
+#ifdef USE_RA_AI
+		/*
+		** For AI, from Red Alert. ST - 7/16/2019 11:38AM
+		*/
+		int Anti_Air(void) const;
+		int Anti_Armor(void) const;
+		int Anti_Infantry(void) const;
+#endif // USE_RA_AI
+
 		/*
 		**	Facing translation tables that fix the flaw with 3D studio when
 		**	it renders 45 degree angles.
 		*/
 		static int const BodyShape[32];
 //		static int const TurretShape[32];
+
+
 };
 
 #endif

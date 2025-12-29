@@ -51,6 +51,10 @@
 
 class TeamClass : public AbstractClass
 {
+#ifdef USE_RA_AI
+	friend class HouseClass;		       // Needed for RA AI moved into C&C. ST - 7/24/2019 2:44PM
+#endif // USE_RA_AI
+
 	public:
 		/*
 		**	This specifies the type of team this is.
@@ -231,6 +235,11 @@ class TeamClass : public AbstractClass
 		FootClass * Member;
 
 		unsigned char Quantity[TeamTypeClass::MAX_TEAM_CLASSCOUNT];
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[32];
 
 		/*
 		**	This records the success of each team type. As the team carries out its

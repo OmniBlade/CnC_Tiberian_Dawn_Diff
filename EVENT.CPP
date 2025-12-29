@@ -78,6 +78,7 @@ unsigned char EventClass::EventLength[EventClass::LAST_EVENT] = {
 	0,															//	MESSAGE
 	size_of(EventClass, Data.FrameInfo.Delay ),	// RESPONSE_TIME
 	size_of(EventClass, Data.FrameInfo ),			// FRAMEINFO
+	size_of(EventClass, Data.NavCom ),			// ARCHIVE
 	size_of(EventClass, Data.Timing ),				// TIMING
 	size_of(EventClass, Data.ProcessTime ),		// PROCESS_TIME
 };
@@ -107,6 +108,7 @@ char * EventClass::EventNames[EventClass::LAST_EVENT] = {
 	"MESSAGE",
 	"RESPONSE_TIME",
 	"FRAMEINFO",
+	"ARCHIVE",
 	"TIMING",
 	"PROCESS_TIME",
 };
@@ -251,7 +253,7 @@ EventClass::EventClass(EventType type, TARGET src, TARGET dest)
  * HISTORY:                                                                                    *
  *   05/19/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-EventClass::EventClass(AnimType anim, HousesType owner, COORDINATE coord)
+EventClass::EventClass(AnimType anim, HousesType owner, COORDINATE coord, int visible)
 {
 	ID = Houses.ID(PlayerPtr);
 	Type = ANIMATION;
@@ -259,6 +261,7 @@ EventClass::EventClass(AnimType anim, HousesType owner, COORDINATE coord)
 	Data.Anim.What = anim;
 	Data.Anim.Owner = owner;
 	Data.Anim.Where = coord;
+	Data.Anim.Visible = visible;
 }
 
 
@@ -425,6 +428,16 @@ CCDebugString (tempbuf);
 
 	switch (Type) {
 		/*
+		**	Update the archive target for this building.
+		*/
+		case ARCHIVE:
+			techno = As_Techno(Data.NavCom.Whom);
+			if (techno && techno->IsActive) {
+				techno->ArchiveTarget = Data.NavCom.Where;
+			}
+			break;
+
+		/*
 		**	Make or break alliance.
 		*/
 		case ALLY:
@@ -497,8 +510,26 @@ CCDebugString ("C&C95 - Sell packet received\n");
 		case ANIMATION:
 			anim = new AnimClass(Data.Anim.What, Data.Anim.Where);
 			if (anim) {
-				if (Data.Anim.Owner != HOUSE_NONE && PlayerPtr->Class->House != Data.Anim.Owner && !Special.IsVisibleTarget) {
-					anim->Make_Invisible();
+				anim->Set_Owner(Data.Anim.Owner);
+
+				if (Special.IsVisibleTarget)
+				{
+					anim->Set_Visible_Flags(static_cast<unsigned int>(-1));
+				}
+				else
+				{
+					anim->Set_Visible_Flags(static_cast<unsigned int>(Data.Anim.Visible));
+				}
+
+				/*
+				**	Beacons have a 30-second kill time.
+				*/
+				if (Data.Anim.What == ANIM_BEACON) {
+					FILETIME ft;
+					GetSystemTimeAsFileTime(&ft);
+
+					unsigned long long kill_time = ((unsigned long long)ft.dwLowDateTime + ((unsigned long long)ft.dwHighDateTime << 32ULL)) + 300000000ULL;
+					anim->Kill_At(kill_time);
 				}
 			}
 			break;
@@ -589,8 +620,12 @@ CCDebugString ("C&C95 - Primary building packet received\n");
 				}
 
 				if (object) {
-					if (PlayerPtr->Is_Ally(techno) || Special.IsVisibleTarget) {
-						object->Clicked_As_Target();
+					
+					// 2019/09/20 JAS - Added record of who clicked on the object
+					HouseClass* house = Houses.Raw_Ptr(ID);
+					bool is_allied = house != nullptr && house->Is_Ally(techno);
+					if (is_allied || Special.IsVisibleTarget) {
+						object->Clicked_As_Target((HousesType)ID); 
 					}
 				}
 				techno->Assign_Mission(Data.MegaMission.Mission);
@@ -604,9 +639,15 @@ CCDebugString ("C&C95 - Primary building packet received\n");
 //					Target_Legal(Data.MegaMission.Target) &&
 					(techno->What_Am_I() == RTTI_INFANTRY || techno->What_Am_I() == RTTI_UNIT || techno->What_Am_I() == RTTI_AIRCRAFT)) {
 
-					((FootClass *)techno)->ArchiveTarget = Data.MegaMission.Target;
+					techno->ArchiveTarget = Data.MegaMission.Target;
 					techno->Assign_Target(TARGET_NONE);
 					techno->Assign_Destination(Data.MegaMission.Target);
+				} else if (Data.MegaMission.Mission == MISSION_ENTER &&
+							object != NULL &&
+							object->What_Am_I() == RTTI_BUILDING &&
+							*((BuildingClass*)object) == STRUCT_REFINERY) {
+					techno->Transmit_Message(RADIO_HELLO, (BuildingClass*)object);
+					techno->Assign_Destination(TARGET_NONE);
 				} else {
 					techno->Assign_Target(Data.MegaMission.Target);
 					techno->Assign_Destination(Data.MegaMission.Destination);
@@ -616,7 +657,7 @@ CCDebugString ("C&C95 - Primary building packet received\n");
 				if ((techno->What_Am_I() == RTTI_UNIT || techno->What_Am_I() == RTTI_INFANTRY) &&
 						Data.MegaMission.Mission == MISSION_GUARD_AREA) {
 
-					((FootClass *)techno)->ArchiveTarget = Data.MegaMission.Destination;
+					techno->ArchiveTarget = Data.MegaMission.Destination;
 				}
 #endif
 			}

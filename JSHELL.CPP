@@ -46,6 +46,7 @@
 #include	"function.h"
 #include	"wwfile.h"
 
+#include <assert.h>
 
 /*********************************************************************************************** 
  * Small_Icon -- Create a small icon from a big one.                                           * 
@@ -151,7 +152,14 @@ void Fatal(char const *message, ...)
 	Prog_End();
 	vfprintf(stderr, message, va);
 	Mono_Printf(message);
+	GlyphX_Debug_Print("Fatal");
+	GlyphX_Debug_Print(message);
+
+	if (!RunningAsDLL) {
 	exit(EXIT_FAILURE);
+	} else {
+		*((int*)0) = 0;
+	}	
 }
 
 
@@ -160,7 +168,9 @@ void File_Fatal(char const *message)
 {
 	Prog_End();
 	perror(message);
+	if (!RunningAsDLL) {
 	exit(EXIT_FAILURE);
+	}
 }
 #endif
 
@@ -425,5 +435,3 @@ void *Conquer_Build_Translucent_Table(void const *palette, TLucentType const *co
 	}
 	return(buffer);
 }
-
-

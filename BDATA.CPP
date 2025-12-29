@@ -237,7 +237,7 @@ static BuildingTypeClass const ClassEye(
 		false,		// Always use the given name for the building?
 		false,		// Is this a wall type structure?
 		false,		// Is it a factory type building?
-		true,			// Can this building be captured?
+		false,			// Can this building be captured?
 		false,		// Does it catch fire?
 		false,		// Simple (one frame) damage imagery?
 		false,		// Is it invisible to radar?
@@ -749,7 +749,7 @@ static BuildingTypeClass const ClassHelipad(
 		true,			// Requires a bib dirt patch?
 		false,		// Always use the given name for the building?
 		false,		// Is this a wall type structure?
-		false,		// Is it a factory type building?
+		true,		// Is it a factory type building?
 		true,			// Can this building be captured?
 		false,		// Does it catch fire?
 		false,		// Simple (one frame) damage imagery?
@@ -1124,7 +1124,8 @@ static BuildingTypeClass const ClassHospital(
 	BSIZE_22, 								// SIZE:			Building size.
 	NULL,										// Preferred exit cell list.
 	(short const *)List2,			// OCCUPYLIST:	List of active foundation squares.
-	(short const *)NULL			// OVERLAPLIST:List of overlap cell offset.
+	(short const *)NULL,			// OVERLAPLIST:List of overlap cell offset.
+	true							// Is this building un-sellable?
 );
 
 static BuildingTypeClass const ClassBioLab(
@@ -3989,7 +3990,8 @@ BuildingTypeClass::BuildingTypeClass(
 						BSizeType size,
 						short const *exitlist,
 						short const *sizelist,
-						short const *overlap) :
+						short const *overlap,
+						bool is_unsellable) :
 								TechnoTypeClass(name,
 													ininame,
 													level,
@@ -4033,6 +4035,7 @@ BuildingTypeClass::BuildingTypeClass(
 	IsCaptureable = is_captureable;
 	IsFactory = is_factory;
 	IsRegulated = is_regulated;
+	IsUnsellable = is_unsellable;
 	IsSimpleDamage = is_simpledamage;
 	IsSturdy = is_sturdy;
 	IsWall = is_wall;

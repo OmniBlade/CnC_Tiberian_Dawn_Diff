@@ -379,7 +379,7 @@ void Simple_Text_Print(char const *text, unsigned x, unsigned y, unsigned fore, 
 		tempstr = new char [strlen (text)+1];
 		char *tempptr = tempstr;
 
-		for ( int i=0 ; i<strlen(text)+1 ; i++ ) {
+		for ( int i=0 ; i<(int)strlen(text)+1 ; i++ ) {
 			if (text[i] != -1){
 				*tempptr = text[i];
 				tempptr++;
@@ -559,7 +559,7 @@ void Simple_Text_Print(char const *text, unsigned x, unsigned y, unsigned fore, 
 				break;
 		}
 
-		if ((unsigned)x < SeenBuff.Get_Width() && (unsigned)y < SeenBuff.Get_Height()) {
+		if (x < (unsigned)SeenBuff.Get_Width() && y < (unsigned)SeenBuff.Get_Height()) {
 			LogicPage->Print(tempstr, x, y, fore, back);
 		}
 	}
@@ -774,10 +774,10 @@ void Conquer_Clip_Text_Print(char const *text, unsigned x, unsigned y, unsigned 
 			*/
 			if (ptr) {
 				if (tabs) {
-					while (offset > *tabs) {
+					while (offset > (unsigned) *tabs) {
 						tabs++;
 					}
-					offset = *tabs;
+					offset = (unsigned) *tabs;
 				} else {
 					offset = ((offset+1 / 50) + 1) * 50;
 				}

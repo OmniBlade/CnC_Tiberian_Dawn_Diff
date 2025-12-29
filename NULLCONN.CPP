@@ -45,6 +45,9 @@
 #include "wincomm.h"
 #include "tcpip.h"
 
+//PG_TO_FIX
+#if (0)
+
 /***************************************************************************
  * NullModemConnClass::NullModemConnClass -- class constructor             *
  *                                                                         *
@@ -263,3 +266,5 @@ int NullModemConnClass::Packet_Overhead_Size ( void )
 
 }	/* end of Packet_Overhead_Size */
 
+
+#endif

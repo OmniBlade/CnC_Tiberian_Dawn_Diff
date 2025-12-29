@@ -58,8 +58,8 @@ static HouseTypeClass const HouseGood(
 	0,								// LEMON:		Lemon vehicle frequency.
 	COLOR_GOOD,					// COLOR:		Dark Radar map color.
 	COLOR_BRIGHT_GOOD,		// COLOR:		Bright Radar map color.
-	REMAP_YELLOW,				// Remap color ID number.
-	RemapYellow,				// Default remap table.
+	REMAP_GOLD,				// Remap color ID number.
+	RemapGold,				// Default remap table.
 	'G'							// VOICE:		Voice prefix character.
 );
 
@@ -71,8 +71,8 @@ static HouseTypeClass const HouseBad(
 	0,								// LEMON:		Lemon vehicle frequency.
 	COLOR_BAD,					// COLOR:		Dark Radar map color.
 	COLOR_BRIGHT_BAD,			// COLOR:		Bright Radar map color.
-	REMAP_BLUE,					// Remap color ID number.
-	RemapBlue,					// Default remap table.
+	REMAP_LTBLUE,				// Remap color ID number.
+	RemapLtBlue,				// Default remap table.
 	'B'							// VOICE:		Voice prefix character.
 );
 
@@ -84,7 +84,7 @@ static HouseTypeClass const HouseCivilian(
 	0,								// LEMON:		Lemon vehicle frequency.
 	COLOR_NEUTRAL,				// COLOR:		Dark Radar map color.
 	COLOR_BRIGHT_NEUTRAL,	// COLOR:		Bright Radar map color.
-	REMAP_YELLOW,				// Remap color ID number.
+	REMAP_GOLD,				// Remap color ID number.
 	RemapNone,					// Default remap table.
 	'C'							// VOICE:		Voice prefix character.
 );
@@ -97,7 +97,7 @@ static HouseTypeClass const HouseJP(
 	0,								// LEMON:		Lemon vehicle frequency.
 	COLOR_NEUTRAL,				// COLOR:		Dark Radar map color.
 	COLOR_BRIGHT_NEUTRAL,	// COLOR:		Bright Radar map color.
-	REMAP_YELLOW,				// Remap color ID number.
+	REMAP_GOLD,				// Remap color ID number.
 	RemapNone,					// Default remap table.
 	'J'							// VOICE:		Voice prefix character.
 );
@@ -110,8 +110,8 @@ static HouseTypeClass const HouseMulti1(
 	0,								// LEMON:		Lemon vehicle frequency.
 	COLOR_NEUTRAL,				// COLOR:		Radar map color.
 	COLOR_BRIGHT_NEUTRAL,	// COLOR:		Bright Radar map color.
-	REMAP_AQUA,					// Remap color ID number.
-	RemapBlueGreen,			// Default remap table.
+	REMAP_LTBLUE,					// Remap color ID number.
+	RemapLtBlue,			// Default remap table.
 	'M'							// VOICE:		Voice prefix character.
 );
 
@@ -162,8 +162,8 @@ static HouseTypeClass const HouseMulti5(
 	0,								// LEMON:		Lemon vehicle frequency.
 	COLOR_NEUTRAL,				// COLOR:		Radar map color.
 	COLOR_BRIGHT_NEUTRAL,	// COLOR:		Bright Radar map color.
-	REMAP_YELLOW,				// Remap color ID number.
-	RemapYellow,				// Default remap table.
+	REMAP_GOLD,				// Remap color ID number.
+	RemapGold,				// Default remap table.
 	'M'							// VOICE:		Voice prefix character.
 );
 
@@ -238,6 +238,13 @@ HouseTypeClass::HouseTypeClass(HousesType house,
 	Color = color;
 	BrightColor = bright_color;
 	Prefix = prefix;
+	FirepowerBias = 1;
+	GroundspeedBias = 1;
+	AirspeedBias = 1;
+	ArmorBias = 1;
+	ROFBias = 1;
+	CostBias = 1;
+	BuildSpeedBias = 1;
 }
 
 
@@ -290,10 +297,10 @@ void HouseTypeClass::One_Time(void)
 	** Change the radar color for special units; otherwise, they'll be the same
 	** color as the player!
 	*/
-	if (Special.IsJurassic && AreThingiesEnabled) {
+	//if (Special.IsJurassic && AreThingiesEnabled) {			// Assume funpark mode might be required. ST - 10/14/2019 11:53AM
 		((unsigned char &)HouseJP.Color) = (unsigned char)COLOR_BAD;
 		((unsigned char &)HouseJP.BrightColor) = (unsigned char)COLOR_BRIGHT_BAD;
-	}
+	//}
 }
 
 

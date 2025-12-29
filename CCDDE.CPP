@@ -52,7 +52,6 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#define WIN32
 #include <WINDOWS.H>
 #include "ccdde.h"
 #include <stdio.h>
@@ -67,7 +66,7 @@ BOOL CC95AlreadyRunning = FALSE;		//Was there an instance of C&C 95 already runn
 
 extern HWND 			MainWindow;
 extern TimerClass	GameTimer;
-extern BOOL			GameTimerInUse;
+extern bool			GameTimerInUse;
 extern void 			CCDebugString (char *string);
 
 
@@ -120,7 +119,9 @@ DDEServerClass::DDEServerClass(void)
 	if (DDE_Class->Test_Server_Running(DDE_Class->local_name)){
 		CC95AlreadyRunning = TRUE;
 	}else{
-		DDE_Class->Register_Server( DDE_Callback );
+		
+		//ST - 12/20/2018 2:27PM
+		//DDE_Class->Register_Server( DDE_Callback );
 	}
 }
 
@@ -418,5 +419,3 @@ BOOL Send_Data_To_DDE_Server (char *data, int length, int packet_type)
 
 	return (TRUE);
 }
-
-

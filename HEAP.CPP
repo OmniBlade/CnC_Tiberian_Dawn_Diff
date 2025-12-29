@@ -52,7 +52,7 @@
 
 #include	"function.h"
 #include	"heap.h"
-#include	<mem.h>
+//#include	<mem.h>
 #include	<stdio.h>
 #include	<stddef.h>
 #include	<conio.h>
@@ -162,6 +162,9 @@ int FixedHeapClass::Set_Heap(int count, void * buffer)
 		}
 		Buffer = buffer;
 		TotalCount = count;
+
+		memset((unsigned char *)Buffer, 0x00, count * Size);  // Added. Needed to identify bad states in saved games. ST - 10/3/2019 11:49AM		
+
 		return(true);
 	}
 	return(false);
@@ -220,10 +223,11 @@ int FixedHeapClass::Free(void * pointer)
 	if (pointer && ActiveCount) {
 		int index = ID(pointer);
 
-		if ((unsigned)index < TotalCount) {
+		if (index < TotalCount) {
 			if (FreeFlag[index]) {
 				ActiveCount--;
 				FreeFlag[index] = false;
+
 				return(true);	
 			}
 		}
@@ -391,7 +395,7 @@ int FixedIHeapClass::Free(void * pointer)
 	return(false);
 }	
 
-
+#if (0)
 /*********************************************************************************************** 
  * TFixedIHeapClass::Save -- Saves all active objects                                          *
  *                                                                                             * 
@@ -551,3 +555,5 @@ void TFixedIHeapClass<T>::Decode_Pointers(void)
 		Ptr(i)->Decode_Pointers();
 	}
 }
+
+#endif

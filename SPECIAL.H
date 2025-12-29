@@ -44,7 +44,6 @@ class SpecialClass
 		void Init(void) {
 			IsScrollMod = false;
 			IsGross = false;
-			IsHealthBar = true;
 			IsEasy = false;
 			IsDifficult = false;
 			IsSpeedBuild = false;
@@ -56,10 +55,10 @@ class SpecialClass
 			IsSmartDefense = false;
 			IsTreeTarget = false;
 			IsMCVDeploy = false;
+			IsVisceroids = false;
 			IsMonoEnabled = false;
 			IsInert = false;
 			IsShowPath = false;
-			IsBarOn = false;
 			IsThreePoint = false;
 			IsTGrowth = true;
 			IsTSpread = true;
@@ -71,12 +70,11 @@ class SpecialClass
 			IsFromInstall = false;
 			IsSeparate = false;
 			IsFromWChat = false;
+			IsEarlyWin = false;
+			HealthBarDisplayMode = HB_SELECTED;
+			ResourceBarDisplayMode = RB_SELECTED;
+			ModernBalance = false;
 		}
-
-		/*
-		**	Show the health bar on the enemy units?
-		*/
-		unsigned IsHealthBar:1;
 
 		/*
 		**	Is the game flagged for easy mode?
@@ -155,6 +153,11 @@ class SpecialClass
 		unsigned IsMCVDeploy:1;
 
 		/*
+		**	Controls whether or not visceroids spawn
+		*/
+		unsigned IsVisceroids:1;
+
+		/*
 		**	If the monochrome debugging output is enabled, then this flag will be true.
 		*/
 		unsigned IsMonoEnabled:1;
@@ -170,11 +173,6 @@ class SpecialClass
 		**	examined. This is used to trace findpath bugs.
 		*/
 		unsigned IsShowPath:1;
-
-		/*
-		**	All units will display their health bargraph if this is true.
-		*/
-		unsigned IsBarOn:1;
 
 		/*
 		**	If wheeled vehicles should do a 3-point turn when rotating in place, then
@@ -235,6 +233,46 @@ class SpecialClass
 		** Flag that we were spawned from WChat.
 		*/
 		unsigned IsFromWChat:1;
+
+		/*
+		** New anti-griefing early win mode. ST - 1/31/2020 3:42PM
+		*/
+		unsigned IsEarlyWin:1;
+
+		/*
+		** Health bar display mode
+		*/
+		enum eHealthBarDisplayMode
+		{
+			HB_DAMAGED = 0,
+			HB_ALWAYS,
+			HB_SELECTED
+		} HealthBarDisplayMode;
+
+		/*
+		** Resource bar display mode
+		*/
+		enum eResourceBarDisplayMode
+		{
+			RB_SELECTED = 0,
+			RB_ALWAYS,
+		} ResourceBarDisplayMode;
+
+		/*
+		** New modern balance setting.
+		*/
+		unsigned ModernBalance:1;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		// MBL 07.21.2020 - https://jaas.ea.com/browse/TDRA-7537
+		// Loading save files from Live and July Patch 3 Beta versions results in a crash
+		// Fixes issue from Change 738397 2020/07/17 14:06:03
+		// 
+		// unsigned char SaveLoadPadding[127];
+		//
+		unsigned char SaveLoadPadding[124]; 
 };
 
 

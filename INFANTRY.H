@@ -100,6 +100,11 @@ class InfantryClass : public FootClass
 		unsigned	IsBoxing:1;
 
 		/*
+		** Track when movement last stopped.
+		*/
+		long StopDriverFrame;
+
+		/*
 		**	The fear rating of this infantry unit. The more afraid the infantry, the more
 		**	likely it is to panic and seek cover.
 		*/
@@ -217,7 +222,7 @@ class InfantryClass : public FootClass
 		virtual MoveType Can_Enter_Cell(CELL , FacingType =FACING_NONE) const;
 		virtual void Per_Cell_Process(bool center);
 		virtual void Enter_Idle_Mode(bool initial=false);
-		virtual void Scatter(COORDINATE threat, bool forced =false);
+		virtual void Scatter(COORDINATE threat, bool forced =false, bool nokidding =false);
 
 		/*
 		**	Dee-buggin' support.
@@ -239,6 +244,11 @@ class InfantryClass : public FootClass
 		** This contains the value of the Virtual Function Table Pointer
 		*/
 		static void * VTable;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[32];
 };
 
 #endif

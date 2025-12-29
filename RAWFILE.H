@@ -35,16 +35,29 @@
  * Functions:                                                                                  *
  *   RawFileClass::File_Name -- Returns with the filename associate with the file object.      *
  *   RawFileClass::RawFileClass -- Default constructor for a file object.                      *
+ *   RawFileClass::~RawFileClass -- Default deconstructor for a file object.                   *
  *   RawFileClass::Is_Open -- Checks to see if the file is open or not.                        *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #ifndef RAWFILE_H
 #define RAWFILE_H
 
-#include	<wwlib32.h>
 #include	<limits.h>
 #include	<errno.h>
-#include	<wwfile.h>
+#include	<stddef.h>
+#include	<stdlib.h>
+
+#ifdef WIN32
+#include	<windows.h>
+
+#define	NULL_HANDLE		INVALID_HANDLE_VALUE
+#define	HANDLE_TYPE		HANDLE
+#else
+#define	NULL_HANDLE		-1
+#define	HANDLE_TYPE		int
+#endif
+
+#include	"wwfile.h"
 
 #ifdef NEVER
 	/*
@@ -105,6 +118,10 @@
 	EUCLEAN,				// not used
 #endif
 
+#ifndef WWERROR
+#define WWERROR	-1
+#endif
+
 /*
 **	This is the definition of the raw file class. It is derived from the abstract base FileClass
 **	and handles the interface to the low level DOS routines. This is the first class in the
@@ -128,7 +145,7 @@ class RawFileClass : public FileClass
 
 		RawFileClass(char const *filename);
 		RawFileClass(void);
-		RawFileClass(RawFileClass const & f);
+		RawFileClass (RawFileClass const & f);
 		RawFileClass & operator = (RawFileClass const & f);
 		virtual ~RawFileClass(void);
 
@@ -145,7 +162,21 @@ class RawFileClass : public FileClass
 		virtual long Size(void);
 		virtual long Write(void const *buffer, long size);
 		virtual void Close(void);
+		virtual unsigned long Get_Date_Time(void);
+		virtual bool Set_Date_Time(unsigned long datetime);
 		virtual void Error(int error, int canretry = false, char const * filename=NULL);
+
+		void Bias(int start, int length=-1);
+
+		HANDLE_TYPE Get_File_Handle(void) { return (Handle); };
+
+		/*
+		**	These bias values enable a sub-portion of a file to appear as if it
+		**	were the whole file. This comes in very handy for multi-part files such as
+		**	mixfiles.
+		*/
+		int BiasStart;
+		int BiasLength;
 
 	protected:
 
@@ -155,18 +186,34 @@ class RawFileClass : public FileClass
 		*/
 		long Transfer_Block_Size(void) {return (long)((unsigned)UINT_MAX)-16L;};
 
+		long Raw_Seek(long pos, int dir=SEEK_CUR);
+
 	private:
 
 		/*
 		**	This is the low level DOS handle. A -1 indicates an empty condition.
 		*/
-		int Handle;
+		HANDLE_TYPE Handle;
 
 		/*
 		**	This points to the filename as a NULL terminated string. It may point to either a
 		**	constant or an allocated string as indicated by the "Allocated" flag.
 		*/
-		char const * Filename;
+		const char *Filename;
+
+		//
+		// file date and time are in the following formats:
+		//
+		//      date   bits 0-4   day (0-31)
+		//             bits 5-8   month (1-12)
+		//             bits 9-15  year (0-119 representing 1980-2099)
+		//
+		//      time   bits 0-4   second/2 (0-29)
+		//             bits 5-10  minutes (0-59)
+		//             bits 11-15 hours (0-23)
+		//
+		unsigned short Date;
+		unsigned short Time;
 
 		/*
 		**	Filenames that were assigned as part of the construction process
@@ -193,12 +240,13 @@ class RawFileClass : public FileClass
  * WARNINGS:   none                                                                            *
  *                                                                                             *
  * HISTORY:                                                                                    *
-;*   10/18/1994 JLB : Created.                                                                 *
+ *   10/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
 inline char const * RawFileClass::File_Name(void) const
 {
 	return(Filename);
 }
+
 
 /***********************************************************************************************
  * RawFileClass::RawFileClass -- Default constructor for a file object.                        *
@@ -214,11 +262,51 @@ inline char const * RawFileClass::File_Name(void) const
  * WARNINGS:   none                                                                            *
  *                                                                                             *
  * HISTORY:                                                                                    *
-;*   10/18/1994 JLB : Created.                                                                 *
+ *   10/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-inline RawFileClass::RawFileClass(void) : Handle(-1), Filename(0), Allocated(false)
+inline RawFileClass::RawFileClass(void) :
+	Rights(READ),
+	BiasStart(0),
+	BiasLength(-1),
+	#ifdef WIN32
+	Handle(INVALID_HANDLE_VALUE),
+	#else
+	Handle(-1),
+	#endif
+	Filename(0),
+	Date(0),
+	Time(0),
+	Allocated(false)
 {
 }
+
+
+/***********************************************************************************************
+ * RawFileClass::~RawFileClass -- Default deconstructor for a file object.                     *
+ *                                                                                             *
+ *    This constructs a null file object. A null file object has no file handle or filename    *
+ *    associated with it. In order to use a file object created in this fashion it must be     *
+ *    assigned a name and then opened.                                                         *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/18/1994 JLB : Created.                                                                 *
+ *=============================================================================================*/
+inline RawFileClass::~RawFileClass(void)
+{
+	Close();
+	if (Allocated && Filename) {
+		free((char *)Filename);
+		((char *&)Filename) = 0;
+		Allocated = false;
+	}
+}
+
 
 /***********************************************************************************************
  * RawFileClass::Is_Open -- Checks to see if the file is open or not.                          *
@@ -233,11 +321,15 @@ inline RawFileClass::RawFileClass(void) : Handle(-1), Filename(0), Allocated(fal
  * WARNINGS:   none                                                                            *
  *                                                                                             *
  * HISTORY:                                                                                    *
-;*   10/18/1994 JLB : Created.                                                                 *
+ *   10/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
 inline int RawFileClass::Is_Open(void) const
 {
+#ifdef WIN32
+	return(Handle != INVALID_HANDLE_VALUE);
+#else
 	return (Handle >= 0);
+#endif
 }
 
 #endif

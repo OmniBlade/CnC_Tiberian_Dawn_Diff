@@ -38,7 +38,7 @@
 #ifndef TRIGGER_H
 #define TRIGGER_H
 
-typedef enum EventType {
+typedef enum EventType : char  {
 	EVENT_NONE=-1,
 
 	/*
@@ -252,6 +252,11 @@ class TriggerClass {
 		**	characters.
 		*/
 		char Name[5];
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[32];
 
 };
 

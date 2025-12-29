@@ -120,7 +120,8 @@ typedef enum GameEnum {
 	GAME_MODEM,										// modem game
 	GAME_NULL_MODEM,								// NULL-modem
 	GAME_IPX,										// IPX Network game
-	GAME_INTERNET									// Winsock game
+	GAME_INTERNET,									// Winsock game
+	GAME_GLYPHX_MULTIPLAYER						// Multiplayer game controlled by the GLYPHX engine. ST - 3/12/2019 10:04AM
 } GameType;
 
 //...........................................................................

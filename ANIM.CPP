@@ -36,6 +36,7 @@
  *   AnimClass::AnimClass -- The constructor for animation objects.                            *
  *   AnimClass::As_Target -- Converts the animation into a target value.                       *
  *   AnimClass::Attach_To -- Attaches animation to object specified.                           *
+ *   AnimClass::Sort_Above -- Sorts the animation above the target specified.                  *
  *   AnimClass::Center_Coord -- Determine center of animation.                                 *
  *   AnimClass::Detach -- Remove animation if attached to target.                              *
  *   AnimClass::Draw_It -- Draws the animation at the location specified.                      *
@@ -152,6 +153,12 @@ COORDINATE AnimClass::Sort_Y(void) const
 	if (Object) {
 		return(Coord_Add(Object->Sort_Y(), 0x00010000L));
 	}
+	if (Target_Legal(SortTarget)) {
+		ObjectClass * obj = As_Object(SortTarget);
+		if (obj && obj->IsActive) {
+			return(Coord_Add(obj->Sort_Y(), 0x00010000L));
+		}
+	}
 	if (*this == ANIM_MOVE_FLASH) {
 		return(Coord_Add(Center_Coord(), XYP_COORD(0, -24)));
 	}
@@ -231,23 +238,33 @@ bool AnimClass::Render(bool forced)
  *   09/24/1994 JLB : Created.                                                                 *
  *   05/19/1995 JLB : Added white translucent effect.                                          *
  *=============================================================================================*/
-#pragma off (unreferenced)
+//#pragma off (unreferenced)
 void AnimClass::Draw_It(int x, int y, WindowNumberType window)
 {
 	Validate();
-	if (!IsInvisible) {
+
+	bool render_legacy = !IsInvisible && (Class->VirtualAnim == ANIM_NONE || window != WINDOW_VIRTUAL);
+	bool render_virtual = VirtualAnim != NULL && window == WINDOW_VIRTUAL;
+	if (render_legacy) {
 		void const * shapefile = Class->Get_Image_Data();
 		if (shapefile) {
 			void const * transtable = NULL;
 			int shapenum = Class->Start + Fetch_Stage();
 			void const * remap = NULL;
+			ShapeFlags_Type flags = SHAPE_CENTER|SHAPE_WIN_REL;
+			int width = 0;
+			int height = 0;
 
 			/*
 			**	Some animations require special fixups.
 			*/
 			switch (Class->Type) {
 				case ANIM_ION_CANNON:
+					if (window != WINDOW_VIRTUAL) {
 					y -= Get_Build_Frame_Height(shapefile) >> 1;
+					} else {
+						flags = flags | SHAPE_BOTTOM;
+					}
 					y += 12;
 					break;
 
@@ -257,6 +274,18 @@ void AnimClass::Draw_It(int x, int y, WindowNumberType window)
 				case ANIM_TRIC_DIE:
 				case ANIM_ATOM_BLAST:
 					transtable = Map.UnitShadow;
+					break;
+
+				case ANIM_FLAG:
+					x += (ICON_PIXEL_W / 2) - 2;
+					y += (3 * ICON_PIXEL_H / 4) - Get_Build_Frame_Height(shapefile);
+					transtable = Map.UnitShadow;
+					break;
+
+				case ANIM_BEACON_VIRTUAL:
+					width = 29;
+					height = 39;
+					flags = flags | SHAPE_BOTTOM | SHAPE_COMPACT;
 					break;
 			}
 
@@ -271,18 +300,28 @@ void AnimClass::Draw_It(int x, int y, WindowNumberType window)
 			**	Set the shape flags to properly take into account any fading or ghosting
 			**	table necessary.
 			*/
-			ShapeFlags_Type flags = SHAPE_CENTER|SHAPE_WIN_REL;
 			if (IsAlternate) {
 				flags = flags | SHAPE_FADING;
+				if (OwnerHouse != HOUSE_NONE) {
+					remap = HouseClass::As_Pointer(OwnerHouse)->Remap_Table(false, false);
+				} else {
 				remap = Map.RemapTables[HOUSE_GOOD][0];
+				}
 			}
 			if (transtable) flags = flags | SHAPE_GHOST;
 
 			/*
-			**	Draw the animation shape.
+			**	Draw the animation shape, but ignore legacy if beyond normal stage count.
 			*/
-			CC_Draw_Shape(shapefile, shapenum, x, y, window, flags, remap, transtable);
+			if ((window == WINDOW_VIRTUAL) || (Fetch_Stage() < Class->Stages)) {
+				CC_Draw_Shape(this, shapefile, shapenum, x, y, window, flags, remap, transtable, Class->VirtualScale, width, height);
 		}
+		}
+	}
+	if (render_virtual) {
+		VirtualAnim->Make_Visible();
+		VirtualAnim->Draw_It(x, y, window);
+		VirtualAnim->Make_Invisible();
 	}
 }
 
@@ -307,7 +346,7 @@ bool AnimClass::Mark(MarkType mark)
 	Validate();
 	if (ObjectClass::Mark(mark)) {
 		Map.Refresh_Cells(Coord_Cell(Center_Coord()), Overlap_List());
-		ObjectClass::Mark(mark);
+//		ObjectClass::Mark(mark);
 		return(true);
 	}
 	return(false);
@@ -362,6 +401,8 @@ short const * AnimClass::Overlap_List(void) const
  		REFRESH_EOL
 	};
 
+	static short const OverlapFlag[] = { 0, 1, -MAP_CELL_W, -(MAP_CELL_W-1), MAP_CELL_W, MAP_CELL_W+1, REFRESH_EOL };
+
 	switch (Class->Type) {
 		case ANIM_CHEM_N:
 		case ANIM_FLAME_N:
@@ -400,6 +441,9 @@ short const * AnimClass::Overlap_List(void) const
 
 		case ANIM_ATOM_BLAST:
 			return(OverlapAtom);
+
+		case ANIM_FLAG:
+			return(OverlapFlag);
 
 		default:
 			break;
@@ -478,7 +522,7 @@ void *AnimClass::operator new(size_t)
 {
 	void * ptr = Anims.Allocate();
 	if (ptr) {
-		((AnimClass *)ptr)->IsActive = true;
+		((AnimClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -505,6 +549,8 @@ void AnimClass::operator delete(void *ptr)
 		((AnimClass *)ptr)->IsActive = false;
 	}
 	Anims.Free((AnimClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -530,11 +576,13 @@ void AnimClass::operator delete(void *ptr)
  *   05/31/1994 JLB : Created.                                                                 *
  *   08/03/1994 JLB : Added a delayed affect parameter.                                        *
  *=============================================================================================*/
-AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay, unsigned char loop, bool alt) :
+AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay, char loop, bool alt) :
 	Class(&AnimTypeClass::As_Reference(animnum))
 {
 	Object = 0;
-	Owner = HOUSE_NONE;
+	SortTarget = TARGET_NONE;
+	OwnerHouse = HOUSE_NONE;
+	KillTime = 0ULL;
 
 	if (Class->Stages == -1) {
 		((int&)Class->Stages) = Get_Build_Frame_Count(Class->Get_Image_Data());
@@ -553,11 +601,14 @@ AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay
 	coord = Adjust_Coord(coord);
 	Unlimbo(coord);
 
+	VisibleFlags = static_cast<unsigned int>(-1);
+
 	/*
 	**	Drop zone smoke always reveals the map around itself.
 	*/
 	if (*this == ANIM_LZ_SMOKE) {
-		Map.Sight_From(Coord_Cell(coord), 4, false);
+		// Added PlayerPtr here as Sight_From now needs to know who to perform the action for. This should be OK as it's not used in MP. ST - 3/28/2019 2:43PM
+		Map.Sight_From(PlayerPtr, Coord_Cell(coord), 4, false);
 	}
 
 	/*
@@ -566,8 +617,12 @@ AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay
 	*/
 	Delay = timedelay;
 
-	Loops = (unsigned char)(MAX(loop, 1) * Class->Loops);
-	Loops = (unsigned char)MAX(Loops, 1);
+	if (Class->Loops >= 0) {
+		Loops = (char)(MAX(loop, (char)1) * Class->Loops);
+		Loops = (char)MAX(Loops, (char)1);
+	} else {
+		Loops = Class->Loops;
+	}
 
 	IsToDelete = false;
 	IsBrandNew = true;
@@ -579,6 +634,18 @@ AnimClass::AnimClass(AnimType animnum, COORDINATE coord, unsigned char timedelay
 	*/
 	if (!Delay) {
 		Start();
+	}
+
+	/*
+	**	Check for a virtual animation
+	*/
+	if (Class->VirtualAnim != ANIM_NONE) {
+		VirtualAnim = new AnimClass(Class->VirtualAnim, Coord, timedelay, loop, alt);
+		if (VirtualAnim != NULL) {
+			VirtualAnim->Make_Invisible();
+		}
+	} else {
+		VirtualAnim = NULL;
 	}
 }
 
@@ -610,33 +677,35 @@ AnimClass::~AnimClass(void)
 		**	an animation.
 		*/
 		if (Object) {
-			ObjectClass * to = Object;
-
-			Object = 0;
+			/*
+			**	Remove the object from the appropriate display list.
+			*/
+			Map.Remove(this, In_Which_Layer());
 
 			/*
 			**	Scan for any other animations that are attached to the object that
 			**	this animation is attached to. If there are no others, then inform the
 			**	attached object of this fact.
 			*/
-			for (int index = 0; index < Anims.Count(); index++) {
-				if (Anims.Ptr(index)->Object == to) break;
+			int index;
+			for (index = 0; index < Anims.Count(); index++) {
+				if (Anims.Ptr(index) != this && Anims.Ptr(index)->Object == Object) break;
 			}
 
 			/*
 			**	Tell the object that it is no longer being damaged.
 			*/
-			if (index != Anims.Count()) {
-				to->Fire_Out();
+			if (index == Anims.Count()) {
+				Object->Fire_Out();
+				if (Object->In_Which_Layer() == LAYER_GROUND) Object->Mark(MARK_OVERLAP_UP);
+				Object->IsAnimAttached = false;
+				if (Object->In_Which_Layer() == LAYER_GROUND) Object->Mark(MARK_OVERLAP_DOWN);
 			}
-			to->Mark(MARK_OVERLAP_UP);
-			to->IsAnimAttached = false;
-			to->Mark(MARK_OVERLAP_DOWN);
-			Object = to;
+			Coord = Coord_Add(Object->Center_Coord(), Coord);
+			Object = NULL;
 		}
 
 		Limbo();
-		Object = 0;
 	}
 }
 
@@ -676,11 +745,24 @@ void AnimClass::AI(void)
 	}
 
 	/*
+	**	Check the kill time.
+	*/
+	if (KillTime > 0ULL) {
+		FILETIME ft;
+		GetSystemTimeAsFileTime(&ft);
+
+		unsigned long long now = (unsigned long long)ft.dwLowDateTime + ((unsigned long long)ft.dwHighDateTime << 32ULL);
+		if (now >= KillTime) {
+			IsToDelete = true;
+		}
+	}
+
+	/*
 	**	Delete this animation and bail early if the animation is flagged to be deleted
 	**	immediately.
 	*/
 	if (IsToDelete) {
-		delete this;
+		Delete_This();
 		return;
 	}
 
@@ -692,6 +774,16 @@ void AnimClass::AI(void)
 	if (IsBrandNew) {
 		IsBrandNew = false;
 		return;
+	}
+
+	/*
+	**	Lazy-initialize animation data (for loaded saves).
+	*/
+	if (Class->Stages == -1) {
+		((int&)Class->Stages) = Get_Build_Frame_Count(Class->Get_Image_Data());
+	}
+	if (Class->LoopEnd == -1) {
+		((int&)Class->LoopEnd) = Class->Stages;
 	}
 
 	if (Delay) {
@@ -717,7 +809,7 @@ void AnimClass::AI(void)
 			**	damaging kind of animation, then do the damage to the other
 			**	object.
 			*/
-			if (Object && Class->Damage) {
+			if (Object && Class->Damage && stage < Class->Stages) {
 				unsigned int accum = Accum;
 
 				accum += Class->Damage;
@@ -731,7 +823,10 @@ void AnimClass::AI(void)
 					int damage = accum >> 8;
 					if (Object->Take_Damage(damage, 0, WARHEAD_FIRE) == RESULT_DESTROYED) {
 						//Object = 0;
-						delete this;
+						if (VirtualAnim != NULL) {
+							VirtualAnim->Delete_This();
+						}
+						Delete_This();
 						return;
 					}
 				}
@@ -757,31 +852,31 @@ void AnimClass::AI(void)
 				**	Determine if this animation should loop another time. If so, then start the loop
 				**	but if not, then proceed into the animation termination handler.
 				*/
-				if (Loops) Loops--;
-				if (Loops) {
+				if (Loops > 0) Loops--;
+				if (Loops != 0) {
 					Set_Stage(Class->LoopStart);
 				} else {
-
-					/*
-					**	The animation should end now, but first check to see if
-					**	it needs to chain into another animation. If so, then the
-					**	animation isn't technically over. It metamorphoses into the
-					**	new form.
-					*/
+					if (Class->VirtualAnim != ANIM_NONE) {
+						Make_Invisible();
+						if (VirtualAnim == NULL) {
 					if (Class->ChainTo != ANIM_NONE) {
-//						AnimTypeClass const * aptr = &AnimTypeClass::As_Reference(Class->ChainTo);
-
-						((AnimTypeClass const *&)Class) = &AnimTypeClass::As_Reference(Class->ChainTo);
-
-						if (Class->IsNormalized) {
-							Set_Rate(Options.Normalize_Delay(Class->Delay));
-						} else {
-							Set_Rate(Class->Delay);
+								Chain();
+							}
+							else {
+								Delete_This();
+							}
 						}
-						Set_Stage(Class->Start);
-					} else {
-						delete this;
 					}
+					else {
+						if ((Class->VirtualStages < 0) || (stage >= Class->VirtualStages)) {
+							if (Class->ChainTo != ANIM_NONE) {
+								Chain();
+							}
+							else {
+								Delete_This();
+					}
+				}
+			}
 				}
 			}
 		}
@@ -810,13 +905,34 @@ void AnimClass::Attach_To(ObjectClass * obj)
 	Validate();
 	if (!obj) return;
 
-	obj->Mark(MARK_OVERLAP_UP);
+	if (obj->In_Which_Layer() == LAYER_GROUND) obj->Mark(MARK_OVERLAP_UP);
 	obj->IsAnimAttached = true;
-	obj->Mark(MARK_OVERLAP_DOWN);
+	if (obj->In_Which_Layer() == LAYER_GROUND) obj->Mark(MARK_OVERLAP_DOWN);
 	Map.Remove(this, In_Which_Layer());
 	Object = obj;
 	Map.Submit(this, In_Which_Layer());
 	Coord = Coord_Sub(Coord, obj->Center_Coord());
+}
+
+
+/***********************************************************************************************
+ * AnimClass::Sort_Above -- Sorts the animation right above the specified target.              *
+ *                                                                                             *
+ *    Allows an animation to always be sorted above a particular target. Typically used        *
+ *    for explosions and other effects that look weird beneath those objects.                  *
+ *                                                                                             *
+ * INPUT:   target   -- Target to sort above.                                                  *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   08/14/2019 SKY : Created.                                                                 *
+ *=============================================================================================*/
+void AnimClass::Sort_Above(TARGET target)
+{
+	SortTarget = target;
 }
 
 
@@ -930,11 +1046,11 @@ void AnimClass::Middle(void)
 		*/
 		BuildingClass * building = NULL;
 		TechnoClass * backup = NULL;
-		if (Owner != HOUSE_NONE) {
+		if (OwnerHouse != HOUSE_NONE) {
 			for (int index = 0; index < Logic.Count(); index++) {
 				ObjectClass * obj = Logic[index];
 
-				if (obj && obj->Is_Techno() && obj->Owner() == Owner) {
+				if (obj && obj->Is_Techno() && obj->Owner() == OwnerHouse) {
 					backup = (TechnoClass *)obj;
 					if (obj->What_Am_I() == RTTI_BUILDING && *((BuildingClass *)obj) == STRUCT_TEMPLE) {
 						building = (BuildingClass *)obj;
@@ -977,7 +1093,7 @@ void AnimClass::Middle(void)
 				new SmudgeClass(Random_Pick(SMUDGE_SCORCH1, SMUDGE_SCORCH6), Cell_Coord(tcell));
 			}
 		}
-		Shake_Screen(3);
+		Shake_The_Screen(3);
 		if (GameToPlay == GAME_NORMAL) {
 			Fade_Palette_To(GamePalette, 15, NULL);
 		}
@@ -1046,11 +1162,11 @@ void AnimClass::Middle(void)
 		case ANIM_ION_CANNON: {
 				BuildingClass * building = NULL;
 				TechnoClass * backup = NULL;
-				if (Owner != HOUSE_NONE) {
+				if (OwnerHouse != HOUSE_NONE) {
 					for (int index = 0; index < Logic.Count(); index++) {
 						ObjectClass * obj = Logic[index];
 
-						if (obj && obj->Is_Techno() && obj->Owner() == Owner && !obj->IsInLimbo) {
+						if (obj && obj->Is_Techno() && obj->Owner() == OwnerHouse && !obj->IsInLimbo) {
 							backup = (TechnoClass *)obj;
 							if (obj->What_Am_I() == RTTI_BUILDING && *((BuildingClass *)obj) == STRUCT_EYE) {
 								building = (BuildingClass *)obj;
@@ -1087,6 +1203,27 @@ void AnimClass::Middle(void)
 
 		default:
 			break;
+	}
+}
+
+
+void AnimClass::Chain(void)
+{
+	/*
+	**	The animation should end now, but first check to see if
+	**	it needs to chain into another animation. If so, then the
+	**	animation isn't technically over. It metamorphoses into the
+	**	new form.
+	*/
+	if (Class->ChainTo != ANIM_NONE) {
+		((AnimTypeClass const *&)Class) = &AnimTypeClass::As_Reference(Class->ChainTo);
+
+		if (Class->IsNormalized) {
+			Set_Rate(Options.Normalize_Delay(Class->Delay));
+		} else {
+			Set_Rate(Class->Delay);
+		}
+		Set_Stage(Class->Start);
 	}
 }
 
@@ -1167,9 +1304,33 @@ COORDINATE AnimClass::Adjust_Coord(COORDINATE coord)
 void AnimClass::Detach(TARGET target, bool all)
 {
 	Validate();
-	if (Object && Object->As_Target() == target && all) {
+	if (all) {
+		if (VirtualAnim && VirtualAnim->As_Target() == target) {
+			VirtualAnim = NULL;
+			if (IsInvisible) {
+				IsToDelete = true;
+			}
+		}
+		if (Object && Object->As_Target() == target) {
 		Map.Remove(this, In_Which_Layer());
 		Object = NULL;
 		IsToDelete = true;
+	}
+}
+}
+
+void AnimClass::Set_Owner(HousesType owner)
+{
+	OwnerHouse = owner;
+	if (VirtualAnim != NULL) {
+		VirtualAnim->Set_Owner(owner);
+	}
+}
+
+void AnimClass::Set_Visible_Flags(unsigned flags)
+{
+	VisibleFlags = flags;
+	if (VirtualAnim != NULL) {
+		VirtualAnim->Set_Visible_Flags(flags);
 	}
 }

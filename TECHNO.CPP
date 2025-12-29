@@ -123,6 +123,10 @@
 #define	MAX_UNCLOAK_STAGE		38
 #define	UNCLOAK_VIS_TIME		(1*TICKS_PER_SECOND)
 
+//Added for getting the input for special character keys from the client 
+// - 6/26/2019 JAS 
+extern bool DLL_Export_Get_Input_Key_State(KeyNumType key);
+
 
 /***************************************************************************
 **	Which shape to use depending on which facing is controlled by these arrays.
@@ -289,18 +293,25 @@ unsigned short TechnoTypeClass::Get_Ownable(void) const
  *=============================================================================================*/
 int TechnoTypeClass::Time_To_Build(HousesType house) const
 {
-	int cost = Raw_Cost();
+	/*
+	**	Base time is the raw cost.
+	*/
+	int time = Raw_Cost();
+
+	HouseClass* hptr = HouseClass::As_Pointer(house);
+	if (!hptr || !hptr->IsActive) {
+		return time;
+	}
 
 	/*
 	**	For computer controlled buildings, slow down production on
 	**	cheaper buildings.
 	*/
-	if (!Special.IsDifficult &&
+	if (PlayerPtr->Difficulty != DIFF_HARD &&
 		GameToPlay == GAME_NORMAL &&
 		What_Am_I() == RTTI_BUILDINGTYPE &&
-		PlayerPtr->Class->House != house) {
-
-		cost = (cost + (Special.IsEasy ? 4000 : 2000)) / 2;
+		PlayerPtr->Class->House != hptr->Class->House) {
+		time = (time + (PlayerPtr->Difficulty == DIFF_EASY ? 4000 : 2000)) / 2;
 	}
 
 	/*
@@ -308,10 +319,35 @@ int TechnoTypeClass::Time_To_Build(HousesType house) const
 	**	an airfield.
 	*/
 	if (What_Am_I() == RTTI_UNITTYPE && !(Ownable & HOUSEF_GOOD)) {
-		return (cost - (cost/4));
+		time -= (time / 4);
 	}
 
-	return(cost);
+	/*
+	**	Adjust time according to IQ setting of computer controlled house. The
+	**	build time will range from double normal time at the slowest to
+	**	just normal time at the fastest.
+	*/
+	if (!hptr->IsHuman && Rule.Diff[hptr->Difficulty].IsBuildSlowdown) {
+		time = (int)((time * Rule.MaxIQ * 2.0f) / (hptr->IQ + Rule.MaxIQ));
+	}
+
+	/*
+	**	Adjust the time to build based on the power output of the owning house.
+	*/
+	int power = hptr->Power_Fraction();
+	int inv_scale(256);
+	if (power == 0x000) {
+		inv_scale = 64;
+	}
+	else if (power < 0x080) {
+		inv_scale = 103;
+	}
+	else if (power < 0x0100) {
+		inv_scale = 171;
+	}
+	time = (time * 256) / inv_scale;
+
+	return(time);
 }
 
 
@@ -459,8 +495,12 @@ TechnoClass::TechnoClass(void) :
 	TarCom(TARGET_NONE),
 	House(0)
 {
+	ArchiveTarget = TARGET_NONE;
 	Arm = 0;
 	Ammo = -1;
+	LineCount = 0;
+	LineFrame = 0;
+	LineMaxFrames = 0;
 	PurchasePrice = 0;
 	IsTickedOff = false;
 	Cloak = UNCLOAKED;
@@ -479,9 +519,110 @@ TechnoClass::TechnoClass(void) :
 	IsTethered = false;
 	SuspendedTarCom = TARGET_NONE;
 	PrimaryFacing.Set(DIR_N);
+
+	// Added for multiplayer changes. ST - 3/6/2019 11:34AM
+	IsDiscoveredByPlayerMask = 0;
 }
 
 
+
+/***********************************************************************************************
+ * TechnoClass::Revealed -- Handles revealing an object to the house specified.                *
+ *                                                                                             *
+ *    When a unit moves out from under the shroud or when it gets delivered into already       *
+ *    explored terrain, then it must be "revealed". Objects that are revealed may be           *
+ *    announced to the player. The discovered bit updated accordingly.                         *
+ *                                                                                             *
+ * INPUT:   house -- The house that this object is revealed to.                                *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   06/02/1994 JLB : Created.                                                                 *
+ *   12/27/1994 JLB : Discovered trigger event processing.                                     *
+ *   03/06/2019  ST : Per-player discovery                                                     *
+ *=============================================================================================*/
+bool TechnoClass::Revealed(HouseClass * house)
+{
+	//if (house == PlayerPtr && IsDiscoveredByPlayer) return(false);
+	//if (house != PlayerPtr && IsDiscoveredByComputer) return(false);
+	if (house == NULL) {
+		return false;
+	}
+
+	if (Is_Discovered_By_Player(house)) {
+		return false;
+	}
+
+	if (house->IsHuman == false) {
+		if (IsDiscoveredByComputer) {
+			return false;
+		}
+	}
+
+	if (RadioClass::Revealed(house)) {
+
+		/*
+		**	An enemy object that is discovered will go into hunt mode if
+		**	its current mission is to ambush.
+		*/
+		if (!house->IsHuman && Mission == MISSION_AMBUSH) {
+			Assign_Mission(MISSION_HUNT);
+		}
+
+		if (GameToPlay == GAME_NORMAL) {
+			if (house == PlayerPtr) {
+				if (!IsOwnedByPlayer) {
+					
+					/*
+					**	If there is a trigger event associated with this object, then process
+					**	it for discovery purposes.
+					*/
+					if (Trigger) {
+						Trigger->Spring(EVENT_DISCOVERED, this);
+					}
+
+					/*
+					**	Alert the enemy house to presence of the friendly side.
+					*/
+					House->IsDiscovered = true;
+				
+					if (house->IsHuman) {
+						Set_Discovered_By_Player(house);
+					} else {
+						IsDiscoveredByComputer = true;
+					}
+
+				} else {
+					
+					if (house->IsHuman) {
+						Set_Discovered_By_Player(house);
+					} else {
+						IsDiscoveredByComputer = true;
+					}
+					Look();
+					  
+				}	
+			}
+		} else {
+			
+			if (house->IsHuman) {
+				Set_Discovered_By_Player(house);
+			} else {
+				IsDiscoveredByComputer = true;
+			}
+			
+			Look();
+		}
+
+		return(true);
+	}
+	return(false);
+}
+
+#if (0)	                               // ST - 3/6/2019 11:35AM
 /***********************************************************************************************
  * TechnoClass::Revealed -- Handles revealing an object to the house specified.                *
  *                                                                                             *
@@ -549,7 +690,7 @@ bool TechnoClass::Revealed(HouseClass * house)
 	}
 	return(false);
 }
-
+#endif
 
 /***********************************************************************************************
  * TechnoClass::Hidden -- Returns the object back into the hidden state.                       *
@@ -569,9 +710,13 @@ bool TechnoClass::Revealed(HouseClass * house)
  *=============================================================================================*/
 void TechnoClass::Hidden(void)
 {
-	if (!IsDiscoveredByPlayer) return;
+	// ST - 3/13/2019 4:56PM
+	if (!Is_Discovered_By_Player()) {
+		return;
+	}
+	//if (!IsDiscoveredByPlayer) return;
 	if (!House->IsHuman) {
-		IsDiscoveredByPlayer = false;
+		Clear_Discovered_By_Players();
 	}
 }
 
@@ -758,8 +903,12 @@ TechnoClass::TechnoClass(HousesType house) :
 	House(HouseClass::As_Pointer(house)),
 	TarCom(TARGET_NONE)
 {
+	ArchiveTarget = TARGET_NONE;
 	Arm = 0;
 	Ammo = -1;
+	LineCount = 0;
+	LineFrame = 0;
+	LineMaxFrames = 0;
 	PurchasePrice = 0;
 	IsTickedOff = false;
 	Cloak = UNCLOAKED;
@@ -769,7 +918,7 @@ TechnoClass::TechnoClass(HousesType house) :
 	IsALemon = false;
 	IsALoaner = false;
 	IsDiscoveredByComputer = false;
-	IsOwnedByPlayer = (house == PlayerPtr->Class->House);
+	//IsOwnedByPlayer = (house == PlayerPtr->Class->House);  // ST - 4/24/2019 10:41AM		
 	IsDiscoveredByPlayer = false;
 	IsInRecoilState = false;
 	IsLeader = false;
@@ -781,10 +930,18 @@ TechnoClass::TechnoClass(HousesType house) :
 
 	PrimaryFacing.Set(DIR_N);
 
+	// Added for multiplayer changes. ST - 4/24/2019 10:40AM
+	IsDiscoveredByPlayerMask = 0;
+	if (GameToPlay == GAME_NORMAL) {
+		IsOwnedByPlayer = (house == PlayerPtr->Class->House);
+	} else {
+		IsOwnedByPlayer = House->IsHuman;
+	}
+
 	/*
 	**	There is a chance that a vehicle will be a "lemon".
 	*/
-	if (Random_Pick(0, 255) < House->Class->Lemon) {
+	if (Random_Pick(0, 255) < (int)House->Class->Lemon) {
 		IsALemon = true;
 	}
 }
@@ -834,8 +991,11 @@ void TechnoClass::Per_Cell_Process(bool )
 	**	If this object somehow moves into mapped terrain, but is not yet
 	**	discovered, then flag it to be discovered.
 	*/
-	if (!IsDiscoveredByPlayer && Map[cell].IsVisible) {
-		Revealed(PlayerPtr);
+	// ST - 3/13/2019 4:56PM
+	if (!Is_Discovered_By_Player() && Map[cell].Is_Visible(House)) {
+	//if (!IsDiscoveredByPlayer && Map[cell].IsVisible) {
+		//Revealed(PlayerPtr);
+		Revealed(House);		// ST - 8/7/2019 11:20AM
 	}
 }
 
@@ -862,9 +1022,42 @@ void TechnoClass::Per_Cell_Process(bool )
 void TechnoClass::Draw_It(int x, int y, WindowNumberType window)
 {
 	Clear_Redraw_Flag();
-	if (IsSelected || Special.IsBarOn) {
+
+	const bool show_health_bar =
+		(Strength > 0) && !Is_Cloaked(PlayerPtr) &&
+		(Is_Selected_By_Player() ||
+		((Special.HealthBarDisplayMode == SpecialClass::HB_DAMAGED) && (Strength < Techno_Type_Class()->MaxStrength)) ||
+		(Special.HealthBarDisplayMode == SpecialClass::HB_ALWAYS));
+
+	/*
+	**	Fetch the dimensions of the object. These dimensions will be used to draw
+	**	the selection box and the health bar.
+	*/
+	int width, height;
+	Class_Of().Dimensions(width, height);
+	int lx = width/2;
+	int ly = height/2;
+	int dx = width/5;
+	int dy = height/5;
+	int fudge = show_health_bar ? 4 : 0;
+
+	/*
+	** Draw lines
+	*/
+	if (LineFrame < LineMaxFrames) {
+		// Only draw the last line for virtual window
+		int start_line = (window == WINDOW_VIRTUAL) ? max(0, LineCount - 1) : 0;
+		for (int i = start_line; i < LineCount; i++) {
+			CC_Draw_Line(Lines[i][0], Lines[i][1], Lines[i][2], Lines[i][3], (unsigned char)Lines[i][4], LineFrame, window);
+		}
+		if (window == WINDOW_VIRTUAL) {
+			LineFrame++;
+		}
+	}
+
+	if (Is_Selected_By_Player() || show_health_bar) {
 		GraphicViewPortClass draw_window(	LogicPage->Get_Graphic_Buffer(),
-														WindowList[window][WINDOWX] << 3 + LogicPage->Get_XPos(),
+														(WindowList[window][WINDOWX] << 3) + LogicPage->Get_XPos(),
 														WindowList[window][WINDOWY] + LogicPage->Get_YPos(),
 														WindowList[window][WINDOWWIDTH] << 3,
 														WindowList[window][WINDOWHEIGHT]);
@@ -881,14 +1074,7 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window)
 			y -= 5;
 		}
 
-		/*
-		**	Fetch the dimensions of the object. These dimensions will be used to draw
-		**	the selection box and the health bar.
-		*/
-		int width,height;
-		Class_Of().Dimensions(width, height);
-
-		if (Strength && (House->Is_Ally(PlayerPtr) || Special.IsHealthBar)) {
+		if (show_health_bar) {
 			unsigned 	ratio = Health_Ratio();
 			int			pwidth;		// Pixel width of bar interior.
 			int			color;		// The color to give the interior of the bargraph.
@@ -923,13 +1109,7 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window)
 		/*
 		**	Draw the selected object graphic.
 		*/
-		if (IsSelected) {
-			int lx = width/2;
-			int ly = height/2;
-			int dx = width/5;
-			int dy = height/5;
-			int fudge = (House->Is_Ally(PlayerPtr) || Special.IsHealthBar) ? 4 : 0;
-
+		if (Is_Selected_By_Player()) {
 			// Upper left corner.
 			draw_window.Draw_Line(x-lx, fudge+y-ly, x-lx+dx, fudge+y-ly, WHITE);
 			draw_window.Draw_Line(x-lx, fudge+y-ly, x-lx, fudge+y-ly+dy, WHITE);
@@ -945,11 +1125,15 @@ void TechnoClass::Draw_It(int x, int y, WindowNumberType window)
 			// Lower left corner.
 			draw_window.Draw_Line(x-lx, y+ly, x-lx+dx, y+ly, WHITE);
 			draw_window.Draw_Line(x-lx, y+ly, x-lx, y+ly-dy, WHITE);
-
-			if (House->Is_Ally(PlayerPtr)) {
-				Draw_Pips((x-lx)+5, y+ly-3, window);
-			}
 		}
+	}
+
+	// MBL 04.21.2020 
+	bool selected = Is_Selected_By_Player() || Special.ResourceBarDisplayMode == SpecialClass::RB_ALWAYS;
+	// if ((window == WINDOW_VIRTUAL) || (Is_Selected_By_Player() && House->Is_Ally(PlayerPtr))) 
+	if ((window == WINDOW_VIRTUAL) || (selected && House->Is_Ally(PlayerPtr))) 
+	{
+				Draw_Pips((x-lx)+5, y+ly-3, window);
 	}
 }
 
@@ -1002,7 +1186,7 @@ bool TechnoClass::Unlimbo(COORDINATE coord, DirType dir)
  * HISTORY:                                                                                    *
  *   11/14/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool TechnoClass::In_Range(TARGET target, int which) const
+bool TechnoClass::In_Range(TARGET target, int which, bool reciprocal_check) const
 {
 	if (IsLocked && Target_Legal(target)) {
 		int range = Weapon_Range(which);
@@ -1010,8 +1194,29 @@ bool TechnoClass::In_Range(TARGET target, int which) const
 		if (building) {
 			range += ((building->Class->Width() + building->Class->Height()) * (ICON_LEPTON_W / 4));
 		}
-		if (::Distance(Fire_Coord(which), As_Coord(target)) <= range) {
+		FireDataType data = Fire_Data(which);
+		if (MAX(0, ::Distance(data.Center, As_Coord(target)) - data.Distance) <= range) {
 			return(true);
+		}
+		
+		/*
+		** There's a longstanding bug where enemy units aligned north/south may have different perceptions of whether they
+		** are in range of each other due to the turrets offset on the unit. This check will say that if either considers the 
+		** the other to be in range, then they both do. ST - 3/18/2020 10:44AM
+		*/
+		if (reciprocal_check && !building) {
+			ObjectClass *target_object = As_Object(target);
+			if (target_object) {
+				RTTIType my_type = What_Am_I();
+				if (target_object->What_Am_I() == my_type) {
+					if (range == target_object->Weapon_Range(which)) {
+						TechnoClass *tech = As_Techno(target);
+						if (tech->In_Range(As_Target(), which, false)) {
+							return true;
+						}
+					}
+				}
+			}
 		}
 	}
 	return(false);
@@ -1035,7 +1240,7 @@ bool TechnoClass::In_Range(TARGET target, int which) const
  * HISTORY:                                                                                    *
  *   11/14/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool TechnoClass::In_Range(ObjectClass const * target, int which) const
+bool TechnoClass::In_Range(ObjectClass const * target, int which, bool reciprocal_check) const
 {
 	if (IsLocked && target) {
 		int range = Weapon_Range(which);
@@ -1043,9 +1248,27 @@ bool TechnoClass::In_Range(ObjectClass const * target, int which) const
 			BuildingClass const * building = (BuildingClass const *)target;
 			range += ((building->Class->Width() + building->Class->Height()) * (ICON_LEPTON_W / 4));
 		}
-
-		if (::Distance(Fire_Coord(which), target->Center_Coord()) <= range) {
+		FireDataType data = Fire_Data(which);
+		if (MAX(0, ::Distance(data.Center, target->Center_Coord()) - data.Distance) <= range) {
 			return(true);
+		}
+		
+		/*
+		** There's a longstanding bug where enemy units aligned north/south may have different perceptions of whether they
+		** are in range of each other due to the turrets offset on the unit. This check will say that if either considers the 
+		** the other to be in range, then they both do. ST - 3/18/2020 10:44AM
+		*/
+		if (reciprocal_check) {
+			RTTIType my_type = What_Am_I();
+			if (my_type != RTTI_BUILDING) {
+				if (target->What_Am_I() == my_type) {
+					if (range == target->Weapon_Range(which)) {
+						if (((TechnoClass*)target)->In_Range(this, which, false)) {
+							return true;
+						}
+					}
+				}
+			}
 		}
 	}
 	return(false);
@@ -1148,7 +1371,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method, int mask, int range, Techno
 	/*
 	**	If the object is cloaked, then it isn't a legal target.
 	*/
-	if (object->Cloak == CLOAKED) return(false);
+	if (object->Is_Cloaked(this)) return(false);
 
 	/*
 	**	Determine if the target is theoretically allowed to be a target. If
@@ -1182,7 +1405,7 @@ bool TechnoClass::Evaluate_Object(ThreatType method, int mask, int range, Techno
 	**	If the scan is limited to capturable buildings only, then bail if the examined
 	**	object isn't a capturable building.
 	*/
-	if ((method & THREAT_CAPTURE) && (otype != RTTI_BUILDING || !((BuildingTypeClass const *)tclass)->IsCaptureable)) {
+	if ((method & THREAT_CAPTURE) && (otype != RTTI_BUILDING || !object->Can_Capture())) {
 		return(false);
 	}
 
@@ -1228,6 +1451,18 @@ bool TechnoClass::Evaluate_Object(ThreatType method, int mask, int range, Techno
 	int rawval = object->Value();
 	value = rawval + object->Kills;
 
+#ifdef USE_RA_AI
+	/*
+	**	If the candidate object is owned by the designated enemy of this house, then
+	**	give it a higher value. This will tend to gravitate attacks toward the main
+	**	antagonist of this house.
+	*/
+	if (House->Enemy != HOUSE_NONE && House->Enemy == object->House->Class->House) {
+		value += 500;
+		value *= 3;
+	}
+#endif
+
 #ifdef ADVANCED
 	/*
 	**	Lessen threat as a factor of distance.
@@ -1251,10 +1486,20 @@ bool TechnoClass::Evaluate_Object(ThreatType method, int mask, int range, Techno
 	/*
 	**	Lessen threat as a factor of distance.
 	*/
+	if (range == -1 && value) {
+		/*
+		** Code from RA so that the value isn't always 2 on a mapwide scan with the range set to -1. ST - 3/2/2020 5:02PM
+		*/
+		value = (value * 32000) / ((dist/ICON_LEPTON_W)+1);
+	} else {
+		/*
+		** Original TD code
+	*/
 	int modifier = dist;
 	int crange = range / ICON_LEPTON_W;
 	if (crange) modifier /= crange;
 	if (modifier) value /= modifier;
+	}
 	if (rawval) {
 		value = MAX(value, 2);
 	}
@@ -1355,6 +1600,13 @@ TARGET TechnoClass::Greatest_Threat(ThreatType method) const
 	if (method & THREAT_BUILDINGS) mask |= (1 << RTTI_BUILDING);
 	if (method & THREAT_INFANTRY) mask |= (1 << RTTI_INFANTRY);
 	if (method & THREAT_VEHICLES) mask |= (1 << RTTI_UNIT);
+
+	/*
+	** Let's pick from the available contenders on a map-wide scan. ST - 3/2/2020 3:49PM
+	*/
+	static const int _max_best_objects = 128;
+	ObjectClass const *best_objects [_max_best_objects];
+	int best_object_count = 0;
 
 	/*
 	**	Limit area target scans use a method where the actual map cells are
@@ -1488,7 +1740,8 @@ TARGET TechnoClass::Greatest_Threat(ThreatType method) const
 		**	is NOT scanned since that layer will probably contain more bullets and animations
 		**	than aircraft.
 		*/
-		for (int index = 0; index < Aircraft.Count(); index++) {
+		int index;
+		for (index = 0; index < Aircraft.Count(); index++) {
 			TechnoClass * object = Aircraft.Ptr(index);
 
 			int value = 0;
@@ -1496,6 +1749,14 @@ TARGET TechnoClass::Greatest_Threat(ThreatType method) const
 				if (value > bestval) {
 					bestobject = object;
 					bestval = value;
+					best_object_count = 0;
+					best_objects[best_object_count++] = object;
+				} else {
+					if (value == bestval) {
+						if (best_object_count < _max_best_objects) {
+							best_objects[best_object_count++] = object;
+						}
+					}
 				}
 			}
 		}
@@ -1512,6 +1773,14 @@ TARGET TechnoClass::Greatest_Threat(ThreatType method) const
 				if (value > bestval) {
 					bestobject = object;
 					bestval = value;
+					best_object_count = 0;
+					best_objects[best_object_count++] = object;
+				} else {
+					if (value == bestval) {
+						if (best_object_count < _max_best_objects) {
+							best_objects[best_object_count++] = object;
+						}
+					}
 				}
 			}
 		}
@@ -1522,6 +1791,19 @@ TARGET TechnoClass::Greatest_Threat(ThreatType method) const
 	**	of it.
 	*/
 	if (bestobject) {
+		
+		/*
+		** If there's only one, return that. Otherwise pick from the equal contenders
+		*/
+		if (best_object_count > 1) {
+
+			/*
+			** Pick one at random from our contenders
+			*/
+			int index = Random_Pick(0, best_object_count - 1);
+			bestobject = As_Object(best_objects[index]->As_Target());
+		}
+
 		return(bestobject->As_Target());
 	}
 	return(TARGET_NONE);
@@ -1564,9 +1846,23 @@ HousesType TechnoClass::Owner(void) const
  * HISTORY:                                                                                    *
  *   12/09/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void TechnoClass::Clicked_As_Target(int count)
+void TechnoClass::Clicked_As_Target(HousesType house, int count) // 2019/09/20 JAS - Added record of who clicked on the object
 {
 	FlashCount = count;
+
+	// 2019/09/20 JAS - Flashing info needs to exist per player
+	if (house < HOUSE_COUNT)
+	{
+		FlashCountPerPlayer[house] = count;
+	}
+	else
+	{
+		//receiving HOUSE_COUNT means do it for every player
+		for (int i = 0; i < HOUSE_COUNT; ++i)
+		{
+			FlashCountPerPlayer[i] = count;
+		}
+	}
 }
 
 
@@ -1601,7 +1897,9 @@ void TechnoClass::AI(void)
 		**	is a good time do so, then begin cloaking.
 		*/
 		if (Cloak == UNCLOAKED) {
-			if (IsOwnedByPlayer) Mark(MARK_CHANGE);
+			// Changed for multiplayer so we can visually see the different players in the original renderer. ST - 3/13/2019 5:40PM
+			if (Is_Owned_By_Player()) Mark(MARK_CHANGE);
+			//if (IsOwnedByPlayer) Mark(MARK_CHANGE);
 			CloakingDevice.Graphic_Logic();
 			if (!Arm && CloakingDevice.Fetch_Stage()) {
 				if (Health_Ratio() > 0x0040) {
@@ -1688,7 +1986,9 @@ void TechnoClass::AI(void)
 				**	player. This ensures that the shimmering effect will animate.
 				*/
 				case CLOAKED:
-					if (IsOwnedByPlayer) {
+					// Changed for multiplayer so we can visually see the different players in the original renderer. ST - 3/13/2019 5:40PM
+					if (Is_Owned_By_Player()) {
+					//if (IsOwnedByPlayer) {
 						Mark(MARK_CHANGE);
 					}
 					break;
@@ -1700,6 +2000,18 @@ void TechnoClass::AI(void)
 	**	Arming delay always counts down to zero.
 	*/
 	if (Arm) Arm--;
+
+	/*
+	**	Handle line delay logic.
+	*/
+	if (LineMaxFrames > 0) {
+		Map.Flag_To_Redraw(true);
+		if (LineFrame >= LineMaxFrames) {
+			LineCount = 0;
+			LineFrame = 0;
+			LineMaxFrames = 0;
+		}
+	}
 
 	/*
 	**	Update the animation timer system. If the animation stage
@@ -1737,18 +2049,22 @@ void TechnoClass::AI(void)
  * HISTORY:                                                                                    *
  *   12/11/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool TechnoClass::Select(void)
+bool TechnoClass::Select(bool allow_mixed)
 {
-	if (!IsDiscoveredByPlayer && !IsOwnedByPlayer && !Debug_Unshroud) {
+	// ST - 3/13/2019 4:56PM
+	if (!Is_Discovered_By_Player() && !Is_Owned_By_Player() && !Debug_Unshroud) {
+	//if (!IsDiscoveredByPlayer && !IsOwnedByPlayer && !Debug_Unshroud) {
 		return(false);
 	}
 
-	if (RadioClass::Select()) {
+	if (RadioClass::Select(allow_mixed)) {
 
 		/*
 		**	Speak a confirmation of selection.
 		*/
-		if (IsOwnedByPlayer && AllowVoice) {
+		// ST - 3/13/2019 4:59PM
+		if (Is_Owned_By_Player() && AllowVoice) {
+		//if (IsOwnedByPlayer && AllowVoice) {
 			Response_Select();
 		}
 		return(true);
@@ -1791,7 +2107,7 @@ FireErrorType TechnoClass::Can_Fire(TARGET target, int which) const
 //Mono_Printf("Buildings[0]=%p.\n", Buildings.Raw_Ptr(0));
 //Mono_Printf("Aircraft[0]=%p.\n", Aircraft.Raw_Ptr(0));
 //Mono_Printf("object=%p, Strength=%d, IsActive=%d, IsInLimbo=%d.\n", object, (long)object->Strength, object->IsActive, object->IsInLimbo);Get_Key();
-	if (object && /*(object->IsActive || GameToPlay != GAME_NORMAL) &&*/ object->Is_Techno() && ((TechnoClass *)object)->Cloak == CLOAKED) {
+	if (object && /*(object->IsActive || GameToPlay != GAME_NORMAL) &&*/ object->Is_Techno() && ((TechnoClass *)object)->Is_Cloaked(this)) {
 		return(FIRE_CANT);
 	}
 
@@ -1865,7 +2181,10 @@ void TechnoClass::Stun(void)
 	Assign_Destination(TARGET_NONE);
 	Transmit_Message(RADIO_OVER_OUT);
 	Detach_All();
-	Unselect();
+	//Unselect();
+	//When an object is stunned it needs to be deselected from all players, not just the current PlayerPtr.
+	// - 8/18/2019 JAS 
+	Unselect_All_Players();
 }
 
 
@@ -1937,7 +2256,7 @@ void TechnoClass::Assign_Target(TARGET target)
 int TechnoClass::Rearm_Delay(bool second) const
 {
 	if (second) {
-		return(Weapons[Techno_Type_Class()->Primary].ROF + 3);
+		return(((int)Weapons[Techno_Type_Class()->Primary].ROF * House->ROFBias) + 3);
 	}
 	return(9);
 }
@@ -1971,6 +2290,9 @@ BulletClass * TechnoClass::Fire_At(TARGET target, int which)
 	COORDINATE				fire_coord;			// Coordinate of firing position.
 	TechnoTypeClass const & tclass = *Techno_Type_Class();
 	ObjectClass		*object;
+	if ((which == 0 && tclass.Primary == WEAPON_NONE) || (which != 0 && tclass.Secondary == WEAPON_NONE)) {
+		return(NULL);
+	}
 	WeaponTypeClass const *weapon = (which == 0) ? &Weapons[tclass.Primary] : &Weapons[tclass.Secondary];
 	BulletTypeClass const &btype = BulletTypeClass::As_Reference(weapon->Fires);
 
@@ -2015,11 +2337,12 @@ BulletClass * TechnoClass::Fire_At(TARGET target, int which)
 	**	need to be performed according to the style of projectile
 	**	created.
 	*/
+	int firepower = (weapon->Attack > 0) ? ((int)weapon->Attack * House->FirepowerBias) : 0;
  	bullet = new BulletClass(weapon->Fires);
 	if (bullet) {
 		bullet->Assign_Target(target);
 		bullet->Payback = this;
-		bullet->Strength = weapon->Attack;
+		bullet->Strength = (short)firepower;
 
 		/*
 		**	If this is firing from a moving platform, then the projectile is inaccurate.
@@ -2035,7 +2358,7 @@ BulletClass * TechnoClass::Fire_At(TARGET target, int which)
 //Mono_Printf("Aircraft[0]=%p.\n", Aircraft.Raw_Ptr(0));
 //Mono_Printf("object=%p, Strength=%d, IsActive=%d, IsInLimbo=%d.\n", object, (long)object->Strength, object->IsActive, object->IsInLimbo);Get_Key();
 			bullet->Payback = this;
-			bullet->Strength = weapon->Attack;
+			bullet->Strength = (short)firepower;
 		} else {
 			delete bullet;
 		}
@@ -2089,6 +2412,7 @@ BulletClass * TechnoClass::Fire_At(TARGET target, int which)
 		** For multiplayer games, only reveal the unit if the target is the
 		** local player.
 		*/
+#if (0)
 		if ((!IsOwnedByPlayer && !IsDiscoveredByPlayer) || !Map[Coord_Cell(Center_Coord())].IsMapped) {
 			if (GameToPlay == GAME_NORMAL) {
 				Map.Sight_From(Coord_Cell(Center_Coord()), 1, false);
@@ -2103,6 +2427,59 @@ BulletClass * TechnoClass::Fire_At(TARGET target, int which)
 				}
 			}
 		}
+#else
+		/*
+		** Now need to reveal for any player (only humans in normal node) that is the target. ST - 3/13/2019 5:43PM
+		*/
+
+		ObjectClass *obj = As_Object(target);
+		if (obj) {
+			HousesType tgt_owner = obj->Owner();
+
+			HouseClass *player = HouseClass::As_Pointer(tgt_owner);
+			if (player != nullptr && (player->IsHuman || GameToPlay != GAME_NORMAL)) {
+				if ((!Is_Owned_By_Player(player) && !Is_Discovered_By_Player(player)) || !Map[Coord_Cell(Center_Coord())].Is_Mapped(House)) {
+					Map.Sight_From(player, Coord_Cell(Center_Coord()), 1, false);
+				}
+			}
+		}
+
+#endif
+	}
+
+	if (weapon->Fires == BULLET_LASER) {
+		int x, y, x1, y1;
+		COORDINATE source, dest;
+		source = Fire_Coord(which);
+		dest = As_Coord(target);
+		if (SpecialDialog == SDLG_NONE) {
+			Map.Coord_To_Pixel(source, x, y);
+			Map.Coord_To_Pixel(dest, x1, y1);
+			x += Map.TacPixelX;
+			x1 += Map.TacPixelX;
+			y += Map.TacPixelY;
+			y1 += Map.TacPixelY;
+			Lines[0][0] = x + 1;
+			Lines[0][1] = y;
+			Lines[0][2] = x1;
+			Lines[0][3] = y1;
+			Lines[0][4] = 0x7D;
+			Lines[1][0] = x - 1;
+			Lines[1][1] = y;
+			Lines[1][2] = x1;
+			Lines[1][3] = y1;
+			Lines[1][4] = 0x7D;
+			Lines[2][0] = x;
+			Lines[2][1] = y;
+			Lines[2][2] = x1;
+			Lines[2][3] = y1;
+			Lines[2][4] = 0x7F;
+			LineCount = 3;
+			LineFrame = 0;
+			LineMaxFrames = 5;
+			Map.Flag_To_Redraw(true);
+		}
+		new SmudgeClass(Random_Pick(SMUDGE_SCORCH1, SMUDGE_SCORCH6), As_Coord(target));
 	}
 
 	return(bullet);
@@ -2173,15 +2550,22 @@ ActionType TechnoClass::What_Action(ObjectClass * object) const
 			return(ACTION_SELF);
 		}
 
-		bool altdown = (Keyboard::Down(KN_LALT) || Keyboard::Down(KN_RALT));
-		bool ctrldown = (Keyboard::Down(KN_LCTRL) || Keyboard::Down(KN_RCTRL));
-		bool shiftdown = (Keyboard::Down(KN_LSHIFT) || Keyboard::Down(KN_RSHIFT));
+		//bool altdown = (Keyboard::Down(KN_LALT) || Keyboard::Down(KN_RALT));
+		//bool ctrldown = (Keyboard::Down(KN_LCTRL) || Keyboard::Down(KN_RCTRL));
+		//bool shiftdown = (Keyboard::Down(KN_LSHIFT) || Keyboard::Down(KN_RSHIFT));
+		//Added for getting the input for special character keys from the client 
+		// - 6/26/2019 JAS 
+		bool altdown = DLL_Export_Get_Input_Key_State(KN_LALT);
+		bool ctrldown = DLL_Export_Get_Input_Key_State(KN_LCTRL);
+		bool shiftdown = DLL_Export_Get_Input_Key_State(KN_LSHIFT);
 
 		/*
 		**	Special guard area mission is possible if both the control and the
 		**	alt keys are held down.
 		*/
-		if (IsOwnedByPlayer && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
+		// Changed for multiplayer. ST - 3/13/2019 5:52PM
+		if (Is_Owned_By_Player() && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
+		//if (IsOwnedByPlayer && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
 			return(ACTION_GUARD_AREA);
 		}
 
@@ -2189,7 +2573,9 @@ ActionType TechnoClass::What_Action(ObjectClass * object) const
 		**	Special override to force a move regardless of what is occupying the location.
 		*/
 		if (altdown) {
-			if (IsOwnedByPlayer && Can_Player_Move()) {
+			// Changed for multiplayer. ST - 3/13/2019 5:52PM
+			if (Is_Owned_By_Player() && Can_Player_Move()) {
+			//if (IsOwnedByPlayer && Can_Player_Move()) {
 				return(ACTION_MOVE);
 			}
 		}
@@ -2198,8 +2584,11 @@ ActionType TechnoClass::What_Action(ObjectClass * object) const
 		**	Override so that toggled select state can be performed while the <SHIFT> key
 		**	is held down.
 		*/
+		bool is_a_loaner = object->Is_Techno() && ((TechnoClass*)object)->IsALoaner;
 		if (shiftdown) {
-			if (IsOwnedByPlayer && !IsALoaner) {
+			// Changed for multiplayer. ST - 3/13/2019 5:52PM
+			if (!is_a_loaner) {
+			//if (IsOwnedByPlayer && !IsALoaner) {
 				return(ACTION_TOGGLE_SELECT);
 			}
 		}
@@ -2208,17 +2597,34 @@ ActionType TechnoClass::What_Action(ObjectClass * object) const
 		**	If firing is possible and legal, then return this action potential.
 		*/
 		bool control = Keyboard::Down(KN_LCTRL) || Keyboard::Down(KN_RCTRL);
-		if (IsOwnedByPlayer && (ctrldown || !House->Is_Ally(object)) && (ctrldown || object->Class_Of().IsLegalTarget || (Special.IsTreeTarget && object->What_Am_I() == RTTI_TERRAIN))) {
+		// Changed for multiplayer. ST - 3/13/2019 5:52PM
+		if (Is_Owned_By_Player() && (ctrldown || !House->Is_Ally(object)) && (ctrldown || object->Class_Of().IsLegalTarget || (Special.IsTreeTarget && object->What_Am_I() == RTTI_TERRAIN))) {
+		//if (IsOwnedByPlayer && (ctrldown || !House->Is_Ally(object)) && (ctrldown || object->Class_Of().IsLegalTarget || (Special.IsTreeTarget && object->What_Am_I() == RTTI_TERRAIN))) {
 			if (Can_Player_Move() || In_Range(object, 0)) {
+				// Check for anti-air capability
+				if (object->What_Am_I() != RTTI_AIRCRAFT) {
+					return(ACTION_ATTACK);
+				} else {
+					AircraftClass* aircraft = (AircraftClass*)object;
+					if (*aircraft != AIRCRAFT_CARGO) {
+						if (((Techno_Type_Class()->Primary != WEAPON_NONE) && BulletTypeClass::As_Reference(Weapons[Techno_Type_Class()->Primary].Fires).IsAntiAircraft) ||
+							((Techno_Type_Class()->Secondary != WEAPON_NONE) && BulletTypeClass::As_Reference(Weapons[Techno_Type_Class()->Secondary].Fires).IsAntiAircraft) ||
+							(aircraft->Altitude == 0)) {
 				return(ACTION_ATTACK);
+						}
+					}
+				}
 			}
 		}
 
 		/*
 		**	Possibly try to select the specified object, if that is warranted.
 		*/
-		if (!Is_Weapon_Equipped() || !IsOwnedByPlayer || object->Owner() == Owner()) {
-			if ((!IsALoaner || !IsOwnedByPlayer) && object->Class_Of().IsSelectable && !object->IsSelected) {
+		// Changed for multiplayer. ST - 3/13/2019 5:52PM
+		if (!Is_Weapon_Equipped() || !Is_Owned_By_Player() || object->Owner() == Owner()) {
+			if ((!is_a_loaner || !Is_Owned_By_Player()) && object->Class_Of().IsSelectable && (!object->Is_Selected_By_Player() || CurrentObject.Count())) {
+		//if (!Is_Weapon_Equipped() || !IsOwnedByPlayer || object->Owner() == Owner()) {
+			//if ((!IsALoaner || !IsOwnedByPlayer) && object->Class_Of().IsSelectable && !object->IsSelected) {
 				return(ACTION_SELECT);
 			}
 			return(ACTION_NONE);
@@ -2251,9 +2657,14 @@ ActionType TechnoClass::What_Action(CELL cell) const
 	CellClass const * cellptr = &Map[cell];
 	OverlayTypeClass const * optr = NULL;
 
-	bool ctrldown = Keyboard::Down(KN_LCTRL) || Keyboard::Down(KN_RCTRL);
-	bool shiftdown = Keyboard::Down(KN_LSHIFT) || Keyboard::Down(KN_RSHIFT);
-	bool altdown = (Keyboard::Down(KN_LALT) || Keyboard::Down(KN_RALT));
+	//bool ctrldown = Keyboard::Down(KN_LCTRL) || Keyboard::Down(KN_RCTRL);
+	//bool shiftdown = Keyboard::Down(KN_LSHIFT) || Keyboard::Down(KN_RSHIFT);
+	//bool altdown = (Keyboard::Down(KN_LALT) || Keyboard::Down(KN_RALT));
+	//Added for getting the input for special character keys from the client 
+	// - 6/26/2019 JAS 
+	bool altdown = DLL_Export_Get_Input_Key_State(KN_LALT);
+	bool ctrldown = DLL_Export_Get_Input_Key_State(KN_LCTRL);
+	bool shiftdown = DLL_Export_Get_Input_Key_State(KN_LSHIFT);
 
 	/*
 	**	Disable recognizing the <CTRL> key forced fire option when dealing with buildings.
@@ -2268,11 +2679,15 @@ ActionType TechnoClass::What_Action(CELL cell) const
 	**	Special guard area mission is possible if both the control and the
 	**	alt keys are held down.
 	*/
-	if (IsOwnedByPlayer && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
+	// Changed for multiplayer. ST - 3/13/2019 5:52PM
+	if (Is_Owned_By_Player() && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
+	//if (IsOwnedByPlayer && ctrldown && altdown && Can_Player_Move() && Can_Player_Fire()) {
 		return(ACTION_GUARD_AREA);
 	}
 
-	if (IsOwnedByPlayer && Techno_Type_Class()->Primary != WEAPON_NONE && (ctrldown || (optr && optr->IsLegalTarget))) {
+	// Changed for multiplayer. ST - 3/13/2019 5:52PM
+	if (Is_Owned_By_Player() && Techno_Type_Class()->Primary != WEAPON_NONE && (ctrldown || (optr && optr->IsLegalTarget))) {
+	//if (IsOwnedByPlayer && Techno_Type_Class()->Primary != WEAPON_NONE && (ctrldown || (optr && optr->IsLegalTarget))) {
 		WarheadTypeClass const * whead = &Warheads[BulletTypeClass::As_Reference(Weapons[Techno_Type_Class()->Primary].Fires).Warhead];
 		if (!optr || (optr->IsWall && (whead->IsWallDestroyer || (whead->IsWoodDestroyer && optr->IsWooden)))) {
 			if (Can_Player_Move() || In_Range(::As_Target(cell), 0)) {
@@ -2281,7 +2696,9 @@ ActionType TechnoClass::What_Action(CELL cell) const
 		}
 	}
 
-	if (IsOwnedByPlayer && Can_Player_Move()) {
+	// Changed for multiplayer. ST - 3/13/2019 5:52PM
+	if (Is_Owned_By_Player() && Can_Player_Move()) {
+	//if (IsOwnedByPlayer && Can_Player_Move()) {
 
 		/*
 		**	Special override to force a move regardless of what is occupying the location.
@@ -2519,6 +2936,14 @@ bool TechnoClass::Captured(HouseClass * newowner)
 		*/
 		Record_The_Kill(NULL);
 
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+		//
+		House->Tracking_Remove(this);
+		newowner->Tracking_Add(this);
+#endif // USE_RA_AI
+
 		/*
 		**	Special kill record logic for capture process.
 		*/
@@ -2580,12 +3005,32 @@ bool TechnoClass::Captured(HouseClass * newowner)
  *=============================================================================================*/
 ResultType TechnoClass::Take_Damage(int & damage, int distance, WarheadType warhead, TechnoClass * source)
 {
+	/*
+	**	Adjust damage according to house override armor value.
+	*/
+	if (damage > 0) {
+		damage = damage * House->ArmorBias;
+	}
+
 	ResultType result = ObjectClass::Take_Damage(damage, distance, warhead, source);
 
 	switch (result) {
 		case RESULT_DESTROYED:
 			Transmit_Message(RADIO_OVER_OUT);
 			Stun();
+
+			/*
+			** May trigger an achievement. ST - 11/14/2019 1:56PM
+			*/
+			if (GameToPlay == GAME_NORMAL && !House->IsHuman && source && source->House && source->House->IsHuman) {
+				TechnoTypeClass const *object_type = Techno_Type_Class();
+				if (object_type) {
+					RTTIType what = What_Am_I();
+					if (what == RTTI_AIRCRAFT || what == RTTI_INFANTRY || what == RTTI_UNIT) {
+						On_Achievement_Event(source->House, "UNIT_DESTROYED", object_type->IniName);
+					}
+				}			
+			}
 			break;
 
 		/*
@@ -2936,7 +3381,9 @@ VisualType TechnoClass::Visual_Character(bool raw)
 	**	by the player.
 	*/
 	if (Cloak == CLOAKED) {
-		if (!raw && IsOwnedByPlayer) return(VISUAL_SHADOWY);
+		// Changed for multiplayer. Not needed except to test in the old renderer. ST - 3/13/2019 5:56PM
+		if (!raw && Is_Owned_By_Player()) return(VISUAL_SHADOWY);
+		//if (!raw && IsOwnedByPlayer) return(VISUAL_SHADOWY);
 		return(VISUAL_HIDDEN);
 	}
 
@@ -2951,7 +3398,8 @@ VisualType TechnoClass::Visual_Character(bool raw)
 	if (stage < 0x0040) return(VISUAL_INDISTINCT);
 	if (stage < 0x0080) return(VISUAL_DARKEN);
 	if (stage < 0x00C0) return(VISUAL_SHADOWY);
-	if (!raw && IsOwnedByPlayer) return(VISUAL_SHADOWY);
+	if (!raw && Is_Owned_By_Player()) return(VISUAL_SHADOWY);		// Changed for multiplayer. Not needed except to test in the old renderer. ST - 3/13/2019 5:56PM
+	//if (!raw && IsOwnedByPlayer) return(VISUAL_SHADOWY);
 	if (stage < 0x00FF) return(VISUAL_RIPPLE);
 	return(VISUAL_HIDDEN);
 }
@@ -2985,21 +3433,84 @@ void TechnoClass::Techno_Draw_Object(void const * shapefile, int shapenum, int x
 		VisualType visual = Visual_Character();
 		void const * remap = Remap_Table();
 
+		// Server still needs to "render" hidden objects to the virtual window, so objects get created properly - SKY
+		if ((visual == VISUAL_HIDDEN) && (window == WINDOW_VIRTUAL)) {
+			visual = VISUAL_SHADOWY;
+		}
+
 		if (visual != VISUAL_HIDDEN && visual != VISUAL_RIPPLE) {
 			if (visual == VISUAL_SHADOWY) {
-				CC_Draw_Shape(shapefile, shapenum, x, y, window, SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING|SHAPE_PREDATOR, NULL, Map.FadingShade);
+				CC_Draw_Shape(this, shapefile, shapenum, x, y, window, SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING|SHAPE_PREDATOR, NULL, Map.FadingShade);
 			} else {
-				CC_Draw_Shape(shapefile, shapenum, x, y, window, SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING|SHAPE_GHOST, remap, Map.UnitShadow);
+				CC_Draw_Shape(this, shapefile, shapenum, x, y, window, SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING|SHAPE_GHOST, remap, Map.UnitShadow);
 			}
 			if (visual == VISUAL_DARKEN) {
-				CC_Draw_Shape(shapefile, shapenum, x, y, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING, remap, Map.FadingShade);
+				CC_Draw_Shape(this, shapefile, shapenum, x, y, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING, remap, Map.FadingShade);
 			}
 		}
 		if (visual != VISUAL_NORMAL && visual != VISUAL_HIDDEN) {
-			CC_Draw_Shape(shapefile, shapenum, x, y, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL);
+			CC_Draw_Shape(this, shapefile, shapenum, x, y, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL);
 		}
 	}
 }
+
+
+
+/***********************************************************************************************
+ * TechnoClass::Techno_Draw_Object_Virtual -- Draw object with virtual window support          *
+ *                                                                                             *
+ * INPUT:   shapefile   -- Pointer to the shape file that the shape will be drawn from.        *
+ *                                                                                             *
+ *          shapenum    -- The shape number of the object in the file to use.                  *
+ *                                                                                             *
+ *          x,y         -- Center pixel coordinate to use for rendering this object.           *
+ *                                                                                             *
+ *          window      -- The clipping window to use when rendering.                          *
+ *                                                                                             *
+ *          shape_name  -- The name of the shapefile                                           *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   6/20/2019 1:31PM - ST : Created.                                                          *
+ *=============================================================================================*/
+void TechnoClass::Techno_Draw_Object_Virtual(void const * shapefile, int shapenum, int x, int y, WindowNumberType window, const char *shape_name)
+{
+	if (shape_name == NULL || *shape_name == 0) {
+		/*
+		** If there's no override shape name, then call the regular draw
+		*/
+		Techno_Draw_Object(shapefile, shapenum, x, y, window);
+		return;
+	}
+	
+	if (shapefile) {
+		VisualType visual = Visual_Character();
+		void const * remap = Remap_Table();
+
+		// Server still needs to "render" hidden objects to the virtual window, so objects get created properly - SKY
+		if ((visual == VISUAL_HIDDEN) && (window == WINDOW_VIRTUAL)) {
+			visual = VISUAL_SHADOWY;
+		}
+
+		if (visual != VISUAL_HIDDEN && visual != VISUAL_RIPPLE) {
+			if (visual == VISUAL_SHADOWY) {
+				CC_Draw_Shape(this, shape_name, shapefile, shapenum, x, y, window, SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING|SHAPE_PREDATOR, NULL, Map.FadingShade);
+			} else {
+				CC_Draw_Shape(this, shape_name, shapefile, shapenum, x, y, window, SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING|SHAPE_GHOST, remap, Map.UnitShadow);
+			}
+			if (visual == VISUAL_DARKEN) {
+				CC_Draw_Shape(this, shape_name, shapefile, shapenum, x, y, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING, remap, Map.FadingShade);
+			}
+		}
+		if (visual != VISUAL_NORMAL && visual != VISUAL_HIDDEN) {
+			CC_Draw_Shape(this, shape_name, shapefile, shapenum, x, y, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL);
+		}
+	}
+}
+
 
 
 /***********************************************************************************************
@@ -3274,7 +3785,8 @@ void TechnoClass::Base_Is_Attacked(TechnoClass const *enemy)
 	** Loop through the infantry looking for those who are capable of going
 	** on a rescue mission.
 	*/
-	for (int index = 0; index < Infantry.Count() && desired > 0; index++) {
+	int index;
+	for (index = 0; index < Infantry.Count() && desired > 0; index++) {
 	 	InfantryClass * infantry = Infantry.Ptr(index);
 		if (infantry && infantry->Owner() == Owner()) {
 
@@ -3399,7 +3911,8 @@ void TechnoClass::Base_Is_Attacked(TechnoClass const *enemy)
 		** Sort the defenders by value, this doesn't take very long and will
 		** help the closest defenders to respond.
 		*/
-		for (int lp = 0; lp < count - 1; lp ++) {
+		int lp;
+		for (lp = 0; lp < count - 1; lp ++) {
 			for (int lp2 = lp + 1; lp2 < count; lp2++) {
 				if (value[lp] < value[lp2]) {
 
@@ -3778,7 +4291,7 @@ void TechnoClass::Assign_Destination(TARGET )
  * HISTORY:                                                                                    *
  *   07/24/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void TechnoClass::Scatter(COORDINATE , bool )
+void TechnoClass::Scatter(COORDINATE , bool , bool )
 {
 }
 
@@ -3852,7 +4365,7 @@ void TechnoClass::Draw_Pips(int x, int y, WindowNumberType window)
 				}
 				object = object->Next;
 			}
-			CC_Draw_Shape(Class_Of().PipShapes, pip, x+index*3, y, window, SHAPE_CENTER|SHAPE_WIN_REL);
+			CC_Draw_Pip(this, Class_Of().PipShapes, pip, x+index*3, y, window, SHAPE_CENTER|SHAPE_WIN_REL);
 		}
 
 	} else {
@@ -3863,15 +4376,15 @@ void TechnoClass::Draw_Pips(int x, int y, WindowNumberType window)
 		*/
 		int pips = Pip_Count();
 		for (int index = 0; index < Class_Of().Max_Pips(); index++) {
-			CC_Draw_Shape(Class_Of().PipShapes, (index < pips) ? PIP_FULL : PIP_EMPTY, x+index*3, y, window, SHAPE_CENTER|SHAPE_WIN_REL);
+			CC_Draw_Pip(this, Class_Of().PipShapes, (index < pips) ? PIP_FULL : PIP_EMPTY, x+index*3, y, window, SHAPE_CENTER|SHAPE_WIN_REL);
 		}
 	}
 
 	/*
 	**	Display whether this unit is a leader unit or not.
 	*/
-	if (IsLeader) {
-		CC_Draw_Shape(Class_Of().PipShapes, PIP_PRIMARY, x-2, y-3, window, /*SHAPE_CENTER|*/SHAPE_WIN_REL);
+	if (IsLeader && (window != WINDOW_VIRTUAL)) {
+		CC_Draw_Pip(this, Class_Of().PipShapes, PIP_PRIMARY, x-2, y-3, window, /*SHAPE_CENTER|*/SHAPE_WIN_REL);
 	}
 }
 
@@ -3933,6 +4446,7 @@ BuildingClass * TechnoClass::Find_Docking_Bay(StructType b, bool friendly) const
 				if (bestval == -1 || Distance(building) < bestval || building->IsLeader) {
 					best = building;
 					bestval = Distance(building);
+					if (building->IsLeader) break;
 				}
 			}
 		}
@@ -3981,7 +4495,7 @@ CELL TechnoClass::Find_Exit_Cell(TechnoClass const * ) const
  *=============================================================================================*/
 int TechnoClass::Refund_Amount(void) const
 {
-	int cost = Techno_Type_Class()->Raw_Cost();
+	int cost = Techno_Type_Class()->Raw_Cost() * House->CostBias;
 
 	/*
 	**	If the object is carrying Tiberium directly (i.e., the harvester), then
@@ -3994,3 +4508,322 @@ int TechnoClass::Refund_Amount(void) const
 	}
 	return(cost);
 }
+
+
+
+
+
+
+
+
+/*
+**  Additions to TechnoClass to track discovery per-player. ST - 3/6/2019 11:18AM
+** 
+** 
+** 
+** 
+** 
+*/
+
+
+/***********************************************************************************************
+ * TechnoClass::Is_Discovered_By_Player -- Has this object been disovered by the given player  *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:  True if discovered by that player                                                  *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/6/2019 11:20AM - ST                                                                     *
+ *=============================================================================================*/
+bool TechnoClass::Is_Discovered_By_Player(HouseClass *player) const
+{
+	if (player && player->Class) {
+		int shift = (int) player->Class->House;
+		return (IsDiscoveredByPlayerMask & (1 << shift)) ? true : false;
+	} else {
+		int shift = (int) PlayerPtr->Class->House;
+		return (IsDiscoveredByPlayerMask & (1 << shift)) ? true : false;
+	}	
+	return false;
+}
+	
+
+/***********************************************************************************************
+ * TechnoClass::Set_Discovered_By_Player -- Mark that this object been disovered by the player *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/6/2019 11:23AM - ST                                                                     *
+ *=============================================================================================*/
+void TechnoClass::Set_Discovered_By_Player(HouseClass *player)
+{
+	int shift = 0;
+	if (player && player->Class) {
+		shift = (int) player->Class->House;
+	} else {
+		shift = (int)PlayerPtr->Class->House;
+	}	
+	IsDiscoveredByPlayerMask |= (1 << shift);
+
+	if (GameToPlay == GAME_NORMAL && player == PlayerPtr) {
+		IsDiscoveredByPlayer = true;
+	}
+}
+
+
+
+/***********************************************************************************************
+ * TechnoClass::Clear_Discovered_By_Players -- Clear player discovery flags                    *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   4/27/2020 - SKY                                                                           *
+ *=============================================================================================*/
+void TechnoClass::Clear_Discovered_By_Players()
+{
+	IsDiscoveredByPlayerMask = 0;
+	IsDiscoveredByPlayer = false;
+}
+
+
+
+/***********************************************************************************************
+ * TechnoClass::Is_Owned_By_Player -- Is this object owned by the active human player          *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/13/2019 5:00PM - ST                                                                     *
+ *=============================================================================================*/
+bool TechnoClass::Is_Owned_By_Player(HouseClass *player) const
+{
+	if (player == NULL) {
+		return (House == PlayerPtr) ? true : false;
+	}
+	return (House == player) ? true : false;
+}			  
+
+
+bool TechnoClass::Is_Cloaked(HousesType house) const
+{
+	return !House->Is_Ally(house) && (Cloak == CLOAKED);
+}
+
+
+bool TechnoClass::Is_Cloaked(HouseClass const * house) const
+{
+	return !House->Is_Ally(house) && (Cloak == CLOAKED);
+}
+
+
+bool TechnoClass::Is_Cloaked(ObjectClass const * object) const
+{
+	return !House->Is_Ally(object) && (Cloak == CLOAKED);
+}
+
+
+
+
+
+
+
+
+#ifdef USE_RA_AI
+
+ /*
+ ** Additions for AI, from Red Alert. ST - 7/16/2019 11:36AM
+ */
+
+
+/***********************************************************************************************
+ * TechnoClass::Anti_Air -- Determines the anti-aircraft strength of the object.               *
+ *                                                                                             *
+ *    This routine will calculate and return the anti-aircraft strength of this object.        *
+ *    Typical users of this strength value is the base defense expert system AI.               *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the anti-aircraft defense value of this object. The value returned    *
+ *          is an abstract number to be used for relative comparisons only.                    *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int TechnoClass::Anti_Air(void) const
+{
+	//assert(IsActive);
+
+	if (Is_Weapon_Equipped()) {
+		WeaponType weapon_type = Techno_Type_Class()->Primary;
+		WeaponTypeClass const * weapon = &Weapons[weapon_type];
+		//BulletTypeClass const * bullet = weapon->Bullet;
+		const BulletTypeClass &bullet = BulletTypeClass::As_Reference(Weapons[weapon_type].Fires);
+		//WarheadTypeClass const * warhead = weapon->WarheadPtr;
+		WarheadTypeClass const * warhead = &Warheads[bullet.Warhead];
+
+
+		//if (bullet->IsAntiAircraft) {
+		if (weapon_type != WEAPON_NONE && BulletTypeClass::As_Reference(Weapons[weapon_type].Fires).IsAntiAircraft) {
+			int value = ((weapon->Attack * warhead->Modifier[ARMOR_ALUMINUM]) * weapon->Range) / weapon->ROF;
+
+			//if (Techno_Type_Class()->Is_Two_Shooter()) {
+			//	value *= 2;
+			//}
+			return(value/50);
+		}
+	}
+	return(0);
+}
+
+
+/***********************************************************************************************
+ * TechnoClass::Anti_Armor -- Determines the anti-armor strength of the object.                *
+ *                                                                                             *
+ *    This routine is used to examine and calculate the anti-armor strength of this object.    *
+ *    Typical user user of this would be the expert system base defense AI.                    *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the relative anti-armor combat value for this object. The value       *
+ *          is abstract and is only to be used in relative comparisons.                        *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int TechnoClass::Anti_Armor(void) const
+{
+	//assert(IsActive);
+
+	if (Is_Weapon_Equipped()) {
+
+		WeaponType weapon_type = Techno_Type_Class()->Primary;
+		//if (!Techno_Type_Class()->PrimaryWeapon->Bullet->IsAntiGround) return(0);
+		if (weapon_type != WEAPON_NONE && BulletTypeClass::As_Reference(Weapons[weapon_type].Fires).IsAntiAircraft) {
+			return 0;
+		}
+
+		//WeaponTypeClass const * weapon = Techno_Type_Class()->PrimaryWeapon;
+		//BulletTypeClass const * bullet = weapon->Bullet;
+		//WarheadTypeClass const * warhead = weapon->WarheadPtr;
+		WeaponTypeClass const * weapon = &Weapons[weapon_type];
+		const BulletTypeClass &bullet = BulletTypeClass::As_Reference(Weapons[weapon_type].Fires);
+		WarheadTypeClass const * warhead = &Warheads[bullet.Warhead];
+
+		int mrange = min(weapon->Range, 0x0400);
+
+		int value = ((weapon->Attack * warhead->Modifier[ARMOR_STEEL]) * mrange * warhead->SpreadFactor) / weapon->ROF;
+		//if (Techno_Type_Class()->Is_Two_Shooter()) {
+		//	value *= 2;
+		//}
+		if (bullet.IsInaccurate) {
+			value /= 2;
+		}
+		return(value/50);
+	}
+	return(0);
+}
+
+
+/***********************************************************************************************
+ * TechnoClass::Anti_Infantry -- Calculates the anti-infantry strength of this object.         *
+ *                                                                                             *
+ *    This routine is used to determine the anti-infantry strength of this object. The         *
+ *    typical user of this routine is the expert system base defense AI.                       *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the anti-infantry strength of this object. The value returned is      *
+ *          abstract and should only be used for relative comparisons.                         *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int TechnoClass::Anti_Infantry(void) const
+{
+	//assert(IsActive);
+
+	if (Is_Weapon_Equipped()) {
+		//if (!Techno_Type_Class()->PrimaryWeapon->Bullet->IsAntiGround) return(0);
+		WeaponType weapon_type = Techno_Type_Class()->Primary;
+		if (weapon_type != WEAPON_NONE && BulletTypeClass::As_Reference(Weapons[weapon_type].Fires).IsAntiAircraft) {
+			return 0;
+		}
+
+		//WeaponTypeClass const * weapon = Techno_Type_Class()->PrimaryWeapon;
+		//BulletTypeClass const * bullet = weapon->Bullet;
+		//WarheadTypeClass const * warhead = weapon->WarheadPtr;
+		WeaponTypeClass const * weapon = &Weapons[weapon_type];
+		const BulletTypeClass &bullet = BulletTypeClass::As_Reference(Weapons[weapon_type].Fires);
+		WarheadTypeClass const * warhead = &Warheads[bullet.Warhead];
+		int mrange = min(weapon->Range, 0x0400);
+
+		int value = ((weapon->Attack * warhead->Modifier[ARMOR_NONE]) * mrange * warhead->SpreadFactor) / weapon->ROF;
+		//if (Techno_Type_Class()->Is_Two_Shooter()) {
+		//	value *= 2;
+		//}
+		if (bullet.IsInaccurate) {
+			value /= 2;
+		}
+		return(value/50);
+	}
+	return(0);
+}
+
+
+
+int TechnoTypeClass::Legal_Placement(CELL pos) const
+{
+	if (pos == -1) return(0);
+
+	/*
+	**	Normal buildings must check to see that every foundation square is free of
+	**	obstacles. If this check passes for all foundation squares, only then does the
+	**	routine return that it is legal to place.
+	*/
+	short const * offset = Occupy_List(true);
+	bool build = (What_Am_I() == RTTI_BUILDINGTYPE);
+
+	if (build) {
+		return ((BuildingTypeClass*)this)->Legal_Placement(pos);
+	}
+
+	while (offset != NULL && *offset != REFRESH_EOL) {
+		CELL cell = pos + *offset++;
+		if (!Map.In_Radar(cell)) return(false);
+		//if (build) {
+		//	if (!Map[cell].Is_Clear_To_Build(Speed)) {
+		//		return(0);
+		//	}
+		//} else {
+			//if (!Map[cell].Is_Clear_To_Move(Speed, false, false)) {
+			if (!Map[cell].Is_Clear_To_Move(false, false)) {
+				return(0);
+			}
+		//}
+	}
+	return(1);
+}
+#endif //USE_RA_AI

@@ -183,10 +183,12 @@ class BuildingClass : public TechnoClass
 		virtual CELL Find_Exit_Cell(TechnoClass const * techno) const;
 		virtual InfantryType Crew_Type(void) const;
 		virtual int Pip_Count(void) const;
-		virtual bool Can_Player_Move(void) const {return(false);};
+		virtual bool Can_Player_Move(void) const;
 		virtual ActionType What_Action(ObjectClass * target) const;
 		virtual ActionType What_Action(CELL cell) const;
 		virtual bool Can_Demolish(void) const;
+		virtual bool Can_Demolish_Unit(void) const;
+		virtual bool Can_Capture(void) const;
 		virtual ObjectTypeClass const & Class_Of(void) const {return *Class;};
 		virtual int Refund_Amount(void) const;
 		virtual DirType Fire_Direction(void) const;
@@ -197,10 +199,11 @@ class BuildingClass : public TechnoClass
 		**	combat purposes.
 		*/
 		virtual COORDINATE Docking_Coord(void) const;
+		virtual FireDataType Fire_Data(int which) const;
 		virtual COORDINATE Fire_Coord(int which) const;
 		virtual COORDINATE Center_Coord(void) const;
 		virtual COORDINATE Sort_Y(void) const;
-		virtual COORDINATE Target_Coord(void) const {return Center_Coord();};
+		virtual COORDINATE Target_Coord(void) const;
 
 		/*
 		**	Object entry and exit from the game system.
@@ -292,6 +295,11 @@ class BuildingClass : public TechnoClass
 	private:
 		void  Drop_Debris(TARGET source = TARGET_NONE);
 		virtual BulletClass * Fire_At(TARGET target, int which);
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[32];
 
 		static COORDINATE const CenterOffset[BSIZE_COUNT];
 

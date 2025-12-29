@@ -42,74 +42,74 @@
 Map (screen) class heirarchy.
 
  MapeditClass (most derived class) -- scenario editor
-        ³
+        ï¿½
    MouseClass -- handles mouse animation and display control
-        ³
+        ï¿½
   ScrollClass -- map scroll handler
-        ³
+        ï¿½
     HelpClass -- pop-up help text handler
-        ³
+        ï¿½
      TabClass -- file folder tab screen mode control dispatcher
-        ³
+        ï¿½
  SidebarClass -- displays and controls construction list sidebar
-        ³
+        ï¿½
    PowerClass -- display power production/consumption bargraph
-        ³
+        ï¿½
    RadarClass -- displays and controls radar map
-        ³
+        ï¿½
  DisplayClass -- general tactical map display handler
-        ³
+        ï¿½
      MapClass -- general tactical map data handler
-        ³
+        ï¿½
  GScreenClass (pure virtual base class) -- generic screen control
 
                           AbstractClass
-                                  ³
-                                  ³
-                                  ³
-                                  ³
+                                  ï¿½
+                                  ï¿½
+                                  ï¿½
+                                  ï¿½
                             ObjectClass
-                                  ³
-       ÚÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄ¿
-   AnimClass  ³  TemplateClass    ³        ÃÄ FuseClass     ³    TerrainClass
-              ³                   ³        ÃÄ FlyClass      ³
-              ³                   ³  BulletClass            ³
+                                  ï¿½
+       ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿
+   AnimClass  ï¿½  TemplateClass    ï¿½        ï¿½ï¿½ FuseClass     ï¿½    TerrainClass
+              ï¿½                   ï¿½        ï¿½ï¿½ FlyClass      ï¿½
+              ï¿½                   ï¿½  BulletClass            ï¿½
        OverlayClass        MissionClass               SmudgeClass
-                                  ³
+                                  ï¿½
                              RadioClass
-                                  ³
-                                  ÃÄ CrewClass
-                                  ÃÄ FlasherClass
-                                  ÃÄ StageClass
-                                  ÃÄ CargoClass
+                                  ï¿½
+                                  ï¿½ï¿½ CrewClass
+                                  ï¿½ï¿½ FlasherClass
+                                  ï¿½ï¿½ StageClass
+                                  ï¿½ï¿½ CargoClass
                             TechnoClass
-                                  ³
-         ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
+                                  ï¿½
+         ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿
      FootClass                                         BuildingClass
-         ³
-         ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-    DriveClass  InfantryClass         ÃÄ FlyClass
-         ³                      AircraftClass
+         ï¿½
+         ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿
+    DriveClass  InfantryClass         ï¿½ï¿½ FlyClass
+         ï¿½                      AircraftClass
    TurretClass
-         ³
+         ï¿½
    TarComClass
-         ³
+         ï¿½
      UnitClass
 
 
                             AbstractTypeClass
-                                    ³
+                                    ï¿½
                               ObjectTypeClass
-                                    ³
-             ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÄÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-             ³                      ³            ³                 ³
-       TechnoTypeClass              ³            ³                 ³
-             ³                BulletTypeClass    ³                 ³
-             ³                           TemplateTypeClass         ³
-    ÚÄÄÄÄÄÄÄÄÁÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿             TerrainTypeClass
-    ³              ³           ³              ³
-UnitTypeClass      ³   BuildingTypeClass      ³
-                   ³                  InfantryTypeClass
+                                    ï¿½
+             ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿
+             ï¿½                      ï¿½            ï¿½                 ï¿½
+       TechnoTypeClass              ï¿½            ï¿½                 ï¿½
+             ï¿½                BulletTypeClass    ï¿½                 ï¿½
+             ï¿½                           TemplateTypeClass         ï¿½
+    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿             TerrainTypeClass
+    ï¿½              ï¿½           ï¿½              ï¿½
+UnitTypeClass      ï¿½   BuildingTypeClass      ï¿½
+                   ï¿½                  InfantryTypeClass
            AircraftTypeClass
 #endif
 
@@ -118,15 +118,16 @@ UnitTypeClass      ³   BuildingTypeClass      ³
 **	November of '94. Until the compiler supports this, use the following
 **	definition.
 */
+#if (0)
 #ifndef TRUE_FALSE_DEFINED
 enum {false=0,true=1};
 typedef int bool;
 #define TRUE_FALSE_DEFINED
 #endif	//TRUE_FALSE_DEFINED
+#endif
 
-
-#define _WIN32
-#define WIN32 =1	//_LEAN_AND_MEAN
+//#define _WIN32
+//#define WIN32 =1	//_LEAN_AND_MEAN
 #include <windows.h>
 
 
@@ -140,7 +141,8 @@ typedef int bool;
 #define FILE_H
 #define WWMEM_H
 #include "compat.h"
-#include <wwlib32.h>
+#include	"rawfile.h"
+#include "wwlib32.h"
 #include	"jshell.h"
 
 
@@ -159,20 +161,20 @@ typedef struct {
 #include	<stdlib.h>
 #include	<stdio.h>
 #include	<stddef.h>
-#include	<mem.h>
-#include	<dos.h>
+//#include	<mem.h>
+//#include	<dos.h>
 #include	<direct.h>
 #include	<stdarg.h>
 #include	<ctype.h>
 #include	<assert.h>
 #include	<process.h>
-#include	<new.h>
+//#include	<new.h>
 
 /*
 **	VQ player specific includes.
 */
-#include <vqa32\vqaplay.h>
-#include <vqa32\vqafile.h>
+//#include <vqa32\vqaplay.h>
+//#include <vqa32\vqafile.h>
 
 extern bool GameActive;
 extern long LParam;
@@ -190,15 +192,16 @@ extern long LParam;
 /*
 **	Greenleaf specific includes.
 */
-#include <modem.h>
-#include <fast.h>
+//#include <modem.h>
+//#include <fast.h>
 
 
 extern long Frame;
 inline CELL Coord_XCell(COORDINATE coord) {return (CELL)(*(((unsigned char*)&coord)+1));}
 inline CELL Coord_YCell(COORDINATE coord) {return (CELL)(*(((unsigned char*)&coord)+3));}
 //inline CELL Coord_Cell(COORD coord){return (CELL)(((*(((unsigned short *)&coord)+1) & 0xFF00) >> 2) | *(((unsigned char *)&coord)+1));}
-CELL Coord_Cell(COORDINATE coord);
+#if (0)
+__cdecl CELL Coord_Cell(COORDINATE coord);
 #pragma aux Coord_Cell parm [eax] \
 	modify [ebx] \
 	value [ax]		= 				\
@@ -207,8 +210,10 @@ CELL Coord_Cell(COORDINATE coord);
 	"xor	al,al"					\
 	"shr	eax,2"					\
 	"or	al,bh"
+#endif
+CELL __cdecl Coord_Cell(COORDINATE coord);
 
-
+#include	"rules.h"
 #include  "utracker.h"
 #include	"facing.h"
 #include	"ftimer.h"
@@ -276,11 +281,12 @@ CELL Coord_Cell(COORDINATE coord);
 #include	"connmgr.h"
 #include	"noseqcon.h"
 #include "msglist.h"
-#include	"nullconn.h"
-#include	"nullmgr.h"
-#include "phone.h"
+//#include	"nullconn.h"
+//#include	"nullmgr.h"
+//#include "phone.h"
 #include "loaddlg.h"
 #include	"ipxaddr.h"
+#include "FACINGFF.h"
 /****************************************************************************
 **	This is a "node", used for the lists of available games & players.  The
 **	'Game' structure is used for games; the 'Player' structure for players.
@@ -318,7 +324,8 @@ void Shorten_Attached_Anims(ObjectClass * obj);
 **	AUDIO.CPP
 */
 int Sound_Effect(VocType voc, VolType volume, int variation=1, signed short panvalue=0);
-void Speak(VoxType voice);
+// void Speak(VoxType voice); // MBL 02.06.2020
+void Speak(VoxType voice, HouseClass *house=NULL, COORDINATE coord=0);
 void Speak_AI(void);
 void Stop_Speaking(void);
 void Sound_Effect(VocType voc, COORDINATE coord=NULL, int variation=1);
@@ -340,6 +347,7 @@ void Handle_Team(int team, int action=0);
 TechnoTypeClass const * Fetch_Techno_Type(RTTIType type, int id);
 char const * Fading_Table_Name(char const * base, TheaterType theater);
 void Unselect_All(void);
+void Unselect_All_Except(ObjectClass* object);
 void Play_Movie(char const * name, ThemeType theme=THEME_NONE, bool clrscrn=true);
 bool Main_Loop();
 TheaterType Theater_From_Name(char const *name);
@@ -353,8 +361,19 @@ char const *Name_From_Source(SourceType source);
 FacingType KN_To_Facing(int input);
 void const *Get_Radar_Icon(void const *shapefile, int shapenum, int frames, int zoomfactor);
 void CC_Draw_Shape(void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata=0, void const * ghostdata=0);
+
+// Added for draw intercept. ST - 1/17/2019 12:31PM
+void CC_Draw_Shape(ObjectClass *object, void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata=0, void const * ghostdata=0, int scale=0x100, int width=0, int height=0);
+void CC_Draw_Shape(ObjectClass *object, const char *shape_file_name, void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata = 0, void const * ghostdata = 0, char override_owner = HOUSE_NONE);
+
+// Added for pip draw intercept - SKY
+void CC_Draw_Pip(ObjectClass *object, void const * shapefile, int shapenum, int x, int y, WindowNumberType window, ShapeFlags_Type flags, void const * fadingdata=0, void const * ghostdata=0);
+
+// Added for line draw intercept (ex. Obelisk laser) - SKY
+void CC_Draw_Line(int x, int y, int x1, int y1, unsigned char color, int frame, WindowNumberType window);
+
 void Go_Editor(bool flag);
-long MixFileHandler(VQAHandle *vqa, long action, void *buffer, long nbytes);
+//long MixFileHandler(VQAHandle *vqa, long action, void *buffer, long nbytes);
 
 char *CC_Get_Shape_Filename(void const *shapeptr );
 void CC_Add_Shape_To_Global(void const *shapeptr, char *filename, char code );
@@ -368,6 +387,8 @@ unsigned long Disk_Space_Available(void);
 void Validate_Error(char *name);
 void const * Hires_Retrieve(char *name);
 int Get_Resolution_Factor(void);
+
+void Shake_The_Screen(int shakes, HousesType house = HOUSE_NONE);
 
 
 /*
@@ -434,6 +455,17 @@ void Simple_Text_Print(char const *text, unsigned x, unsigned y, unsigned fore, 
 /*
 **	DISPLAY.CPP
 */
+ObjectClass* Best_Object_With_Action(DynamicVectorClass<ObjectClass*>& objects, ObjectClass* object);
+ObjectClass* Best_Object_With_Action(DynamicVectorClass<ObjectClass*>& objects, CELL cell);
+
+ActionType Best_Object_Action(DynamicVectorClass<ObjectClass*>& objects, ObjectClass* object);
+ActionType Best_Object_Action(DynamicVectorClass<ObjectClass*>& objects, CELL cell);
+
+ObjectClass* Best_Object_With_Action(ObjectClass* object);
+ObjectClass* Best_Object_With_Action(CELL cell);
+
+ActionType Best_Object_Action(ObjectClass* object);
+ActionType Best_Object_Action(CELL cell);
 
 /*
 **	ENDING.CPP
@@ -465,6 +497,7 @@ void Draw_Caption(int text, int x, int y, int w);
 void Set_Scenario_Name(char *buf, int scenario, ScenarioPlayerType player, ScenarioDirType dir = SCEN_DIR_NONE, ScenarioVarType var = SCEN_VAR_NONE);
 void Write_Scenario_Ini(char *root);
 bool Read_Scenario_Ini(char *root, bool fresh=true);
+bool Read_Scenario_Ini_File(char *scenario_file_name, char* bin_file_name, const char* root, bool fresh);
 int Scan_Place_Object(ObjectClass *obj, CELL cell);
 
 /*
@@ -610,8 +643,11 @@ bool Load_Misc_Values(FileClass &file);
 bool Save_Misc_Values(FileClass &file);
 bool Get_Savefile_Info(int id, char *buf, unsigned *scenp, HousesType *housep);
 bool Load_Game(int id);
-bool Read_Object (void *ptr, int base_size, int class_size, FileClass & file, void * vtable);
+bool Load_Game(const char *file_name);
+//bool Read_Object (void *ptr, int base_size, int class_size, FileClass & file, void * vtable);  // Original Read_Object prototype. ST - 9/17/2019 12:50PM		
+bool Read_Object(void *ptr, int class_size, FileClass & file, bool has_vtable);
 bool Save_Game(int id,char *descr);
+bool Save_Game(const char *file_name, const char *descr);
 bool Write_Object (void *ptr, int class_size, FileClass & file);
 TARGET TechnoType_To_Target(TechnoTypeClass const * ptr);
 TechnoTypeClass const * Target_To_TechnoType(TARGET target);
@@ -627,6 +663,7 @@ void Set_VTable(void *ptr, int base_size, void *vtable);
 bool End_Game(void);
 bool Read_Scenario(char *root);
 bool Start_Scenario(char *root, bool briefing=true);
+void Set_Scenario_Difficulty(int difficulty);
 HousesType Select_House(void);
 void Clear_Scenario(void);
 void Do_Briefing(char const * text);
@@ -635,6 +672,7 @@ void Do_Win(void);
 void Do_Restart(void);
 void Fill_In_Data(void);
 bool Restate_Mission(char const * name, int button1, int button2);
+void Fixup_Scenario(void);
 
 /*
 **	SCORE.CPP
@@ -676,21 +714,21 @@ long __cdecl Get_EAX( void );
 ** TARGET.CPP
 */
 COORDINATE  As_Movement_Coord(TARGET target);
-AircraftClass *  As_Aircraft(TARGET target);
-AnimClass *  As_Animation(TARGET target);
-BuildingClass *  As_Building(TARGET target);
-BulletClass *  As_Bullet(TARGET target);
+AircraftClass *  As_Aircraft(TARGET target, bool check_active = true);
+AnimClass *  As_Animation(TARGET target, bool check_active = true);
+BuildingClass *  As_Building(TARGET target, bool check_active = true);
+BulletClass *  As_Bullet(TARGET target, bool check_active = true);
 CELL  As_Cell(TARGET target);
 COORDINATE  As_Coord(TARGET target);
-InfantryClass *  As_Infantry(TARGET target);
-TeamClass *  As_Team(TARGET target);
+InfantryClass *  As_Infantry(TARGET target, bool check_active = true);
+TeamClass *  As_Team(TARGET target, bool check_active = true);
 TeamTypeClass *  As_TeamType(TARGET target);
-TechnoClass *  As_Techno(TARGET target);
+TechnoClass *  As_Techno(TARGET target, bool check_active = true);
 //TerrainClass * As_Terrain(TARGET target);
-TriggerClass *  As_Trigger(TARGET target);
-UnitClass *  As_Unit(TARGET target);
-inline bool  Target_Legal(TARGET target) {return(target != TARGET_NONE);};
-ObjectClass *  As_Object(TARGET target);
+TriggerClass *  As_Trigger(TARGET target, bool check_active = true);
+UnitClass *  As_Unit(TARGET target, bool check_active = true);
+bool  Target_Legal(TARGET target);
+ObjectClass *  As_Object(TARGET target, bool check_active = true);
 
 /*
 ** ULOGIC.CPP
@@ -700,7 +738,7 @@ int Terrain_Cost(CELL cell, FacingType facing);
 /*
 **	Inline miscellaneous functions.
 */
-#define	XYP_COORD(x,y)	(((x)*ICON_LEPTON_W)/CELL_PIXEL_W + ((((y)*ICON_LEPTON_H)/CELL_PIXEL_H)<<16))
+#define	XYP_COORD(x,y)	(unsigned long)(((x)*ICON_LEPTON_W)/CELL_PIXEL_W + ((((y)*ICON_LEPTON_H)/CELL_PIXEL_H)<<16))
 inline FacingType Dir_Facing(DirType facing) {return (FacingType)(((unsigned char)(facing+0x10)&0xFF)>>5);}
 inline DirType Facing_Dir(FacingType facing) {return (DirType)((int)facing << 5);}
 inline int Cell_To_Lepton(int cell) {return cell<<8;}
@@ -732,11 +770,18 @@ inline COORDINATE Adjacent_Cell(COORDINATE coord, FacingType dir) {return (Coord
 inline COORDINATE Adjacent_Cell(COORDINATE coord, DirType dir) {return Adjacent_Cell(coord, Dir_Facing(dir));}
 inline CELL Adjacent_Cell(CELL cell, FacingType dir) {return (CELL)(cell + AdjacentCell[dir]);}
 inline CELL Adjacent_Cell(CELL cell, DirType dir) {return (CELL)(cell + AdjacentCell[Dir_Facing(dir)]);}
-inline int Lepton_To_Pixel(int lepton) {return ((lepton * ICON_PIXEL_W) + (ICON_LEPTON_W / 2)) / ICON_LEPTON_W;}
-inline int Pixel_To_Lepton(int pixel) {return ((pixel * ICON_LEPTON_W) + (ICON_PIXEL_W / 2)) / ICON_PIXEL_W;}
+inline int Lepton_To_Pixel(int lepton) {return ((lepton * ICON_PIXEL_W) + (ICON_LEPTON_W / 2) - ((lepton < 0) ? (ICON_LEPTON_W - 1) : 0)) / ICON_LEPTON_W;}
+inline int Pixel_To_Lepton(int pixel) {return ((pixel * ICON_LEPTON_W) + (ICON_PIXEL_W / 2) - ((pixel < 0) ? (ICON_PIXEL_W - 1) : 0)) / ICON_PIXEL_W;}
 //inline FacingType Facing_To_8(DirType facing) {return (FacingType)(((unsigned char)(facing|0x10))>>5);}
 inline COORDINATE XYP_Coord(int x,int y) {return XY_Coord(Pixel_To_Lepton(x), Pixel_To_Lepton(y));};
 inline char const * Text_String(int string) {return(Extract_String(SystemStrings, string));};
+
+//
+// We need to know when the visible page changes
+// ST - 1/4/2019 10:31AM
+//
+void Blit_Hid_Page_To_Seen_Buff(void);
+extern bool RunningAsDLL;
 
 
 template<class T> inline T Random_Picky(T a, T b, char *sfile, int line)
@@ -824,6 +869,8 @@ extern int Load_Interpolated_Palettes(char const *filename, BOOL add=FALSE);
  *   05/27/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
 int Distance_Coord(COORDINATE coord1, COORDINATE coord2);
+
+#if (0)
 #pragma aux Distance_Coord parm [eax] [ebx] \
 	modify [edx ebx] \
 	value [eax]		= 				\
@@ -844,6 +891,7 @@ int Distance_Coord(COORDINATE coord1, COORDINATE coord2);
 	"ok:"						\
 	"shr	dx,1"				\
 	"add	ax,dx"
+#endif
 
 inline int Distance(COORDINATE coord1, COORDINATE coord2)
 {
@@ -924,3 +972,15 @@ inline CELL CellClass::Cell_Number(void) const
 void WWDOS_Shutdown(void);
 
 #endif
+
+
+
+/*
+** Debug output. ST - 6/27/2019 10:00PM
+*/
+void GlyphX_Debug_Print(const char *debug_text);
+
+/*
+** Achievement event. ST - 11/11/2019 11:39AM
+*/
+void On_Achievement_Event(const HouseClass* player_ptr, const char *achievement_type, const char *achievement_reason);

@@ -145,7 +145,8 @@ void Write_Interpolation_Palette (char const *palette_file_name)
 void Create_Palette_Interpolation_Table( void )
 {
 
-	Asm_Create_Palette_Interpolation_Table();
+//Don't think we need this. ST - 12/20/2018 2:25PM
+	//Asm_Create_Palette_Interpolation_Table();
 
 	#if (0)
 
@@ -282,9 +283,9 @@ void Increase_Palette_Luminance (unsigned char *palette , int red_percentage , i
 		green	+= green*green_percentage/100;
 		blue	+= blue*blue_percentage/100;
 
-		red 	= MIN (cap,red);
-		green	= MIN (cap,green);
-		blue	= MIN (cap,blue);
+		red 	= MIN (cap,(int)red);
+		green	= MIN (cap,(int)green);
+		blue	= MIN (cap,(int)blue);
 
 		*(palette+i)	=(unsigned char)red;
 		*(palette+i+1)	=(unsigned char)green;
@@ -322,6 +323,8 @@ int	CopyType	=0;
  *=========================================================================*/
 void Interpolate_2X_Scale( GraphicBufferClass *source, GraphicViewPortClass *dest ,char const *palette_file_name)
 {
+//Don't think we need this. ST - 12/20/2018 2:25PM
+#if (0)	
 	unsigned char	*src_ptr;
 	unsigned char	*dest_ptr;
 	unsigned char	*last_dest_ptr;
@@ -449,10 +452,9 @@ void Interpolate_2X_Scale( GraphicBufferClass *source, GraphicViewPortClass *des
 	if (source_locked) source->Unlock();
 	if (dest_locked) dest->Unlock();
 	if (dest == &SeenBuff) Show_Mouse();
-
+#endif
 }
 #endif
-
 
 
 

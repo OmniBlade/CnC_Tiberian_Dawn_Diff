@@ -145,6 +145,11 @@ class BulletClass :	public ObjectClass,
 		unsigned IsLocked:1;
 
 		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[32];
+
+		/*
 		** This contains the value of the Virtual Function Table Pointer
 		*/
 		static void  * VTable;

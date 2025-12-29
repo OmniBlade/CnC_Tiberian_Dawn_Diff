@@ -51,7 +51,7 @@ class EventClass
 		/*
 		**	All external events are identified by these labels.
 		*/
-		typedef enum EventType {
+		typedef enum EventType : unsigned char {
 			EMPTY,
 
 			ALLY,					// Make allie of specified house.
@@ -84,6 +84,7 @@ class EventClass
 			RESPONSE_TIME,		// use a new propogation delay value
 			FRAMEINFO,			// Game-heartbeat packet; includes Game CRC & command count
 									// All packets sent for a frame are prefixed with one of these
+			ARCHIVE,				// Updates archive target on specified object.
 			TIMING,				// new timing values for all systems to use
 			PROCESS_TIME,		// a system's average processing time, in ticks per frame
 			LAST_EVENT,			// one past the last event
@@ -129,6 +130,7 @@ class EventClass
 				AnimType		What;			// The animation to create.
 				HousesType	Owner;		// The owner of the animation (when it matters).
 				COORDINATE			Where;		// The location to place the animation.
+				int			Visible;	// Who this animation is visible to.
 			} Anim;
 			struct {
 				int 			Value;		// general-purpose data
@@ -210,7 +212,7 @@ class EventClass
 		EventClass(EventType type, RTTIType object, int id);
 		EventClass(EventType type, RTTIType object, CELL cell);
 		EventClass(EventType type, int id, CELL cell);
-		EventClass(AnimType anim, HousesType owner, COORDINATE coord);
+		EventClass(AnimType anim, HousesType owner, COORDINATE coord, int visible = -1);
 
 		// Process the event.
 		void Execute(void);

@@ -36,11 +36,11 @@
  *   PacketClass::Add_Field -- Adds a FieldClass entry to head of packet li*
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #include <stdlib.h>
-#include <mem.h>
+//#include <mem.h>
 #include <string.h>
 
-enum {false=0,true=1};
-typedef int bool;
+//enum {false=0,true=1};
+//typedef int bool;
 
 #include "packet.h"
 
@@ -404,6 +404,7 @@ bool PacketClass::Get_Field(char *id, long &data)
  * HISTORY:                                                               *
  *   04/23/1996 PWG : Created.                                            *
  *========================================================================*/
+#pragma warning(disable:4996)
 bool PacketClass::Get_Field(char *id, char *data)
 {
 	FieldClass *field = Find_Field(id);

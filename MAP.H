@@ -56,6 +56,9 @@ class MapClass: public GScreenClass
 		virtual void Free_Cells(void);							// Frees buffers
 		virtual void Init_Cells(void);							// Frees buffers
 
+		// Added this function to allow the editor to setup the map without setting up the entire system. - 06/18/2019 JAS
+		void One_Time_Editor(void);
+
 		/*--------------------------------------------------------
 		** Main functions that deal with groupings of cells within the map or deals with the cell
 		** as it relates to the map - not what the cell contains.
@@ -66,7 +69,7 @@ class MapClass: public GScreenClass
 		int  Cell_Threat(CELL cell, HousesType house);
 		int  Cell_Distance(CELL cell1, CELL cell2);
 		bool  In_Radar(CELL cell) const;
-		void  Sight_From(CELL cell, int sightrange, bool incremental=false);
+		void  Sight_From(HouseClass *house, CELL cell, int sightrange, bool incremental=false);		// Added house pointer parameter. ST - 3/6/2019 10:23AM
 		void  Place_Down(CELL cell, ObjectClass * object);
 		void  Pick_Up(CELL cell, ObjectClass * object);
 		void  Overlap_Down(CELL cell, ObjectClass * object);
@@ -74,6 +77,9 @@ class MapClass: public GScreenClass
 		bool  Read_Binary(char const *root, unsigned long *crc);
 		bool  Write_Binary(char const *root);
 		bool  Place_Random_Crate(void);
+
+		//Added for loading custom maps - 2019/10/28 JAS
+		bool Read_Binary_File(char const *fname, unsigned long *crc);
 
 		long  Overpass(void);
 
@@ -90,6 +96,18 @@ class MapClass: public GScreenClass
 		** Debug routine
 		*/
 		int Validate(void);
+
+		/*
+		** Catch-all for bad overlappers
+		*/
+		void Clean(void);
+
+#ifdef USE_RA_AI
+		/*
+		** Pulled in from RA for AI. ST - 7/24/2019 5:53PM
+		*/
+		CELL Nearby_Location(CELL cell) const;	//, SpeedType speed, int zone, MZoneType check) const
+#endif //USE_RA_AI
 
 		/*
 		**	This is the dimensions and position of the sub section of the global map.
@@ -149,6 +167,11 @@ class MapClass: public GScreenClass
 		unsigned IsForwardScan:1;
 
 		enum MapEnum {SCAN_AMOUNT=MAP_CELL_TOTAL};
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[1024];
 };
 
 #endif

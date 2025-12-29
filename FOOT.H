@@ -126,15 +126,6 @@ class FootClass :	public TechnoClass
 		unsigned char const Speed;
 
 		/*
-		**	For units in area guard mode, this is the recorded home position. The guarding
-		**	unit will try to stay near this location in the course of it's maneuvers. This is
-		**	also used to record a pending transport for those passengers that are waiting for
-		**	the transport to become available. It is also used by harvesters so that they know
-		**	where to head back to after unloading.
-		*/
-		TARGET ArchiveTarget;
-
-		/*
 		**
 		**	This is the desired destination of the unit. The unit will attempt to head
 		**	toward this target (avoiding intervening obstacles).
@@ -306,6 +297,11 @@ class FootClass :	public TechnoClass
 		**	next HeadTo coordinate.
 		*/
 		COORDINATE HeadToCoord;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[16];
 };
 
 #endif

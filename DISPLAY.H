@@ -60,6 +60,9 @@ extern COORDINATE Coord_Add(COORDINATE coord1, COORDINATE coord2);
 
 class DisplayClass: public MapClass
 {
+	// Need access to shadow shapes
+	friend class DLLExportClass;
+	
 	public:
 
 		/*
@@ -95,7 +98,8 @@ class DisplayClass: public MapClass
 		CELL ZoneCell;
 		short ZoneOffset;
 		short const *CursorSize;
-		bool ProximityCheck;		// Is proximity check ok?
+		short CursorShapeSave[256];	// For save/load
+		bool ProximityCheck;				// Is proximity check ok?
 
 		/*
 		** This holds the building type that is about to be placed upon the map.
@@ -144,8 +148,9 @@ class DisplayClass: public MapClass
 		/*
 		**	Added functionality.
 		*/
-		void  Center_Map(void);
-		virtual bool Map_Cell(CELL cell, HouseClass *house);
+		COORDINATE  Center_Map(void);
+		virtual bool Map_Cell(CELL cell, HouseClass *house, bool and_for_allies);
+
 		virtual CELL Click_Cell_Calc(int x, int y);
 		virtual void Help_Text(int , int =-1, int =-1, int =YELLOW, bool =false, int =0) {};
 		virtual MouseType Get_Mouse_Shape(void) const = 0;
@@ -167,7 +172,7 @@ class DisplayClass: public MapClass
 		*/
 		virtual void Set_Tactical_Position(COORDINATE coord);
 		void  Refresh_Band(void);
-		void  Select_These(COORDINATE coord1, COORDINATE coord2);
+		void  Select_These(COORDINATE coord1, COORDINATE coord2, bool additive = false);
 		COORDINATE  Pixel_To_Coord(int x, int y);
 		bool  Coord_To_Pixel(COORDINATE coord, int &x, int &y);
 		bool  Push_Onto_TacMap(COORDINATE &source, COORDINATE &dest);
@@ -176,10 +181,13 @@ class DisplayClass: public MapClass
 		CELL  Calculated_Cell(SourceType dir, HousesType house);
 		bool  In_View(register CELL cell);
 		bool  Passes_Proximity_Check(ObjectTypeClass const *object);
+#ifdef USE_RA_AI
+		bool Passes_Proximity_Check(ObjectTypeClass const * object, HousesType house, short const * list, CELL trycell) const;
+#endif
 		ObjectClass *  Cell_Object(CELL cell, int x=0, int y=0);
 		ObjectClass *  Next_Object(ObjectClass * object);
 		ObjectClass *  Prev_Object(ObjectClass * object);
-		int  Cell_Shadow(CELL cell);
+		int  Cell_Shadow(CELL cell, HouseClass *house);
 		short const *  Text_Overlap_List(char const * text, int x, int y, int lines = 1);
 		bool  Is_Spot_Free(COORDINATE coord) const;
 		COORDINATE  Closest_Free_Spot(COORDINATE coord, bool any=false) const;
@@ -196,7 +204,7 @@ class DisplayClass: public MapClass
 		/*
 		** Computes starting position based on player's units' Coords.
 		*/
-		void Compute_Start_Pos(void);
+		void Compute_Start_Pos(long& x, long& y);
 
 		/*
 		**	File I/O.
@@ -274,6 +282,9 @@ class DisplayClass: public MapClass
 			public:
 				TacticalClass(void) : GadgetClass(0,0,0,0,LEFTPRESS|LEFTRELEASE|LEFTHELD|LEFTUP|RIGHTPRESS,true) {};
 
+				int Selection_At_Mouse(unsigned flags, KeyNumType & key);
+				int Command_Object(unsigned flags, KeyNumType & key);
+
 			protected:
 				virtual int Action(unsigned flags, KeyNumType & key);
 		};
@@ -283,6 +294,7 @@ class DisplayClass: public MapClass
 		**	This is the "button" that tracks all input to the tactical map.
 		** It must be available to derived classes, for Save/Load purposes.
 		*/
+public:		//ST - 1/21/2019 11:59AM
 		static TacticalClass TacButton;
 
 	private:
@@ -314,6 +326,18 @@ class DisplayClass: public MapClass
 		**	be redrawn for a cell, then the corresponding flag will be true.
 		*/
 		static BooleanVectorClass CellRedraw;
+
+		//
+		// We need a way to bypass visible view checks when we are running in the context of GlyphX without using the
+		// internal C&C renderer. We shouldn't know or care what the user is actually looking at
+		// ST - 4/17/2019 9:01AM
+		//
+		static bool IgnoreViewConstraints;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[1024];
 };
 
 

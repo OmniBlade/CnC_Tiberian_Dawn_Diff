@@ -56,6 +56,8 @@ void Read_Setup_Options(RawFileClass *config_file);
 bool VideoBackBufferAllowed = true;
 void Check_From_WChat(char *wchat_name);
 bool SpawnedFromWChat = false;
+bool ProgEndCalled = false;
+
 
 extern "C"{
 	bool __cdecl Detect_MMX_Availability(void);
@@ -116,11 +118,55 @@ extern BOOL CC95AlreadyRunning;
 void Move_Point(short &x, short &y, register DirType dir, unsigned short distance);
 
 void Check_Use_Compressed_Shapes (void);
+extern void DLL_Shutdown(void);
 
-int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int command_show )
+
+BOOL WINAPI DllMain(HINSTANCE instance, unsigned int fdwReason, void *lpvReserved)
 {
+	lpvReserved;
+
+	switch (fdwReason) {
+		
+		case DLL_PROCESS_ATTACH:
+			ProgramInstance = instance;
+			break;
+
+		case DLL_PROCESS_DETACH:
+			if (WindowsTimer) {
+				delete WindowsTimer;
+				WindowsTimer = NULL;
+			}
+			DLL_Shutdown();
+
+			MixFileClass::Free_All();
+
+			Uninit_Game();
+
+			break;
+			
+		case DLL_THREAD_ATTACH:
+		case DLL_THREAD_DETACH:
+			break;
+	}
+
+	
+
+	return true;
+}
+
+
+//int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int command_show )
+//{
 // Heap_Dump_Check( "first thing in main" );
 //	malloc(1);
+
+int DLL_Startup(const char * command_line_in)
+{
+	RunningAsDLL = true;
+	int command_show = SW_HIDE;
+	HINSTANCE instance = ProgramInstance;
+	char command_line[1024];
+	strcpy(command_line, command_line_in);
 
 	CCDebugString ("C&C95 - Starting up.\n");
 
@@ -155,15 +201,15 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 		return (EXIT_SUCCESS);
 	}
 
-
-	DDSCAPS	surface_capabilities;
+	// ST - 3/6/2019 1:36PM
+	//DDSCAPS	surface_capabilities;
 
 	if (Ram_Free(MEM_NORMAL) < 5000000) {
 #ifdef GERMAN
-		printf("Zuwenig Hauptspeicher verfgbar.\n");
+		printf("Zuwenig Hauptspeicher verfï¿½gbar.\n");
 #else
 #ifdef FRENCH
-		printf("M‚moire vive (RAM) insuffisante.\n");
+		printf("Mï¿½moire vive (RAM) insuffisante.\n");
 #else
 		printf("Insufficient RAM available.\n");
 #endif
@@ -222,9 +268,14 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 			/*
 			** Scan for space character on command line
 			*/
+			bool in_quotes = false;
 			do {
 				command_char = *( command_line+command_scan++ );
-			} while ( command_char!=' ' && command_char != 0 && command_char!=13 );
+				if (command_char == '"') {
+					in_quotes = !in_quotes;
+				}
+			} while ( (in_quotes || command_char!=' ') && command_char != 0 && command_char!=13 );
+
 		*( command_line+command_scan-1 ) = 0;
 		}
 
@@ -235,8 +286,9 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 	/*
 	**	Remember the current working directory and drive.
 	*/
+#if (0)	//PG_TO_FIX
 	unsigned olddrive;
-	char oldpath[PATH_MAX];
+	char oldpath[MAX_PATH];
 	getcwd(oldpath, sizeof(oldpath));
 	_dos_getdrive(&olddrive);
 
@@ -260,29 +312,30 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 		path[strlen(path)-1] = '\0';
 	}
 	chdir(path);
+#endif
 
 #ifdef JAPANESE
 	ForceEnglish = false;
 #endif
 	if (Parse_Command_Line(argc, argv)) {
 
-
 		WindowsTimer = new WinTimerClass(60,FALSE);
-
+#if (0)
 		int time_test = WindowsTimer->Get_System_Tick_Count();
 		Sleep (1000);
 		if (WindowsTimer->Get_System_Tick_Count() == time_test){
 #ifdef FRENCH
-			MessageBox(0, "Error - L'horloge systŠme n'a pas pu s'initialiser en raison de l'instabilit‚ du sytŠme. Vous devez red‚marrer Windows.",  "Command & Conquer" , MB_OK|MB_ICONSTOP);
+			MessageBox(0, "Error - L'horloge systï¿½me n'a pas pu s'initialiser en raison de l'instabilitï¿½ du sytï¿½me. Vous devez redï¿½marrer Windows.",  "Command & Conquer" , MB_OK|MB_ICONSTOP);
 #else
 #ifdef	GERMAN
-			MessageBox(0, "Fehler - das Timer-System konnte aufgrund einer Instabilit„t des Systems nicht initialisiert werden. Bitte starten Sie Windows neu.", "Command & Conquer", MB_OK|MB_ICONSTOP);
+			MessageBox(0, "Fehler - das Timer-System konnte aufgrund einer Instabilitï¿½t des Systems nicht initialisiert werden. Bitte starten Sie Windows neu.", "Command & Conquer", MB_OK|MB_ICONSTOP);
 #else
 			MessageBox(0, "Error - Timer system failed to start due to system instability. You need to restart Windows.", "Command & Conquer", MB_OK|MB_ICONSTOP);
 #endif	//GERMAN
 #endif	//FRENCH
 			return(EXIT_FAILURE);
 		}
+#endif
 
 		RawFileClass cfile("CONQUER.INI");
 
@@ -310,7 +363,7 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 		if (Disk_Space_Available() < INIT_FREE_DISK_SPACE) {
 #ifdef GERMAN
 			char	disk_space_message [512];
-			sprintf (disk_space_message, "Nicht genug Festplattenplatz fr Command & Conquer.\nSie brauchen %d MByte freien Platz auf der Festplatte.", (INIT_FREE_DISK_SPACE) / (1024 * 1024));
+			sprintf (disk_space_message, "Nicht genug Festplattenplatz fï¿½r Command & Conquer.\nSie brauchen %d MByte freien Platz auf der Festplatte.", (INIT_FREE_DISK_SPACE) / (1024 * 1024));
 			MessageBox(NULL, disk_space_message, "Command & Conquer", MB_ICONEXCLAMATION|MB_OK);
 			if ( WindowsTimer )
 				delete WindowsTimer;
@@ -336,8 +389,9 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 #endif
 		}
 
+#if (0)                                 // ST - 1/2/2019 5:50PM
 		CDFileClass::Set_CD_Drive (CDList.Get_First_CD_Drive());
-
+#endif
 		if (cfile.Is_Available()) {
 
 #ifndef NOMEMCHECK
@@ -393,6 +447,14 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 				VisiblePage.Init( ScreenWidth , ScreenHeight , NULL , 0 , (GBC_Enum)0);
 				ModeXBuff.Init( ScreenWidth , ScreenHeight , NULL , 0 , (GBC_Enum)(GBC_VISIBLE | GBC_VIDEOMEM));
 			} else {
+				
+#if (1)	//ST - 1/3/2019 2:11PM
+
+				VisiblePage.Init( ScreenWidth , ScreenHeight , NULL , 0 , (GBC_Enum)0);
+				HiddenPage.Init (ScreenWidth , ScreenHeight , NULL , 0 , (GBC_Enum)0);
+
+
+#else				  
 				VisiblePage.Init( ScreenWidth , ScreenHeight , NULL , 0 , (GBC_Enum)(GBC_VISIBLE | GBC_VIDEOMEM));
 
 				/*
@@ -451,16 +513,16 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 						VisiblePage.Attach_DD_Surface(&HiddenPage);
 					}
 				}
+#endif
 			}
-
-			ScreenHeight = 400;
+			ScreenHeight = 1536;
 
 			if (VisiblePage.Get_Height() == 480){
-				SeenBuff.Attach(&VisiblePage,0, 40, 640, 400);
-				HidPage.Attach(&HiddenPage, 0, 40, 640, 400);
+				SeenBuff.Attach(&VisiblePage,0, 40, 1536, 1536);
+				HidPage.Attach(&HiddenPage, 0, 40, 1536, 1536);
 			}else{
-				SeenBuff.Attach(&VisiblePage,0, 0, 640, 400);
-				HidPage.Attach(&HiddenPage, 0, 0, 640, 400);
+				SeenBuff.Attach(&VisiblePage,0, 0, 1536, 1536);
+				HidPage.Attach(&HiddenPage, 0, 0, 1536, 1536);
 			}
 			CCDebugString ("C&C95 - Adjusting variables for resolution.\n");
 			Options.Adjust_Variables_For_Resolution();
@@ -551,6 +613,10 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
 			CCDebugString ("C&C95 - Entering main game.\n");
 			Main_Game(argc, argv);
 
+			if (RunningAsDLL) {
+				return (EXIT_SUCCESS);
+			}
+
 			VisiblePage.Clear();
 			HiddenPage.Clear();
 //			Set_Video_Mode(RESET_MODE);
@@ -629,11 +695,20 @@ int PASCAL WinMain ( HINSTANCE instance , HINSTANCE , char * command_line , int 
  * HISTORY:                                                                                    *
  *   03/20/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void __cdecl Prog_End(void)
+void __cdecl Prog_End(const char *why, bool fatal)  // Added why and fatal parameters. ST - 6/27/2019 10:10PM		
 {
+	GlyphX_Debug_Print("Prog_End()");
+	
+	if (why) {
+		GlyphX_Debug_Print(why);
+	}
+	if (fatal) {
+		*((int*)0) = 0;
+	}
+	
 #ifndef DEMO
 	if (GameToPlay == GAME_MODEM || GameToPlay == GAME_NULL_MODEM) {
-		NullModem.Change_IRQ_Priority(0);
+//		NullModem.Change_IRQ_Priority(0);
 	}
 #endif
 	CCDebugString ("C&C95 - About to call Sound_End.\n");
@@ -655,6 +730,8 @@ void __cdecl Prog_End(void)
 		delete [] Palette;
 		Palette = NULL;
 	}
+
+	ProgEndCalled = true;
 }
 
 
@@ -677,6 +754,7 @@ void __cdecl Prog_End(void)
  *=============================================================================================*/
 void Delete_Swap_Files(void)
 {
+#if (0)
 	struct find_t ff;		// for _dos_findfirst
 
 	if (!_dos_findfirst("*.SWP", _A_NORMAL, &ff)) {
@@ -684,6 +762,7 @@ void Delete_Swap_Files(void)
 			unlink(ff.name);
 		} while(!_dos_findnext(&ff));
 	}
+#endif
 }
 
 
@@ -693,14 +772,18 @@ void Print_Error_End_Exit(char *string)
 	Get_Key();
 	Prog_End();
 	printf( "%s\n", string );
+	if (!RunningAsDLL) {
 	exit(1);
+	}
 }
 
 
 void Print_Error_Exit(char *string)
 {
 	printf( "%s\n", string );
+	if (!RunningAsDLL) {
 	exit(1);
+	}
 }
 
 
@@ -734,7 +817,7 @@ void Read_Setup_Options( RawFileClass *config_file )
 
 		VideoBackBufferAllowed = WWGetPrivateProfileInt ("Options", "VideoBackBuffer", 1, buffer);
 		AllowHardwareBlitFills = WWGetPrivateProfileInt ("Options", "HardwareFills", 1, buffer);
-		ScreenHeight = WWGetPrivateProfileInt ("Options", "Resolution", 0, buffer) ? 480 : 400;
+		ScreenHeight = WWGetPrivateProfileInt ("Options", "Resolution", 0, buffer) ? 1536 : 1536;
 		IsV107 = WWGetPrivateProfileInt ("Options", "Compatibility", 0, buffer);
 
 		/*

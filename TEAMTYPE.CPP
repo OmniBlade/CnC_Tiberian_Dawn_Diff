@@ -382,9 +382,11 @@ void TeamTypeClass::Fill_In(char * name, char *entry)
 		--------------- If the name was resolved, add this class --------------
 		*/
 		if (otype) {
+			if (ClassCount < MAX_TEAM_CLASSCOUNT) {
 			Class[ClassCount] = otype;
 			DesiredNum[ClassCount] = atoi(p2);
 			ClassCount++;
+			}
 		}
 	}
 

@@ -224,3 +224,19 @@ void UnitTrackerClass::To_PC_Format (void)
 	InNetworkFormat = 0;		// Flag that data is now in PC format
 }
 
+
+// MBL 01.17.2020: Defined in .h, but not implemented
+int UnitTrackerClass::Get_Unit_Total (int unit_type)
+{
+	if (UnitTotals == NULL) 
+	{
+		return 0;
+	}
+	if (unit_type >= 0 && unit_type < UnitCount)
+	{
+		return UnitTotals[unit_type];
+	}
+	return 0;
+}
+
+

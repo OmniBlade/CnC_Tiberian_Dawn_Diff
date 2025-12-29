@@ -53,9 +53,11 @@
 #include "function.h"
 #include "wincomm.h"
 #include "modemreg.h"
-#include "i86.h"
+//#include "i86.h"
 #include "tcpip.h"
 
+//PG_TO_FIX
+#if (0)
 
 extern ModemRegistryEntryClass *ModemRegistry;
 
@@ -1246,7 +1248,7 @@ int NullModemClass::Detect_Modem( SerialSettingsType *settings, bool reconnect )
 	Hide_Mouse();
 	if ( !reconnect ) {
 		Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-		HidPage.Blit(SeenBuff);
+		Blit_Hid_Page_To_Seen_Buff();
 	}
 
 	Dialog_Box(x, y, width, height);
@@ -1551,7 +1553,7 @@ DialStatusType NullModemClass::Dial_Modem( char *string, DialMethodType method, 
 	Hide_Mouse();
 	if ( !reconnect ) {
 		Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-		HidPage.Blit(SeenBuff);
+		Blit_Hid_Page_To_Seen_Buff();
 	}
 
 
@@ -1843,7 +1845,7 @@ DialStatusType NullModemClass::Answer_Modem( bool reconnect )
 				*/
 				if ( !reconnect ) {
 					Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-					HidPage.Blit(SeenBuff);
+					Blit_Hid_Page_To_Seen_Buff();
 				}
 				/*
 				..................... Draw the background .......................
@@ -2348,3 +2350,4 @@ int NullModemClass::Verify_And_Convert_To_Int( char *buffer )
 }	/* end of Verify_And_Convert_To_Int */
 
 /*************************** end of nullmgr.cpp ****************************/
+#endif

@@ -146,6 +146,18 @@ class CellClass
 		ObjectClass *OccupierPtr;
 		ObjectClass *Overlapper[3];
 
+
+		/*
+		**	Per-player view of whether a cell is mapped. One bit for each house type. ST - 3/5/2019 3:00PM
+		*/
+		unsigned int IsMappedByPlayerMask;
+
+		/*
+		**	Per-player view of whether a cell is visible. One bit for each house type. ST - 3/5/2019 3:00PM
+		*/
+		unsigned int IsVisibleByPlayerMask;
+
+
 		/*
 		**	This array of bit flags is used to indicate which sub positions
 		**	within the cell are either occupied or are soon going to be
@@ -182,15 +194,15 @@ class CellClass
 		bool  Is_Spot_Free(int spot_index) const {return (! (Flag.Composite & (1 << spot_index)) ); }
 		COORDINATE  Closest_Free_Spot(COORDINATE coord, bool any=false) const;
 		COORDINATE  Free_Spot(void) const {return Closest_Free_Spot(Cell_Coord());};
-		bool  Is_Generally_Clear(void) const;
+		bool  Is_Generally_Clear(bool ignore_cloaked = false) const;
 		TARGET  As_Target(void) const {return ::As_Target(Cell_Number());};
 		BuildingClass *  Cell_Building(void) const;
-		CellClass const &  Adjacent_Cell(FacingType face) const;
-		CellClass &  Adjacent_Cell(FacingType face) {return (CellClass &)((*((CellClass const *)this)).Adjacent_Cell(face));};
+		CellClass const *  Adjacent_Cell(FacingType face) const;
+		CellClass *  Adjacent_Cell(FacingType face) {return (CellClass *)((*((CellClass const *)this)).Adjacent_Cell(face));};
 		COORDINATE  Cell_Coord(void) const;
 		int  Cell_Color(bool override=false) const;
 		CELL  Cell_Number(void) const;
-		LandType  Land_Type(void) const {return Land;};
+		LandType  Land_Type(void) const {return((OverrideLand != LAND_COUNT) ? OverrideLand : Land);};
 		ObjectClass *  Cell_Find_Object(RTTIType rtti) const;
 		ObjectClass *  Cell_Object(int x=0, int y=0) const;
 		TechnoClass *  Cell_Techno(int x=0, int y=0) const;
@@ -199,8 +211,9 @@ class CellClass
 		InfantryClass *  Cell_Infantry(void) const;
 		TriggerClass *  Get_Trigger(void) const;
 		int  Clear_Icon(void) const;
-		bool  Goodie_Check(FootClass * object);
+		bool  Goodie_Check(FootClass * object, bool check_steel = false);
 		ObjectClass *  Fetch_Occupier(void) const;
+		bool Get_Template_Info(char *template_name, int &icon, void *&image_data);
 
 		/*
 		**	Object placement and removal flag operations.
@@ -211,6 +224,9 @@ class CellClass
 		void  Overlap_Up(ObjectClass * object);
 		bool  Flag_Place(HousesType house);
 		bool  Flag_Remove(void);
+		void  Flag_Update(void);
+		void  Flag_Create(void);
+		void  Flag_Destroy(void);
 
 		/*
 		**	File I/O.
@@ -237,17 +253,54 @@ class CellClass
 		void  Recalc_Attributes(void);
 		int   Reduce_Tiberium(int levels);
 		int   Reduce_Wall(int damage);
-		void  Incoming(COORDINATE threat=0, bool forced = false);
+		void  Incoming(COORDINATE threat=0, bool forced = false, bool nokidding = false);
 		void  Adjust_Threat(HousesType house, int threat_value);
 
 		int operator != (CellClass const &) const {return 0;};
 
 		int Validate(void) const;
 
+
+		/*
+		**	Additional per-player functionality is needed for multiplayer. ST - 3/5/2019 3:03PM 
+		*/
+		void Set_Mapped(HousesType house, bool set = true);
+		void Set_Mapped(HouseClass *player, bool set = true);
+		bool Is_Mapped(HousesType house) const;
+		bool Is_Mapped(HouseClass *player) const;
+		void Set_Visible(HousesType house, bool set = true);
+		void Set_Visible(HouseClass *player, bool set = true);
+		bool Is_Visible(HousesType house) const;
+		bool Is_Visible(HouseClass *player) const;
+
+		/*
+		**	Override land type to fix passability issues on some maps
+		*/
+		void Override_Land_Type(LandType type);
+
+#ifdef USE_RA_AI
+		/*
+		** Imported from RA for AI. ST - 7/24/2019 5:36PM
+		*/
+		bool Is_Clear_To_Move(bool ignoreinfantry, bool ignorevehicles) const;
+#endif
+
 	private:
 		CellClass (CellClass const &) {};
 
 		LandType Land;		// The land type of this cell.
+
+		LandType OverrideLand;	// The overriden land type of this cell.
+
+		/*
+		**	Points to the flag animation on this cell in CTF games.
+		*/
+		AnimClass* CTFFlag;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[28];
 };
 
 #endif

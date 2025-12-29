@@ -182,10 +182,170 @@ class TFixedIHeapClass : public FixedIHeapClass
 		virtual void Decode_Pointers(void);
 
 		virtual T * Ptr(int index) {return (T*)FixedIHeapClass::ActivePointers[index];};
-		virtual T * Raw_Ptr(int index) {return (T*)((*this)[index]);};
+		virtual T * Raw_Ptr(int index) {return (index >= 0 && index < Length()) ? (T*)((*this)[index]) : NULL;};
 };
 
 
-#endif
+/*********************************************************************************************** 
+ * TFixedIHeapClass::Save -- Saves all active objects                                          *
+ *                                                                                             * 
+ * INPUT:   file      file to write to                                                         *
+ *                                                                                             * 
+ * OUTPUT:  true = OK, false = error                                                           *
+ *                                                                                             * 
+ * WARNINGS:   none                                                                            * 
+ *                                                                                             * 
+ * HISTORY:                                                                                    * 
+ *   03/15/1995 BRR : Created.                                                                 *
+ *=============================================================================================*/
+template<class T>
+int TFixedIHeapClass<T>::Save(FileClass &file)
+{
+	int i;				// loop counter
+	int idx;				// object index
 
+	/*
+	** Save the number of instances of this class
+	*/
+	if (file.Write(&ActiveCount, sizeof(ActiveCount)) != sizeof(ActiveCount)) {
+		return(false);
+	}
+
+	/*
+	** Save each instance of this class
+	*/
+	for (i = 0; i < ActiveCount; i++) {
+		/*
+		** Save the array index of the object, so it can be loaded back into the
+		** same array location (so TARGET translations will work)
+		*/
+		idx = ID(Ptr(i));
+		if (file.Write(&idx, sizeof(idx)) != sizeof(idx)) {
+			return(false);
+		}
+
+		/*
+		** Save the object itself
+		*/
+		if (!Ptr(i)->Save(file)) {
+			return(false);
+		}
+	}
+
+	return(true);
+}	
+
+
+/*********************************************************************************************** 
+ * TFixedIHeapClass::Load -- Loads all active objects                                          *
+ *                                                                                             * 
+ * INPUT:   file      file to read from                                                        *
+ *                                                                                             * 
+ * OUTPUT:  true = OK, false = error                                                           *
+ *                                                                                             * 
+ * WARNINGS:   none                                                                            * 
+ *                                                                                             * 
+ * HISTORY:                                                                                    * 
+ *   03/15/1995 BRR : Created.                                                                 *
+ *=============================================================================================*/
+template<class T>
+int TFixedIHeapClass<T>::Load(FileClass &file)
+{
+	int i;			// loop counter
+	int idx;			// object index
+	T *ptr;			// object pointer
+	int a_count;
+
+	/*
+	** Read the number of instances of this class
+	*/
+	if (file.Read(&a_count, sizeof(a_count)) != sizeof(a_count)) {
+		return(false);
+	}
+
+	/*
+	** Error if more objects than we can hold
+	*/
+	if (a_count > TotalCount) {
+		return(false);
+	}
+
+	/*
+	** Read each class instance
+	*/
+	for (i = 0; i < a_count; i++) {
+		/*
+		** Read the object's array index
+		*/
+		if (file.Read (&idx, sizeof(idx)) != sizeof(idx)) {
+			return(false);
+		}
+
+		/*
+		** Get a pointer to the object, activate that object
+		*/
+		ptr = (T *)(*this)[idx];
+		FreeFlag[idx] = true;
+		ActiveCount++;
+		ActivePointers.Add(ptr);
+
+		/*
+		** Load the object
+		*/
+		if (!ptr->Load(file)) {
+			return(false);
+		}
+	}
+
+	return(true);
+}	
+
+
+/*********************************************************************************************** 
+ * TFixedIHeapClass::Code_Pointers -- codes pointers for every object, to prepare for save     *
+ *                                                                                             * 
+ * INPUT:   file      file to read from                                                        *
+ *                                                                                             * 
+ * OUTPUT:  true = OK, false = error                                                           *
+ *                                                                                             * 
+ * WARNINGS:   none                                                                            * 
+ *                                                                                             * 
+ * HISTORY:                                                                                    * 
+ *   03/15/1995 BRR : Created.                                                                 *
+ *=============================================================================================*/
+template<class T>
+void TFixedIHeapClass<T>::Code_Pointers(void)
+{
+	int i;
+
+	for (i = 0; i < ActiveCount; i++) {
+		Ptr(i)->Code_Pointers();
+	}
+}
+
+
+/*********************************************************************************************** 
+ * TFixedIHeapClass::Decode_Pointers -- Decodes all object pointers, for after loading         *
+ *                                                                                             * 
+ * INPUT:   file      file to read from                                                        *
+ *                                                                                             * 
+ * OUTPUT:  true = OK, false = error                                                           *
+ *                                                                                             * 
+ * WARNINGS:   none                                                                            * 
+ *                                                                                             * 
+ * HISTORY:                                                                                    * 
+ *   03/15/1995 BRR : Created.                                                                 *
+ *=============================================================================================*/
+template<class T>
+void TFixedIHeapClass<T>::Decode_Pointers(void)
+{
+	int i;
+
+	for (i = 0; i < ActiveCount; i++) {
+		Ptr(i)->Decode_Pointers();
+	}
+}
+
+
+#endif
 	

@@ -78,7 +78,8 @@ bool Read_Private_Config_Struct (char *profile, NewConfigType *config)
  *=========================================================================*/
 unsigned WWGetPrivateProfileHex (char const *section, char const *entry, char *profile)
 {
-	char	buffer[MAX_ENTRY_SIZE];					// Integer staging buffer.
+	// This buffer was overrun at the end due to the forced termination at MAX_ENTRY_SIZE below
+	char	buffer[MAX_ENTRY_SIZE + 1];					// Integer staging buffer.
 	unsigned card;
 
 	memset (buffer, '0', MAX_ENTRY_SIZE);		// MAX_ENTRY_SIZE = 15

@@ -70,7 +70,9 @@ void Show_Internet_Connection_Progress(void);
  *=============================================================================================*/
 GameType Select_MPlayer_Game (void)
 {
-
+//PG_TO_FIX
+	return GAME_NORMAL;
+#if (0)
 	int factor			= (SeenBuff.Get_Width() == 320) ? 1 : 2;
 	bool	ipx_avail = FALSE;
 	int number_of_buttons;
@@ -153,7 +155,7 @@ GameType Select_MPlayer_Game (void)
 	//
 	// If neither IPX or winsock are active then do only the modem serial dialog
 	//
-	if (Ipx.Is_IPX){
+	if (Ipx.Is_IPX()){
 		ipx_avail = TRUE;
 	}
 
@@ -244,7 +246,7 @@ GameType Select_MPlayer_Game (void)
 				..................... Refresh the backdrop ......................
 				*/
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				/*
 				..................... Draw the background .......................
 				*/
@@ -359,7 +361,7 @@ GameType Select_MPlayer_Game (void)
 					Show_Internet_Connection_Progress();		//changed to do nothing
 					Hide_Mouse();
 					Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-					HidPage.Blit(SeenBuff);
+					Blit_Hid_Page_To_Seen_Buff();
 					Show_Mouse();
 					Call_Back();
 					CCMessageBox().Process("Error! - Unable to ping KANE.WESTWOOD.COM");
@@ -470,6 +472,7 @@ GameType Select_MPlayer_Game (void)
 		}
 	}
 	return(retval);
+#endif
 }
 
 
@@ -490,6 +493,8 @@ GameType Select_MPlayer_Game (void)
  *=============================================================================================*/
 void Read_MultiPlayer_Settings (void)
 {
+//PG_TO_FIX
+#if (0)
 	char *buffer;							// INI staging buffer pointer.
 	char *tbuffer;							// Accumulation buffer of trigger IDs.
 	int len;									// Length of data in buffer.
@@ -829,6 +834,7 @@ void Read_MultiPlayer_Settings (void)
 			TrapCell = &(Map[cell]);
 		}
 	}
+#endif
 }
 
 
@@ -849,6 +855,8 @@ void Read_MultiPlayer_Settings (void)
  *=============================================================================================*/
 void Write_MultiPlayer_Settings (void)
 {
+//PG_TO_FIX
+#if(0)
 	char * buffer;			// INI staging buffer pointer.
 	CCFileClass file;
 	int i;
@@ -948,6 +956,7 @@ void Write_MultiPlayer_Settings (void)
 	file.Open(WRITE);
 	file.Write(buffer,strlen(buffer));
 	file.Close();
+#endif
 }
 
 
@@ -1043,13 +1052,15 @@ void Read_Scenario_Descriptions (void)
  *=============================================================================================*/
 void Free_Scenario_Descriptions(void)
 {
-	int i;
-
 	/*------------------------------------------------------------------------
 	Clear the scenario descriptions & filenames
 	------------------------------------------------------------------------*/
 	MPlayerScenarios.Clear();
 	MPlayerFilenum.Clear();
+
+//PG_TO_FIX
+#if (0)
+	int i;
 
 	/*------------------------------------------------------------------------
 	Clear the initstring entries
@@ -1066,6 +1077,7 @@ void Free_Scenario_Descriptions(void)
 		delete PhoneBook[i];
 	}
 	PhoneBook.Clear();
+#endif
 }
 
 

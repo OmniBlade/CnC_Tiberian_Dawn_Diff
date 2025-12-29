@@ -18,7 +18,7 @@
 
 /* $Header:   F:\projects\c&c\vcs\code\rawfile.cpv   2.18   16 Oct 1995 16:50:54   JOE_BOSTIC  $ */
 /***********************************************************************************************
- ***             C O N F I D E N T I A L  ---  W E S T W O O D   S T U D I O S               ***
+ ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               ***
  ***********************************************************************************************
  *                                                                                             *
  *                 Project Name : Westwood Library                                             *
@@ -29,42 +29,46 @@
  *                                                                                             *
  *                   Start Date : August 8, 1994                                               *
  *                                                                                             *
- *                  Last Update : October 18, 1994   [JLB]                                     *
+ *                  Last Update : August 4, 1996 [JLB]                                         *
  *                                                                                             *
  *---------------------------------------------------------------------------------------------*
  * Functions:                                                                                  *
+ *   RawFileClass::Bias -- Bias a file with a specific starting position and length.           *
  *   RawFileClass::Close -- Perform a closure of the file.                                     *
  *   RawFileClass::Create -- Creates an empty file.                                            *
  *   RawFileClass::Delete -- Deletes the file object from the disk.                            *
  *   RawFileClass::Error -- Handles displaying a file error message.                           *
+ *   RawFileClass::Get_Date_Time -- Gets the date and time the file was last modified.         *
  *   RawFileClass::Is_Available -- Checks to see if the specified file is available to open.   *
  *   RawFileClass::Open -- Assigns name and opens file in one operation.                       *
  *   RawFileClass::Open -- Opens the file object with the rights specified.                    *
  *   RawFileClass::RawFileClass -- Simple constructor for a file object.                       *
+ *   RawFileClass::Raw_Seek -- Performs a seek on the unbiased file                            *
  *   RawFileClass::Read -- Reads the specified number of bytes into a memory buffer.           *
  *   RawFileClass::Seek -- Reposition the file pointer as indicated.                           *
+ *   RawFileClass::Set_Date_Time -- Sets the date and time the file was last modified.         *
  *   RawFileClass::Set_Name -- Manually sets the name for a file object.                       *
  *   RawFileClass::Size -- Determines size of file (in bytes).                                 *
  *   RawFileClass::Write -- Writes the specified data to the buffer specified.                 *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#include	"function.h"
 #include	<stdlib.h>
 #include	<stdio.h>
 #include	<string.h>
 #include	<direct.h>
+#include	<share.h>
+#include	<stddef.h>
+
+#include	"rawfile.h"
+
+#ifndef WIN32
 #include	<fcntl.h>
 #include	<io.h>
 #include	<dos.h>
-#include	<share.h>
+extern short Hard_Error_Occured;
+#endif
 
-#include "wwlib32.h"
-#include	"compat.h"
-#include	"rawfile.h"
-
-extern GraphicBufferClass	SeenBuff;
-extern GraphicBufferClass	HidPage;
 
 /***********************************************************************************************
  * RawFileClass::Error -- Handles displaying a file error message.                             *
@@ -89,198 +93,8 @@ extern GraphicBufferClass	HidPage;
  * HISTORY:                                                                                    *
  *   10/17/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void RawFileClass::Error(int error, int canretry, char const * filename)
+void RawFileClass::Error(int , int , char const * )
 {
-	char	message[256];				// Staging buffer for error message string.
-
-	/*
-	**	Build the complete text of the error message. This text is used in either the graphic
-	**	mode or the text mode version.
-	*/
-#ifdef GERMAN
-	strcpy(message, "DATEIFEHLER");
-#else
-#ifdef FRENCH
-	strcpy(message, "ERREUR DE FICHIER");
-#else
-	strcpy(message, "FILE ERROR");
-#endif
-#endif
-	if (filename) {
-		strcat(message, "(");
-		strcat(message, filename);
-		strcat(message, ")");
-	}
-	strcat(message, ": ");
-//BG: Borland only	strcat(message, _sys_errlist[error]);
-	strcat(message, strerror(error) );
-	strcat(message, ". ");
-
-	/*
-	**	If it can't properly handle displaying the error message in the
-	**	current graphic mode, then this forces the error to become non
-	**	recoverable. Go into text mode and proceed.
-	*/
-	if (!FontPtr && GraphicMode != TXT_MODE) {
-		Set_Video_Mode(RESET_MODE);
-		canretry = false;
-		GraphicMode = TXT_MODE;
-	}
-
-	/*
-	**	Add the text explaining the valid actions to take.
-	*/
-	if (canretry) {
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-#ifdef GERMAN
-		strcat(message, " Beliebige Taste drÅcken fÅr erneuten Versuch.");
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-		strcat(message, " <ESC> drÅcken, um das Programm zu verlassen.");
-#else
-#ifdef FRENCH
-		strcat(message, " Appuyez sur une touche pour recommencer.");
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-		strcat(message, " Appuyez sur Echap pour quitter le programme.");
-#else
-		strcat(message, " Press any key to retry.");
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-		strcat(message, " Press <ESC> to exit program.");
-#endif
-#endif
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-	} else {
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-#ifdef GERMAN
-		strcat(message, " Beliebige Taste drÅcken, um das Programm zu verlassen.");
-#else
-#ifdef FRENCH
-		strcat(message, " Appuyez sur une touche pour quitter le programme.");
-#else
-		strcat(message, " Press any key to exit program.");
-#endif
-#endif
-		if (GraphicMode == TXT_MODE) strcat(message, "\n");
-	}
-
-	/*
-	**	In text mode, the error handler is very simple. It just prints the error message
-	**	to the screen and waits for a response.
-	*/
-	if (GraphicMode == TXT_MODE) {
-		int	input;
-
-		/*
-		**	Display the error message and wait for a response.
-		*/
-		printf(message);
-		Keyboard::Clear();
-		input = Keyboard::Get();
-
-		/*
-		**	Check for input. If the ESC key was pressed or if retrying is not allowed,
-		**	then exit the program. Otherwise, return from this routine for a retry
-		**	attempt.
-		*/
-		if (input == KN_ESC || !canretry) {
-			Prog_End();
-			exit(EXIT_FAILURE);
-		}
-
-	} else {
-
-		/*
-		**	The graphic mode version of the error handler will display a simple message
-		**	box on the screen. If the palette is black at this point, then the error will
-		**	be invisible. For more thorough and pleasing results, you should replace this
-		**	virtual function with one of your own, that is more aware of the environment
-		**	in which is exists.
-		*/
-		void			*background;		// Pointer to background saving buffer.
-		GraphicBufferClass * 	oldpage;				// Copy of old logic page.
-		int			oldwindow;			// Copy of old window number.
-		void const	*oldfont;			// Copy of old font pointer.
-		int			oldspacing;			// Old font X spacing.
-
-		/*
-		**	Setup display in preparation for printing the error message.
-		*/
-		oldpage = Set_Logic_Page(SeenBuff);
-		oldwindow = Change_Window(ErrorWindow);
-		oldfont = Set_Font(FontPtr);
-		oldspacing = FontXSpacing; FontXSpacing = 0;
-		Hide_Mouse();
-
-		/*
-		**	Try to allocate a storage buffer for the background to the
-		**	error window.
-		*/
-		background = new char [Size_Of_Region(WinW<<3, WinH)];
-
-		/*
-		**	If there is memory for the background storage, then save the
-		**	screen image area to that buffer.
-		*/
-		if (background) {
-			SeenBuff.To_Buffer(WinX<<3, WinY, WinW<<3, WinH, background, Size_Of_Region(WinW<<3, WinH));
-		}
-
-		/*
-		**	Draw a rudimentary box.
-		*/
-		New_Window();
-		LogicPage->Draw_Rect(WinX<<3, WinY, (WinX+WinW)<<3, WinY+WinH, WinC);
-
-		/*
-		** shrinks window down one byte in all directions.
-		*/
-		WindowList[Window][WINDOWX] += 1;
-		WindowList[Window][WINDOWY] += 1<<3;
-		WindowList[Window][WINDOWWIDTH] -= 1<<1;
-		WindowList[Window][WINDOWHEIGHT] -= 1<<4;
-		Change_Window(Window);
-		WinCx = WinCy = 0;
-
-		Window_Print(message);
-		Keyboard::Clear();
-
-		/*
-		**	Check for input. If the ESC key was pressed or if retrying is not allowed,
-		**	then exit the program. Otherwise, return from this routine for a retry
-		**	attempt.
-		*/
-		int input = Keyboard::Get();
-		if (input == KN_ESC || !canretry) {
-			Prog_End();
-			exit(EXIT_FAILURE);
-		}
-
-		/*
-		**	Restore the window back to its original size.
-		*/
-		WindowList[Window][WINDOWX] -= 1;
-		WindowList[Window][WINDOWY] -= 1<<3;
-		WindowList[Window][WINDOWWIDTH] += 1<<1;
-		WindowList[Window][WINDOWHEIGHT] += 1<<4;
-		Change_Window(Window);
-		WinCx = WinCy = 0;
-
-		/*
-		**	If the background was saved off, then restore it.
-		*/
-		if (background) {
-			Buffer_To_Page(WinX<<3, WinY, WinW<<3, WinH, background, SeenBuff);
-			delete [] background;
-		}
-
-		/*
-		**	Restore the system global settings to original values.
-		*/
-		Show_Mouse();
-		Change_Window(oldwindow);
-		Set_Font(oldfont);
-		Set_Logic_Page(oldpage);
-		FontXSpacing = oldspacing;
-	}
 }
 
 
@@ -301,21 +115,16 @@ void RawFileClass::Error(int error, int canretry, char const * filename)
  * HISTORY:                                                                                    *
  *   10/17/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-RawFileClass::RawFileClass(char const *filename) : 
-	Handle(-1), 
+RawFileClass::RawFileClass(char const * filename) :
+	Rights(0),
+	BiasStart(0),
+	BiasLength(-1),
+	Handle(NULL_HANDLE),
 	Filename(filename), 
+	Date(0),
+	Time(0),
 	Allocated(false)
 {
-}
-
-
-RawFileClass::~RawFileClass(void) 
-{
-	if (Allocated && Filename) {
-		free((char *)Filename); 
-	}
-	Allocated = false; 
-	Filename = 0;
 }
 
 
@@ -339,18 +148,21 @@ RawFileClass::~RawFileClass(void)
  * HISTORY:                                                                                    *
  *   10/17/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-char const * RawFileClass::Set_Name(char const *filename)
+#pragma warning(disable:4996)
+char const * RawFileClass::Set_Name(char const * filename)
 {
-	if (Filename && Allocated) {
-		free((char*)Filename);
-		Filename = 0;
+	if (Filename != NULL && Allocated) {
+		free((char *)Filename);
+		((char *&)Filename) = 0;
 		Allocated = false;
 	}
 
-	if (!filename) return(NULL);
+	if (filename == NULL) return(NULL);
+
+	Bias(0);
 
 	Filename = strdup(filename);
-	if (!Filename) {
+	if (Filename == NULL) {
 		Error(ENOMEM, false, filename);
 	}
 	Allocated = true;
@@ -379,7 +191,7 @@ char const * RawFileClass::Set_Name(char const *filename)
  * HISTORY:                                                                                    *
  *   10/17/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-int RawFileClass::Open(char const *filename, int rights)
+int RawFileClass::Open(char const * filename, int rights)
 {
 	Set_Name(filename);
 	return(Open(rights));
@@ -412,7 +224,7 @@ int RawFileClass::Open(int rights)
 	**	Verify that there is a filename associated with this file object. If not, then this is a
 	**	big error condition.
 	*/
-	if (!Filename) {
+	if (Filename == NULL) {
 		Error(ENOENT, false);
 	}
 
@@ -423,14 +235,16 @@ int RawFileClass::Open(int rights)
 	Rights = rights;
 
 	/*
-	**	Repetatively try to open the file. Abort if a fatal error condition occurs.
+	**	Repetitively try to open the file. Abort if a fatal error condition occurs.
 	*/
 	for (;;) {
 
 		/*
 		**	Try to open the file according to the access rights specified.
 		*/
+		#ifndef WIN32
 		Hard_Error_Occured = 0;
+		#endif
 		switch (rights) {
 
 			/*
@@ -442,16 +256,38 @@ int RawFileClass::Open(int rights)
 				break;
 
 			case READ:
+				#ifdef WIN32
+					Handle = CreateFile(Filename, GENERIC_READ, FILE_SHARE_READ,
+												NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+				#else
 				_dos_open(Filename, O_RDONLY|SH_DENYNO, &Handle);
+				#endif
 				break;
 
 			case WRITE:
+				#ifdef WIN32
+					Handle = CreateFile(Filename, GENERIC_WRITE, 0,
+												NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+				#else
 				_dos_creat(Filename, 0, &Handle);
+				#endif
 				break;
 
 			case READ|WRITE:
+				#ifdef WIN32
+					Handle = CreateFile(Filename, GENERIC_READ | GENERIC_WRITE, 0,
+												NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+				#else
 				_dos_open(Filename, O_RDWR|O_CREAT|SH_DENYWR, &Handle);
+				#endif
 				break;
+		}
+
+		/*
+		**	Biased files must be positioned past the bias start position.
+		*/
+		if (BiasStart != 0 || BiasLength != -1) {
+			Seek(0, SEEK_SET);
 		}
 
 		/*
@@ -459,8 +295,13 @@ int RawFileClass::Open(int rights)
 		**	For the case of the file cannot be found, then allow a retry. All other cases
 		**	are fatal.
 		*/
-		if (Handle < 0) {
+		if (Handle == NULL_HANDLE) {
 
+#ifdef WIN32
+//			return(false);
+			Error(GetLastError(), false, Filename);
+//			continue;
+#else
 			/*
 			**	If this flag is set, then some hard error occurred. Just assume that the error
 			**	is probably a removed CD-ROM and allow a retry.
@@ -475,9 +316,11 @@ int RawFileClass::Open(int rights)
 				}
 			}
 			continue;
+#endif
 		}
 		break;
 	}
+
 	return(true);
 }
 
@@ -501,16 +344,17 @@ int RawFileClass::Open(int rights)
  *=============================================================================================*/
 int RawFileClass::Is_Available(int forced)
 {
-	int	file;		// Working file handle.
-	int	open_failed;
+#ifndef WIN32
+	bool open_failed;
+#endif
+
+	if (Filename == NULL) return(false);
 
 	/*
 	**	If the file is already open, then is must have already passed the availability check.
 	**	Return true in this case.
 	*/
-	if (Is_Open()) {
-		return(true);
-	}
+	if (Is_Open()) return(true);
 
 	/*
 	**	If this is a forced check, then go through the normal open channels, since those
@@ -529,17 +373,24 @@ int RawFileClass::Is_Available(int forced)
 	*/
 	for (;;) {
 
+#ifdef WIN32
+		Handle = CreateFile(Filename, GENERIC_READ, FILE_SHARE_READ,
+											NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (Handle == NULL_HANDLE) {
+			return(false);
+		}
+		break;
+#else
+
 		Hard_Error_Occured = 0;
-		open_failed = _dos_open(Filename, O_RDONLY|SH_DENYNO, &file);
+		open_failed = _dos_open(Filename, O_RDONLY|SH_DENYNO, &Handle);
 
 		/*
 		**	If DOS reports that everything is just fine except that the file is not present,
 		**	then return with this fact. Any other case will fall through to the error handler
 		**	routine.
 		*/
-		if (open_failed && errno == ENOENT) {
-			return(false);
-		}
+		if (open_failed && errno == ENOENT) return(false);
 
 		/*
 		** If we got an access error it could be because there is no cd in
@@ -547,9 +398,8 @@ int RawFileClass::Is_Available(int forced)
 		** returns.
 		*/
 		if (open_failed && errno == EACCES) {
-//			Error(errno, true, Filename);
-//			continue;
-			return(false);
+			Error(errno, true, Filename);
+			continue;
 		}
 
 		/*
@@ -557,28 +407,35 @@ int RawFileClass::Is_Available(int forced)
 		**	serious error occurred, then display the error message and abort.
 		*/
 		if (Hard_Error_Occured) {
-			return(false);
-//			Error(Hard_Error_Occured, true, Filename);
-//			continue;
+			Error(Hard_Error_Occured, true, Filename);
+			continue;
 		} else {
 			if (open_failed) {
 				/*
 				**	An unhandled error condition is fatal. Display the error message and then
 				**	abort.
 				*/
-//				Error(errno, false, Filename);
-				return(false);
+				Error(errno, false, Filename);
 			}
 		}
-		break;
+		if (!open_failed) break;
+#endif
 	}
 
 	/*
 	**	Since the file could be opened, then close it and return that the file exists.
 	*/
-	if (_dos_close(file)) {
+#ifdef WIN32
+	if (!CloseHandle(Handle)) {
+		Error(GetLastError(), false, Filename);
+	}
+#else
+	if (_dos_close(Handle)) {
 		Error(errno, false, Filename);
 	}
+#endif
+	Handle = NULL_HANDLE;
+
 	return(true);
 }
 
@@ -599,13 +456,21 @@ int RawFileClass::Is_Available(int forced)
  *=============================================================================================*/
 void RawFileClass::Close(void)
 {
-
 	/*
 	**	If the file is open, then close it. If the file is already closed, then just return. This
 	**	isn't considered an error condition.
 	*/
 	if (Is_Open()) {
 
+#ifdef WIN32
+		/*
+		**	Try to close the file. If there was an error (who knows what that could be), then
+		**	call the error routine.
+		*/
+		if (!CloseHandle(Handle)) {
+			Error(GetLastError(), false, Filename);
+		}
+#else
 		for (;;) {
 			/*
 			**	Close the file. If there was an error in the close operation -- abort.
@@ -632,10 +497,12 @@ void RawFileClass::Close(void)
 			break;
 		}
 
+#endif
+
 		/*
 		**	At this point the file must have been closed. Mark the file as empty and return.
 		*/
-		Handle = -1;
+		Handle = NULL_HANDLE;
 	}
 }
 
@@ -662,11 +529,10 @@ void RawFileClass::Close(void)
  * HISTORY:                                                                                    *
  *   10/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-long RawFileClass::Read(void *buffer, long size)
+long RawFileClass::Read(void * buffer, long size)
 {
 	long	bytesread = 0;			// Running count of the number of bytes read into the buffer.
 	int	opened = false;		// Was the file opened by this routine?
-	int	readresult;
 
 	/*
 	**	If the file isn't opened, open it. This serves as a convenience
@@ -684,6 +550,39 @@ long RawFileClass::Read(void *buffer, long size)
 	}
 
 	/*
+	**	A biased file has the requested read length limited to the bias length of
+	**	the file.
+	*/
+	if (BiasLength != -1) {
+		int remainder = BiasLength - Seek(0);
+		size = size < remainder ? size : remainder;
+	}
+
+#ifdef WIN32
+	long total = 0;
+	while (size > 0) {
+		bytesread = 0;
+
+		SetErrorMode(SEM_FAILCRITICALERRORS);
+		if (!ReadFile(Handle, buffer, size, &(unsigned long&)bytesread, NULL)) {
+			size -= bytesread;
+			total += bytesread;
+			Error(GetLastError(), true, Filename);
+			SetErrorMode(0);
+			continue;
+		}
+		SetErrorMode(0);
+		size -= bytesread;
+		total += bytesread;
+		if (bytesread == 0) break;
+	}
+	bytesread = total;
+
+#else
+
+	int	readresult;
+
+	/*
 	**	Read the file in convenient chunk sizes. When the actual number
 	**	of bytes read does not match the desired, then assume that the file
 	**	is exhausted and bail. This loop was adjusted to take into
@@ -698,7 +597,7 @@ long RawFileClass::Read(void *buffer, long size)
 		**	Break the read request into chunks no bigger than the low level DOS read
 		**	can handle.
 		*/
-		desired = size;
+		desired = size < 32000L ? size : 32000L;
 
 		Hard_Error_Occured = 0;
 		readresult = _dos_read(Handle, buffer, desired, &actual);
@@ -725,13 +624,14 @@ long RawFileClass::Read(void *buffer, long size)
 				**	No error occurred during the read. Adjust the pointers and size counters and
 				**	loop again if more data is needed to be read.
 				*/
-				buffer = Add_Long_To_Pointer(buffer, actual);
+				buffer = (char *)buffer + actual;
 				bytesread += actual;
 				size -= actual;
 				if (actual != desired) break;		// No more data?
 			}
 		}
 	}
+#endif	//WIN32
 
 	/*
 	**	Close the file if it was opened by this routine and return
@@ -760,11 +660,10 @@ long RawFileClass::Read(void *buffer, long size)
  * HISTORY:                                                                                    *
  *   10/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-long RawFileClass::Write(void const *buffer, long size)
+long RawFileClass::Write(void const * buffer, long size)
 {
 	long	bytesread = 0;
 	int	opened = false;		// Was the file manually opened?
-	int	writeresult;
 
 	/*
 	**	Check to open status of the file. If the file is open, then merely write to
@@ -778,6 +677,14 @@ long RawFileClass::Write(void const *buffer, long size)
 		opened = true;
 	}
 
+#ifdef WIN32
+	if (!WriteFile(Handle, buffer, size, &(unsigned long&)bytesread, NULL)) {
+		Error(GetLastError(), false, Filename);
+	}
+
+#else
+
+	int	writeresult;
 	/*
 	**	Write the data to the file in chunks no bigger than what the low level DOS write
 	**	can handle.
@@ -812,7 +719,7 @@ long RawFileClass::Write(void const *buffer, long size)
 				/*
 				**	A successful write occurred. Update pointers and byte counter as appropriate.
 				*/
-				buffer = Add_Long_To_Pointer((void *)buffer, actual);
+				buffer = (char *)buffer + actual;
 				bytesread += actual;
 				size -= actual;
 
@@ -824,6 +731,16 @@ long RawFileClass::Write(void const *buffer, long size)
 					Error(ENOSPC, false, Filename);
 				}
 			}
+		}
+	}
+#endif	//WIN32
+
+	/*
+	**	Fixup the bias length if necessary.
+	*/
+	if (BiasLength != -1) {
+		if (Raw_Seek(0) > BiasStart+BiasLength) {
+			BiasLength = Raw_Seek(0) - BiasStart;
 		}
 	}
 
@@ -865,49 +782,54 @@ long RawFileClass::Write(void const *buffer, long size)
  *=============================================================================================*/
 long RawFileClass::Seek(long pos, int dir)
 {
+
 	/*
-	**	If the file isn't opened, then this is a fatal error condition.
+	**	A file that is biased will have a seek operation modified so that the file appears to
+	**	exist only within the bias range. All bytes outside of this range appear to be
+	**	non-existant.
 	*/
-	if (!Is_Open()) {
-		Error(EBADF, false, Filename);
+	if (BiasLength != -1) {
+		switch (dir) {
+			case SEEK_SET:
+				if (pos > BiasLength) {
+					pos = BiasLength;
 	}
+				pos += BiasStart;
+				break;
 
-	/*
-	**	Keep trying to seek until a non-retry condition occurs.
-	*/
-	for (;;) {
+			case SEEK_CUR:
+				break;
 
-		/*
-		**	Perform the low level seek on the file.
-		*/
-		Hard_Error_Occured = 0;
-		pos = lseek(Handle, pos, dir);
-
-		/*
-		**	If a hard error occurred, then assume that it is the case of removed media. Display
-		**	error message and retry.
-		*/
-		if (Hard_Error_Occured) {
-			Error(Hard_Error_Occured, true, Filename);
-			continue;
-		} else {
-
-			/*
-			**	A negative one indicates a fatal error with the seek operation. Display error
-			**	condition and then abort.
-			*/
-			if (pos == -1) {
-				Error(errno, false, Filename);
-			}
+			case SEEK_END:
+				dir = SEEK_SET;
+				pos += BiasStart + BiasLength;
+//				pos = (pos <= BiasStart+BiasLength) ? pos : BiasStart+BiasLength;
+//				pos = (pos >= BiasStart) ? pos : BiasStart;
+				break;
 		}
-		break;
+
+		/*
+		**	Perform the modified raw seek into the file.
+		*/
+		long newpos = Raw_Seek(pos, dir) - BiasStart;
+
+		/*
+		**	Perform a final double check to make sure the file position fits with the bias range.
+		*/
+		if (newpos < 0) {
+			newpos = Raw_Seek(BiasStart, SEEK_SET) - BiasStart;
+		}
+		if (newpos > BiasLength) {
+			newpos = Raw_Seek(BiasStart+BiasLength, SEEK_SET) - BiasStart;
+		}
+		return(newpos);
 	}
 
 	/*
-	**	Return with the new position of the file. This will range between zero and the number of
-	**	bytes the file contains.
+	**	If the file is not biased in any fashion, then the normal seek logic will
+	**	work just fine.
 	*/
-	return(pos);
+	return(Raw_Seek(pos, dir));
 }
 
 
@@ -932,9 +854,27 @@ long RawFileClass::Size(void)
 	long	size = 0;
 
 	/*
+	**	A biased file already has its length determined.
+	*/
+	if (BiasLength != -1) {
+		return(BiasLength);
+	}
+
+	/*
 	**	If the file is open, then proceed normally.
 	*/
 	if (Is_Open()) {
+
+#ifdef WIN32
+		size = GetFileSize(Handle, NULL);
+
+		/*
+		**	If there was in internal error, then call the error function.
+		*/
+		if (size == 0xFFFFFFFF) {
+			Error(GetLastError(), false, Filename);
+		}
+#else
 
 		/*
 		**	Repetitively try to determine the file size until a fatal error condition or success
@@ -958,6 +898,8 @@ long RawFileClass::Size(void)
 			}
 			break;
 		}
+#endif
+
 	} else {
 
 		/*
@@ -974,7 +916,9 @@ long RawFileClass::Size(void)
 			Close();
 		}
 	}
-	return(size);
+
+	BiasLength = size-BiasStart;
+	return(BiasLength);
 }
 
 
@@ -998,6 +942,16 @@ int RawFileClass::Create(void)
 {
 	Close();
 	if (Open(WRITE)) {
+
+		/*
+		**	A biased file must be at least as long as the bias offset. Seeking to the
+		**	appropriate start offset has the effect of lengthening the file to the
+		**	correct length.
+		*/
+		if (BiasLength != -1) {
+			Seek(0, SEEK_SET);
+		}
+
 		Close();
 		return(true);
 	}
@@ -1053,6 +1007,12 @@ int RawFileClass::Delete(void)
 			return(false);
 		}
 
+#ifdef WIN32
+		if (!DeleteFile(Filename)) {
+			Error(GetLastError(), false, Filename);
+			return(false);
+		}
+#else
 		Hard_Error_Occured = 0;
 		if (remove(Filename) == -1) {
 
@@ -1079,6 +1039,7 @@ int RawFileClass::Delete(void)
 			*/
 			Error(errno, false, Filename);
 		}
+#endif
 		break;
 	}
 
@@ -1086,4 +1047,303 @@ int RawFileClass::Delete(void)
 	**	DOS reports that the file was successfully deleted. Return with this fact.
 	*/
 	return(true);
+}
+
+
+/***********************************************************************************************
+ * RawFileClass::Get_Date_Time -- Gets the date and time the file was last modified.           *
+ *                                                                                             *
+ *    Use this routine to get the date and time of the file.                                   *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the file date and time as a long.                                     *
+ *          Use the YEAR(long), MONTH(),....                                                   *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/14/1995 DRD : Created.                                                                 *
+ *   07/13/1996 JLB : Handles win32 method.                                                    *
+ *=============================================================================================*/
+unsigned long RawFileClass::Get_Date_Time(void)
+{
+#ifdef WIN32
+	BY_HANDLE_FILE_INFORMATION info;
+
+	if (GetFileInformationByHandle(Handle, &info)) {
+		WORD dosdate;
+		WORD dostime;
+		FileTimeToDosDateTime(&info.ftLastWriteTime, &dosdate, &dostime);
+		return((dosdate << 16) | dostime);
+	}
+	return(0);
+#else
+	unsigned short time;
+	unsigned short date;
+	unsigned long datetime = 0;
+
+
+	//
+	//	If the file is open, then proceed normally.
+	//
+	if ( RawFileClass::Is_Open() ) {
+		if ( _dos_getftime( Handle, &date, &time ) ) {
+			//
+			// return 0 indicating error with no date and time
+			//
+			return( datetime );
+		}
+	} else {
+
+		//
+		//	If the file wasn't open, then see if the file exists.
+		//
+		if ( RawFileClass::Is_Available() ) {
+			RawFileClass::Open();
+
+			if ( _dos_getftime( Handle, &date, &time ) ) {
+				RawFileClass::Close();
+				//
+				// return 0 indicating error with no date and time
+				//
+				return( datetime );
+			}
+
+			RawFileClass::Close();
+		} else {
+			//
+			// return 0 indicating error with no date and time
+			//
+			return( datetime );
+		}
+	}
+
+	//
+	// combine the date and time as a long
+	//
+	datetime = (date << 16) + time;
+
+	return( datetime );
+#endif
+}
+
+
+/***********************************************************************************************
+ * RawFileClass::Set_Date_Time -- Sets the date and time the file was last modified.           *
+ *                                                                                             *
+ *    Use this routine to set the date and time of the file.                                   *
+ *                                                                                             *
+ * INPUT:   the file date and time as a long                                                   *
+ *                                                                                             *
+ * OUTPUT:  successful or not if the file date and time was changed.                           *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/14/1995 DRD : Created.                                                                 *
+ *   07/13/1996 JLB : Handles win 32 method                                                    *
+ *=============================================================================================*/
+bool RawFileClass::Set_Date_Time(unsigned long datetime)
+{
+#ifdef WIN32
+	if (RawFileClass::Is_Open()) {
+		BY_HANDLE_FILE_INFORMATION info;
+
+		if (GetFileInformationByHandle(Handle, &info)) {
+			FILETIME filetime;
+			if (DosDateTimeToFileTime((WORD)(datetime >> 16), (WORD)(datetime & 0x0FFFF), &filetime)) {
+				return(SetFileTime(Handle, &info.ftCreationTime, &filetime, &filetime));
+			}
+		}
+	}
+	return(false);
+#else
+	unsigned short time;
+	unsigned short date;
+
+	//
+	//	If the file is open, then proceed normally.
+	//
+	if ( RawFileClass::Is_Open() ) {
+		//
+		// only set the date and time if open for READ only
+		//
+		if ( Rights == READ ) {
+			time = (unsigned short)(datetime & 0xFFFF);
+			date = (unsigned short)((datetime >> 16) & 0xFFFF);
+
+			if ( !_dos_setftime( Handle, date, time ) ) {
+				//
+				// return true indicating success
+				//
+				return( true );
+			}
+		}
+	} else {
+
+		//
+		//	If the file wasn't open, then see if the file exists.
+		//
+		if ( RawFileClass::Is_Available() ) {
+			RawFileClass::Open();
+
+			time = (unsigned short)(datetime & 0xFFFF);
+			date = (unsigned short)((datetime >> 16) & 0xFFFF);
+
+			if ( !_dos_setftime( Handle, date, time ) ) {
+				RawFileClass::Close();
+				//
+				// return true indicating success
+				//
+				return( true );
+			}
+
+			RawFileClass::Close();
+		}
+	}
+
+	//
+	// return false indicating error
+	//
+	return( false );
+#endif
+}
+
+
+/***********************************************************************************************
+ * RawFileClass::Bias -- Bias a file with a specific starting position and length.             *
+ *                                                                                             *
+ *    This will bias a file by giving it an artificial starting position and length. By        *
+ *    using this routine, it is possible to 'fool' the file into ignoring a header and         *
+ *    trailing extra data. An example of this would be a file inside of a mixfile.             *
+ *                                                                                             *
+ * INPUT:   start    -- The starting offset that will now be considered the start of the       *
+ *                      file.                                                                  *
+ *                                                                                             *
+ *          length   -- The forced length of the file. For files that are opened for write,    *
+ *                      this serves as the artificial constraint on the file's length. For     *
+ *                      files opened for read, this limits the usable file size.               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   06/02/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void RawFileClass::Bias(int start, int length)
+{
+	if (start == 0) {
+		BiasStart = 0;
+		BiasLength = -1;
+		return;
+	}
+
+	BiasLength = RawFileClass::Size();
+	BiasStart += start;
+	if (length != -1) {
+		BiasLength = BiasLength < length ? BiasLength : length;
+	}
+	BiasLength = BiasLength > 0 ? BiasLength : 0;
+
+	/*
+	**	Move the current file offset to a legal position if necessary and the
+	**	file was open.
+	*/
+	if (Is_Open()) {
+		RawFileClass::Seek(0, SEEK_SET);
+	}
+}
+
+
+/***********************************************************************************************
+ * RawFileClass::Raw_Seek -- Performs a seek on the unbiased file                              *
+ *                                                                                             *
+ *    This will perform a seek on the file as if it were unbiased. This is in spite of any     *
+ *    bias setting the file may have. The ability to perform a raw seek in this fasion is      *
+ *    necessary to maintain the bias ability.                                                  *
+ *                                                                                             *
+ * INPUT:   pos   -- The position to seek the file relative to the "dir" parameter.            *
+ *                                                                                             *
+ *          dir   -- The origin of the seek operation.                                         *
+ *                                                                                             *
+ * OUTPUT:  Returns with the new position of the seek operation.                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   08/04/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+long RawFileClass::Raw_Seek(long pos, int dir)
+{
+	/*
+	**	If the file isn't opened, then this is a fatal error condition.
+	*/
+	if (!Is_Open()) {
+		Error(EBADF, false, Filename);
+	}
+
+#ifdef WIN32
+	switch (dir) {
+		case SEEK_SET:
+			dir = FILE_BEGIN;
+			break;
+
+		case SEEK_CUR:
+			dir = FILE_CURRENT;
+			break;
+
+		case SEEK_END:
+			dir = FILE_END;
+			break;
+	}
+
+	pos = SetFilePointer(Handle, pos, NULL, dir);
+
+	/*
+	**	If there was an error in the seek, then bail with an error condition.
+	*/
+	if (pos == 0xFFFFFFFF) {
+		Error(GetLastError(), false, Filename);
+	}
+#else
+
+	/*
+	**	Keep trying to seek until a non-retry condition occurs.
+	*/
+	for (;;) {
+
+		/*
+		**	Perform the low level seek on the file.
+		*/
+		Hard_Error_Occured = 0;
+		pos = lseek(Handle, pos, dir);
+
+		/*
+		**	If a hard error occurred, then assume that it is the case of removed media. Display
+		**	error message and retry.
+		*/
+		if (Hard_Error_Occured) {
+			Error(Hard_Error_Occured, true, Filename);
+			continue;
+		} else {
+
+			/*
+			**	A negative one indicates a fatal error with the seek operation. Display error
+			**	condition and then abort.
+			*/
+			if (pos == -1) {
+				Error(errno, false, Filename);
+			}
+		}
+		break;
+	}
+#endif
+
+	/*
+	**	Return with the new position of the file. This will range between zero and the number of
+	**	bytes the file contains.
+	*/
+	return(pos);
 }

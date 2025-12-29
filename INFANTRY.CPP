@@ -191,26 +191,26 @@ void InfantryClass::Debug_Dump(MonoClass *mono) const
 {
 	Validate();
 	mono->Set_Cursor(0, 0);mono->Print(
-		"ÚName:ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂMission:ÄÄÄÂTarCom:ÂNavCom:ÂRadio:ÂCoord:ÄÄÂHeadTo:ÄÂSt:Ä¿\n"
-		"³                   ³           ³       ³       ³      ³        ³        ³    ³\n"
-		"ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂNÂYÂHealth:ÄÂBody:ÂTurret:ÂSpeed:ÂPath:ÁÄÄÄÄÄÄÂCargo:ÄÄÄÄÁÄÄÄÄ´\n"
-		"³Active........³ ³ ³        ³     ³       ³      ³            ³               ³\n"
-		"³Limbo.........³ ³ ÃÄÄÄÄÄÄÄÄÁÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´\n"
-		"³Owned.........³ ³ ³Last Message:                                             ³\n"
-		"³Discovered....³ ³ ÃTimer:ÂArm:ÂTrack:ÂTiberium:ÂFlash:ÂStage:ÂTeam:ÄÄÄÄÂArch:´\n"
-		"³Selected......³ ³ ³      ³    ³      ³         ³      ³      ³         ³     ³\n"
-		"³Teathered.....³ ³ ÃÄÄÄÄÄÄÁÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÙ\n"
-		"³Locked on Map.³ ³ ³                                                           \n"
-		"³Is Prone......³ ³ ³                                                           \n"
-		"³Is A Loner....³ ³ ³                                                           \n"
-		"³Deploying.....³ ³ ³                                                           \n"
-		"³Rotating......³ ³ ³                                                           \n"
-		"³Firing........³ ³ ³                                                           \n"
-		"³Driving.......³ ³ ³                                                           \n"
-		"³To Look.......³ ³ ³                                                           \n"
-		"³Recoiling.....³ ³ ³                                                           \n"
-		"³To Display....³ ³ ³                                                           \n"
-		"ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÁÄÙ                                                           \n");
+		"ï¿½Name:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Mission:ï¿½ï¿½ï¿½ï¿½TarCom:ï¿½NavCom:ï¿½Radio:ï¿½Coord:ï¿½ï¿½ï¿½HeadTo:ï¿½ï¿½St:Ä¿\n"
+		"ï¿½                   ï¿½           ï¿½       ï¿½       ï¿½      ï¿½        ï¿½        ï¿½    ï¿½\n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Nï¿½Yï¿½Health:ï¿½ï¿½Body:ï¿½Turret:ï¿½Speed:ï¿½Path:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Cargo:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Active........ï¿½ ï¿½ ï¿½        ï¿½     ï¿½       ï¿½      ï¿½            ï¿½               ï¿½\n"
+		"ï¿½Limbo.........ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Owned.........ï¿½ ï¿½ ï¿½Last Message:                                             ï¿½\n"
+		"ï¿½Discovered....ï¿½ ï¿½ ï¿½Timer:ï¿½Arm:ï¿½Track:ï¿½Tiberium:ï¿½Flash:ï¿½Stage:ï¿½Team:ï¿½ï¿½ï¿½ï¿½ï¿½Arch:ï¿½\n"
+		"ï¿½Selected......ï¿½ ï¿½ ï¿½      ï¿½    ï¿½      ï¿½         ï¿½      ï¿½      ï¿½         ï¿½     ï¿½\n"
+		"ï¿½Teathered.....ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n"
+		"ï¿½Locked on Map.ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is Prone......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is A Loner....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Deploying.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Rotating......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Firing........ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Driving.......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½To Look.......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Recoiling.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½To Display....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                                                           \n");
 	mono->Set_Cursor(1, 1);mono->Printf("%s:%s", House->Class->IniName, Class->IniName);
 	mono->Text_Print("X", 16 + (IsProne?2:0), 10);
 	mono->Set_Cursor(33, 7);mono->Printf("%2d", Fear);
@@ -274,6 +274,14 @@ InfantryClass::InfantryClass(InfantryType classid, HousesType house) :
 		House->InfantryTotals->Increment_Unit_Total((int)classid);
 	}
 
+#ifdef USE_RA_AI
+	//
+	// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+	//
+	House->Tracking_Add(this);
+#endif // USE_RA_AI
+
+	StopDriverFrame = -1;
 }
 
 
@@ -295,6 +303,12 @@ InfantryClass::InfantryClass(InfantryType classid, HousesType house) :
 InfantryClass::~InfantryClass(void)
 {
 	if (GameActive && Class) {
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+		//
+		House->Tracking_Remove(this);
+#endif //USE_RA_AI
 		Limbo();
 	}
 	if (GameActive && Team) Team->Remove(this);
@@ -321,7 +335,7 @@ void * InfantryClass::operator new(size_t)
 {
 	void * ptr = Infantry.Allocate();
 	if (ptr) {
-		((InfantryClass *)ptr)->IsActive = true;
+		((InfantryClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -347,6 +361,8 @@ void InfantryClass::operator delete(void *ptr)
 		((InfantryClass *)ptr)->IsActive = false;
 	}
 	Infantry.Free((InfantryClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -597,6 +613,22 @@ void InfantryClass::Draw_It(int x, int y, WindowNumberType window)
 	DoType doit = Doing;
 	if (doit == DO_NOTHING) doit = DO_STAND_READY;
 
+	/*
+	** Hold the walk pose for a couple of frames after we come to a stop to try and avoid the problem where a moving infantry
+	** goes into the stand pose for a single frame when pausing in the assigned cell destination. ST - 9/4/2019 1:39PM
+	*/
+	if (doit == DO_STAND_READY) {
+		if (window == WINDOW_VIRTUAL) {
+			if (StopDriverFrame != -1) {
+				if (Frame - StopDriverFrame <= 2) {
+					if (Path[0] != FACING_NONE) {
+						doit = DO_WALK;
+					}
+				}
+			}
+		}					  
+	}
+
 	shapenum = Class->DoControls[doit].Count;
 	shapenum = Fetch_Stage() % MAX(shapenum, 1);
 	if (Class->DoControls[doit].Jump) {
@@ -648,9 +680,13 @@ void InfantryClass::Per_Cell_Process(bool center)
 	*/
 	if (center && Mission == MISSION_CAPTURE) {
 		TechnoClass * tech = cellptr->Cell_Techno();
+		if (tech && tech->As_Target() == NavCom && tech->What_Am_I() == RTTI_BUILDING && !tech->Can_Capture()) {
+			tech = NULL;
+			Assign_Destination(TARGET_NONE);
+		}
 		if (tech && tech->As_Target() == NavCom) {
 			tech->Captured(House);
-			delete this;
+			Delete_This();
 			return;
 		} else {
 //#ifdef NEVER
@@ -687,7 +723,8 @@ void InfantryClass::Per_Cell_Process(bool center)
 			int temp = Special.IsScatter;
 
 			building->IsGoingToBlow = true;
-			building->Clicked_As_Target(20);
+			building->Clicked_As_Target(PlayerPtr->Class->House, 20); // 2019/09/20 JAS - Added record of who clicked on the object
+			building->Clicked_As_Target(building->Owner(), 20);
 			building->CountDown.Set(20);
 			building->WhomToRepay = As_Target();
 			Special.IsScatter = true;
@@ -851,11 +888,12 @@ void InfantryClass::Look(bool incremental)
 	int	sight;		// Number of cells to sight.
 
 	if (!IsInLimbo) {
-		if (IsOwnedByPlayer) {
+		//if (IsOwnedByPlayer) {			// Changed for multiple player mapping. ST - 3/6/2019 1:27PM
+		if (House->IsHuman || GameToPlay != GAME_NORMAL) {
 			sight = Class->SightRange;
 
 			if (sight) {
-				Map.Sight_From(Coord_Cell(Coord), sight, incremental);
+				Map.Sight_From(House, Coord_Cell(Coord), sight, incremental);		// Passed our house into Map.Sight_From since it now needs to know who it is performing the action on behalf of. ST - 3/28/2019 2:55PM
 			}
 		}
 	}
@@ -969,7 +1007,7 @@ void InfantryClass::Assign_Target(TARGET target)
 	*/
 	if (!Target_Legal(NavCom) && Class->IsCapture && Class->Primary == WEAPON_NONE) {
 		BuildingClass const * building = As_Building(target);
-		if (building && building->Class->IsCaptureable && (GameToPlay != GAME_NORMAL || *building != STRUCT_EYE && Scenario < 13)) {
+		if (building && building->Can_Capture()) {
 			Assign_Destination(target);
 		}
 	}
@@ -1012,7 +1050,7 @@ void InfantryClass::AI(void)
 	*/
 	if (!Team && Mission == MISSION_GUARD && !Map.In_Radar(Coord_Cell(Coord))) {
 		Stun();
-		delete this;
+		Delete_This();
 		return;
 	}
 
@@ -1067,7 +1105,14 @@ void InfantryClass::AI(void)
 	**		run in circles, scream, and shout.
 	*/
 	if (Class->IsFraidyCat && Fear > FEAR_ANXIOUS && !IsDriving && !Target_Legal(NavCom)) {
-		Scatter(true);
+		Scatter(0);
+	}
+
+	/*
+	**	Scatter infantry off buildings in guard modes.
+	*/
+	if (!IsTethered && !IsFiring && !IsDriving && !IsRotating && (Mission == MISSION_GUARD || Mission == MISSION_GUARD_AREA) && MissionQueue == MISSION_NONE && Map[Coord_Cell(Coord)].Cell_Building() != NULL) {
+		Scatter(0, true, true);
 	}
 
 	/*
@@ -1230,7 +1275,7 @@ void InfantryClass::AI(void)
 			case DO_EXPLOSION2_DEATH:
 			case DO_GRENADE_DEATH:
 			case DO_FIRE_DEATH:
-				delete this;
+				Delete_This();
 				return;
 		}
 	}
@@ -1300,6 +1345,15 @@ void InfantryClass::AI(void)
 							} else {
 								if (IsNewNavCom) Sound_Effect(VOC_SCOLD);
 								IsNewNavCom = false;
+
+								//If we're trying to enter a transport we need to fail so others can try to enter. - LLL 4/17/2020
+								if (Mission == MISSION_ENTER) {
+									Mission = MISSION_NONE;
+									Assign_Mission(MISSION_GUARD);
+									Commence();
+
+									Transmit_Message(RADIO_OVER_OUT);
+								}
 							}
 						}
 						Stop_Driver();
@@ -1407,7 +1461,8 @@ void InfantryClass::AI(void)
 				/*
 				**	Advance the infantry as far as it should go.
 				*/
-				Coord = Coord_Move(Coord, Direction(Head_To_Coord()), Fixed_To_Cardinal(Class->MaxSpeed, movespeed));
+				MPHType maxspeed = MPHType(min((unsigned)(Class->MaxSpeed * House->GroundspeedBias), MPH_LIGHT_SPEED));
+				Coord = Coord_Move(Coord, Direction(Head_To_Coord()), Fixed_To_Cardinal(maxspeed, movespeed));
 			}
 			Mark(MARK_DOWN);
 		}
@@ -1618,7 +1673,7 @@ MoveType InfantryClass::Can_Enter_Cell(CELL cell, FacingType ) const
 					**	Cloaked enemy objects are not considered if this is a Find_Path()
 					**	call.
 					*/
-					if (!obj->Is_Techno() || ((TechnoClass *)obj)->Cloak != CLOAKED) {
+					if (!obj->Is_Techno() || !((TechnoClass *)obj)->Is_Cloaked(this)) {
 
 						/*
 						**	Any non-allied blockage is considered impassible if the infantry
@@ -1727,7 +1782,7 @@ short const * InfantryClass::Overlap_List(void) const
 {
 	Validate();
 	//return(Coord_Spillage_List(Coord, 24 + ((IsSelected || Doing > DO_WALK)?12:0)));
-	return(Coord_Spillage_List(Coord, 24 + ((Doing > DO_WALK || IsSelected)?12:0)));
+	return(Coord_Spillage_List(Coord, 24 + ((Doing > DO_WALK || Is_Selected_By_Player())?12:0)));
 //	return(Coord_Spillage_List(Coord, (IsSelected ? 24 : 14))+1);
 }
 
@@ -1832,7 +1887,31 @@ void InfantryClass::Enter_Idle_Mode(bool )
 			if (GameToPlay == GAME_NORMAL || House->IsHuman) {
 				order = MISSION_GUARD;
 			} else {
+#ifndef USE_RA_AI
 				order = MISSION_HUNT;
+
+#else
+				//
+				// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+				//
+				// This applies only to non-human houses in a non-normal game type
+				//
+
+				order = MISSION_GUARD;
+
+				if (Mission == MISSION_GUARD || Mission == MISSION_GUARD_AREA) {
+					return;
+				}
+
+				if (!Team) {
+					if (House->IQ >= Rule.IQGuardArea) {
+						if (Is_Weapon_Equipped()) {
+							order = MISSION_GUARD_AREA;
+						}
+					}
+				}
+#endif
+				
 			}
 		}
 	}
@@ -1913,7 +1992,7 @@ void InfantryClass::Random_Animate(void)
 			case 1:
 				Do_Action(DO_IDLE1);
 				PrimaryFacing.Set(Facing_Dir(Random_Pick(FACING_N, FACING_NW)));
-				if (Sim_Random_Pick(1,20) == 1 && !IsSelected && *this == INFANTRY_MOEBIUS && IsDiscoveredByPlayer) {
+				if (Sim_Random_Pick(1,20) == 1 && !Is_Selected_By_Player() && *this == INFANTRY_MOEBIUS && IsDiscoveredByPlayer) {
 					static VocType _response[] = {
 //						VOC_EXCELLENT1,
 //						VOC_EXCELLENT2,
@@ -1930,7 +2009,7 @@ void InfantryClass::Random_Animate(void)
 			case 2:
 				Do_Action(DO_IDLE2);
 				PrimaryFacing.Set(Facing_Dir(Random_Pick(FACING_N, FACING_NW)));
-				if (!IsSelected && IsOwnedByPlayer && *this == INFANTRY_RAMBO && Sim_Random_Pick(0, 2) == 0) {
+				if (!Is_Selected_By_Player() && IsOwnedByPlayer && *this == INFANTRY_RAMBO && Sim_Random_Pick(0, 2) == 0) {
 					Sound_Effect(VOC_RAMBO_CMON, Coord);
 				}
 				break;
@@ -1971,7 +2050,7 @@ void InfantryClass::Random_Animate(void)
  *   09/24/1994 JLB : Created.                                                                 *
  *   12/12/1994 JLB : Flame thrower infantry always scatter.                                   *
  *=============================================================================================*/
-void InfantryClass::Scatter(COORDINATE threat, bool forced)
+void InfantryClass::Scatter(COORDINATE threat, bool forced, bool nokidding)
 {
 	Validate();
 
@@ -1995,7 +2074,7 @@ void InfantryClass::Scatter(COORDINATE threat, bool forced)
 	**	For human players, don't scatter the infantry, if the special
 	**	flag has not been enabled that allows infantry scatter.
 	*/
-	if (!Special.IsScatter && House->IsHuman && !forced && !Team) return;
+	if (!Special.IsScatter && !nokidding && House->IsHuman && !forced && !Team) return;
 
 	if (forced || Class->IsFraidyCat /*|| !(Random_Pick(1, 4) == 1)*/) {
 		FacingType	toface;
@@ -2021,8 +2100,12 @@ void InfantryClass::Scatter(COORDINATE threat, bool forced)
 			newcell = Adjacent_Cell(Coord_Cell(Coord), newface);
 
 			if (Map.In_Radar(newcell) && Can_Enter_Cell(newcell) == MOVE_OK) {
+				if (!Class->IsAvoidingTiberium ||
+					Map[newcell].Overlay == OVERLAY_NONE ||
+					OverlayTypeClass::As_Reference(Map[newcell].Overlay).Land != LAND_TIBERIUM) {
 				Assign_Mission(MISSION_MOVE);
 				Assign_Destination(::As_Target(newcell));
+				}
 			}
 		}
 	}
@@ -2136,6 +2219,10 @@ bool InfantryClass::Stop_Driver(void)
 	**	Set the occupation bit at the current location.
 	*/
 	Set_Occupy_Bit(Coord);
+
+	if (Doing != DO_STAND_READY) {
+		StopDriverFrame = Frame;
+	}
 
 	if (IsProne) {
 		Do_Action(DO_PRONE);
@@ -2374,7 +2461,8 @@ bool InfantryClass::Unlimbo(COORDINATE coord, DirType facing)
 		**	If there is no sight range, then this object isn't discovered by the player unless
 		**	it actually appears in a cell mapped by the player.
 		*/
-		if (Class->SightRange == 0) {
+		if (Class->SightRange == 0 && GameToPlay == GAME_NORMAL && !House->IsHuman && !Map[Coord_Cell(coord)].Is_Visible(PlayerPtr)) {
+			IsDiscoveredByPlayerMask &= ~(1 << (int)PlayerPtr->Class->House);
 			IsDiscoveredByPlayer = false;
 		}
 
@@ -2419,6 +2507,16 @@ TARGET InfantryClass::Greatest_Threat(ThreatType threat) const
 				return(TARGET_NONE);
 			}
 			// fall into next case.
+
+			//
+			// ^
+			// | Original comment above.
+			//
+			// Crash here because INFANTRY_E7 has no primary weapon and WEAPON_NONE == -1, so we will reference a -ve index into the Weapons array.
+			// Assume original intent was to fall out of the switch and call the base class Greatest_Threat, so adding a break here.
+			// ST - 4/24/2019 11:01AM
+			//
+			break;		                   // Added. ST - 4/24/2019 11:02AM
 
 		/*
 		**	Dragon missile equiped soldiers are also assumed to carry a Stinger missile. As such,
@@ -2817,9 +2915,10 @@ ActionType InfantryClass::What_Action(ObjectClass * object) const
 	*/
 	if (
 		House->Is_Ally(object) &&
-		IsOwnedByPlayer &&
+		Is_Owned_By_Player() &&			// Changed for multiplayer. ST - 3/13/2019 5:37PM
+		//IsOwnedByPlayer &&
 		object->Is_Techno() &&
-		IsOwnedByPlayer &&
+		//IsOwnedByPlayer &&
 		((InfantryClass *)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)object) == RADIO_ROGER) {
 //	if (object->Owner() == Owner() && object->What_Am_I() == RTTI_UNIT && ((UnitClass *)object)->Class->IsTransporter && ((UnitClass *)object)->How_Many() < 5) {
 		action = ACTION_ENTER;
@@ -2829,7 +2928,7 @@ ActionType InfantryClass::What_Action(ObjectClass * object) const
 		if (object->Owner() != Owner() &&
 			((object->What_Am_I() == RTTI_AIRCRAFT && ((AircraftClass *)object)->Pip_Count() == 0 && *((AircraftClass *)object) == AIRCRAFT_TRANSPORT) ||
 			(object->What_Am_I() == RTTI_BUILDING &&
-				((BuildingClass *)object)->Class->IsCaptureable && (GameToPlay != GAME_NORMAL || *((BuildingClass *)object) != STRUCT_EYE || Scenario < 13) ))
+				((BuildingClass *)object)->Can_Capture()))
 			) {
 
 			action = ACTION_CAPTURE;
@@ -2898,8 +2997,16 @@ void InfantryClass::Read_INI(char *buffer)
 			*/
 			classid = InfantryTypeClass::From_Name(strtok(NULL, ",\n\r"));
 
+			/*
+			**	Special case: replace C7 with C5 on scg08eb
+			*/
+			if (GameToPlay == GAME_NORMAL && PlayerPtr->ActLike == HOUSE_GOOD && Scenario == 8 && ScenVar == SCEN_VAR_B && classid == INFANTRY_C7) {
+				classid = INFANTRY_C5;
+			}
+
 			if (classid != INFANTRY_NONE) {
 
+				if (HouseClass::As_Pointer(inhouse) != NULL) {
 				infantry = new InfantryClass(classid, inhouse);
 				if (infantry) {
 
@@ -2928,7 +3035,12 @@ void InfantryClass::Read_INI(char *buffer)
 						infantry->Trigger->AttachCount++;
 					}
 
-					if (infantry->Unlimbo(coord, dir)) {
+						/*
+						**	Special case: delete pre-placed Chan on scb10ea; he will spawn from the Tech Center.
+						*/
+						bool is_scb10ea_chan = GameToPlay == GAME_NORMAL && PlayerPtr->ActLike == HOUSE_BAD && Scenario == 10 && ScenVar == SCEN_VAR_A && *infantry == INFANTRY_CHAN;
+
+						if (!is_scb10ea_chan && infantry->Unlimbo(coord, dir)) {
 						infantry->Strength = Fixed_To_Cardinal(infantry->Class_Of().MaxStrength, strength);
 						if (GameToPlay == GAME_NORMAL || infantry->House->IsHuman) {
 							infantry->Assign_Mission(mission);
@@ -2943,6 +3055,7 @@ void InfantryClass::Read_INI(char *buffer)
 						**	Delete the infantry.
 						*/
 						delete infantry;
+						}
 					}
 				}
 			}
@@ -3099,6 +3212,11 @@ int InfantryClass::Made_A_Kill(void)
 void InfantryClass::Set_Occupy_Bit(CELL cell, int spot_index)
 {
 	Validate();
+
+	if ((unsigned)cell >= MAP_CELL_TOTAL) {
+		return;
+	}
+
 	/*
 	** Set the occupy postion for the spot that we passed in
 	*/
@@ -3126,6 +3244,11 @@ void InfantryClass::Set_Occupy_Bit(CELL cell, int spot_index)
 void InfantryClass::Clear_Occupy_Bit(CELL cell, int spot_index)
 {
 	Validate();
+
+	if ((unsigned)cell >= MAP_CELL_TOTAL) {
+		return;
+	}
+
 	/*
 	** Clear the occupy bit for the infantry in that cell
 	*/

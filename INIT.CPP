@@ -188,6 +188,7 @@ bool Init_Game(int , char *[])
 	MixFileClass::Cache("CCLOCAL.MIX");
 	CCDebugString ("C&C95 - About to register UPDATE.MIX\n");
 	new MixFileClass("UPDATE.MIX");			// Cached.
+	new MixFileClass("UPDATA.MIX");			// Cached.
 	CCDebugString ("C&C95 - About to register UPDATEC.MIX\n");
 	new MixFileClass("UPDATEC.MIX");			// Cached.
 	MixFileClass::Cache("UPDATEC.MIX");
@@ -285,7 +286,7 @@ bool Init_Game(int , char *[])
 		sprintf(buffer, "Command & Conquer kann Ihren Maustreiber nicht finden..");
 #else
 #ifdef FRENCH
-		sprintf(buffer, "Command & Conquer ne peut pas dÇtecter votre gestionnaire de souris.");
+		sprintf(buffer, "Command & Conquer ne peut pas dÔøΩtecter votre gestionnaire de souris.");
 #else
 		sprintf(buffer, "Command & Conquer is unable to detect your mouse driver.");
 #endif
@@ -304,6 +305,7 @@ bool Init_Game(int , char *[])
 	}
 #endif
 
+#if (0)	//ST - 1/2/2019 5:49PM			
 	CCDebugString ("C&C95 - About to search for CD drives\n");
 	/*
 	**	Always try to look at the CD-ROM for data files.
@@ -369,11 +371,69 @@ bool Init_Game(int , char *[])
 		*/
 		RequiredCD = -2;
 	}
+#endif
+
+
 #ifndef DEMO
 	CCDebugString ("C&C95 - About to register addon mixfiles\n");
 	/*
 	**	Before all else, cache any additional mixfiles.
 	*/
+
+	/*
+	** Need to search the search paths. ST - 3/15/2019 2:18PM
+	*/
+	const char *path = ".\\";
+	char search_path[_MAX_PATH];
+	char scan_path[_MAX_PATH];
+
+	for (int p=0 ; p<100 ; p++) {
+		
+		strcpy(search_path, path);
+		if (search_path[strlen(search_path) - 1] != '\\') {
+			strcat(search_path, "\\");
+		}
+
+		strcpy(scan_path, search_path);
+		strcat(scan_path, "SC*.MIX");
+
+		WIN32_FIND_DATA find_data;
+		memset(&find_data, 0, sizeof(find_data));
+		HANDLE file_handle = FindFirstFile(scan_path, &find_data);
+		if (file_handle != INVALID_HANDLE_VALUE)
+		{
+			do
+			{
+				char *ptr = strdup(find_data.cFileName);
+				new MixFileClass(ptr);
+				MixFileClass::Cache(ptr);
+			} while (FindNextFile(file_handle, &find_data));
+			FindClose(file_handle);
+		}
+		
+		memset(&find_data, 0, sizeof(find_data));
+		strcpy(scan_path, search_path);
+		strcat(scan_path, "Ss*.MIX");
+		file_handle = FindFirstFile(scan_path, &find_data);
+		if (file_handle != INVALID_HANDLE_VALUE)
+		{
+			do
+			{
+				char *ptr = strdup(find_data.cFileName);
+				new MixFileClass(ptr);
+				MixFileClass::Cache(ptr);
+			} while (FindNextFile(file_handle, &find_data));
+			FindClose(file_handle);
+		}
+
+		path = CDFileClass::Get_Search_Path(p);
+
+		if (path == NULL) {
+			break;
+		}
+	}
+
+#if (0)
 	struct find_t ff;		// for _dos_findfirst
 	if (!_dos_findfirst("SC*.MIX", _A_NORMAL, &ff)) {
 		char * ptr;
@@ -392,11 +452,18 @@ bool Init_Game(int , char *[])
 //			free(ptr);
 		} while(!_dos_findnext(&ff));
 	}
+#endif
 #endif	//DEMO
 
 	CCDebugString ("C&C95 - About to register GENERAL.MIX\n");
-	if (GeneralMix) delete GeneralMix;
-	GeneralMix = new MixFileClass("GENERAL.MIX");
+	//
+	// This is a problem because registering the mix file can call Force_CD_Available which will try to load General.Mix
+	// Might as well just cut to the chase and call it directly.
+	// ST - 1/3/2019 5:19PM
+	//
+	//if (GeneralMix) delete GeneralMix;
+	//GeneralMix = new MixFileClass("GENERAL.MIX");
+	Force_CD_Available(RequiredCD);
 
 //	if (!_dos_findfirst("SC*.MIX", _A_NORMAL, &ff)) {
 //		do {
@@ -520,14 +587,14 @@ bool Init_Game(int , char *[])
 
 	if (!Special.IsFromInstall) {
 		Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-		HidPage.Blit(SeenBuff);
+		Blit_Hid_Page_To_Seen_Buff();
 	}
 
 	Hide_Mouse();
 	Wait_Vert_Blank();
 	if (!Special.IsFromInstall) {
 		Set_Palette(Palette);
-		HidPage.Blit(SeenBuff);
+		Blit_Hid_Page_To_Seen_Buff();
 		Show_Mouse();
 	}
 	Call_Back();
@@ -654,7 +721,7 @@ bool Init_Game(int , char *[])
 }
 
 
-#ifndef NOMEMCHECK
+//#ifndef NOMEMCHECK
 void Uninit_Game(void)
 {
 	delete Map.ShadowPage;
@@ -692,7 +759,7 @@ void Uninit_Game(void)
 	WWDOS_Shutdown();
 	delete [] Palette;
 }
-#endif
+//#endif
 
 extern bool Do_The_Internet_Menu_Thang(void);
 extern int ShowCommand;
@@ -891,7 +958,7 @@ bool Select_Game(bool fade)
 				*/
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
 				memcpy (GamePalette, Palette, 768);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 
 				if (fade) {
 					Fade_Palette_To(Palette, FADE_PALETTE_SLOW, Call_Back);
@@ -913,8 +980,11 @@ bool Select_Game(bool fade)
 #endif
 				display = false;
 				Show_Mouse();
+			} else {
+				if (RunningAsDLL) {
+					return true;;
 			}
-
+			}
 			/*
 			**	Display menu and fetch selection from player.
 			*/
@@ -1019,7 +1089,7 @@ bool Select_Game(bool fade)
 					if (cd_index == 2){
 						RequiredCD = 0;
 						if (!Force_CD_Available (RequiredCD)){
-							Prog_End();
+							Prog_End("Select_Game - CD not found", true);
 							exit(EXIT_FAILURE);
 						}
 					}
@@ -1049,7 +1119,7 @@ bool Select_Game(bool fade)
 					Hide_Mouse();
 					Fade_Palette_To(BlackPalette, FADE_PALETTE_MEDIUM, Call_Back);
 					Load_Title_Screen("PREPICK.PCX", &HidPage, Palette);
-					HidPage.Blit(SeenBuff);
+					Blit_Hid_Page_To_Seen_Buff();
 					Fade_Palette_To(Palette, FADE_PALETTE_MEDIUM, Call_Back);
 					Clear_KeyBuffer();
 					while (!Check_Key_Num()) {
@@ -1113,7 +1183,7 @@ bool Select_Game(bool fade)
 					Hide_Mouse();
 					Set_Palette(BlackPalette);
 					Load_Title_Screen("DEMOPIC.PCX", &HidPage, Palette);
-					HidPage.Blit(SeenBuff);
+					Blit_Hid_Page_To_Seen_Buff();
 					Fade_Palette_To(Palette, FADE_PALETTE_MEDIUM, Call_Back);
 					Clear_KeyBuffer();
 					while (!Check_Key()) {
@@ -1143,6 +1213,7 @@ bool Select_Game(bool fade)
 
 						case GAME_NULL_MODEM:
 						case GAME_MODEM:
+#if (0)
 							if ( NullModem.Num_Connections() ) {
 								NullModem.Init_Send_Queue();
 
@@ -1174,6 +1245,7 @@ bool Select_Game(bool fade)
 									selection = SEL_NONE;
 								}
 							}
+#endif
 							break;
 
 
@@ -1523,7 +1595,7 @@ bool Select_Game(bool fade)
 	**	the address of the random seed.  (Currently not used.)
 	*/
 	srand(0);
-	RandSeedPtr = (long *)Get_EAX();
+	//RandSeedPtr = (long *)Get_EAX();	 // ST - 1/2/2019 5:26PM
 
 	/*
 	**	Initialize the random number Seed.  For multiplayer, this will have been done
@@ -1531,7 +1603,8 @@ bool Select_Game(bool fade)
 	** back a recording, init the Seed to a random value.
 	*/
 	if (GameToPlay == GAME_NORMAL && !PlaybackGame) {
-		randomize();
+		srand(timeGetTime());
+		//randomize();
 		Seed = rand();
 	}
 
@@ -1702,6 +1775,8 @@ bool Select_Game(bool fade)
  *=============================================================================================*/
 static void Play_Intro(bool for_real)
 {
+	return; // No game intro movies. - LLL
+
 	bool playright = !Key_Down(KN_LCTRL) || !Key_Down(KN_RCTRL);
 	static int _counter = -1;
 	static char * _names[] = {
@@ -1854,10 +1929,12 @@ static void Play_Intro(bool for_real)
  * HISTORY:                                                                                    *
  *   12/20/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-extern LPDIRECTSOUND			SoundObject;
-extern	LPDIRECTSOUNDBUFFER  PrimaryBufferPtr;
+//extern LPDIRECTSOUND			SoundObject;
+//extern	LPDIRECTSOUNDBUFFER  PrimaryBufferPtr;
 void Anim_Init(void)
 {
+//PG_TO_FIX
+#if (0)
 	/* Configure player with INI file */
 	VQA_DefaultConfig(&AnimControl);
 //	void const * font = Load_Font(FONT8);
@@ -1886,7 +1963,7 @@ void Anim_Init(void)
 	if (SlowPalette) {
 		AnimControl.OptionFlags |= VQAOPTF_SLOWPAL;
 	}
-
+#endif
 //	AnimControl.AudioBuf = (unsigned char *)HidPage.Get_Buffer();
 //	AnimControl.AudioBufSize = 32768U;
 	//AnimControl.DigiCard = NewConfig.DigitCard;
@@ -1895,15 +1972,23 @@ void Anim_Init(void)
 	//AnimControl.Volume = 0x00FF;
 	//AnimControl.AudioRate = 22050;
 //	if (NewConfig.Speed) AnimControl.AudioRate = 11025;
+	
+	
+	//PG_TO_FIX
+#if (0)
 	AnimControl.SoundObject = SoundObject;	//Get_Sound_Object();
 	AnimControl.PrimaryBufferPtr = PrimaryBufferPtr;	//Get_Primart_Buffer();
+#endif
+	
 	//if (!Debug_Quiet && Get_Digi_Handle() != -1) {
 		//AnimControl.OptionFlags |= VQAOPTF_AUDIO;
 	//}
 
+#if (0)
 	if (MonoClass::Is_Enabled()) {
 		AnimControl.OptionFlags |= VQAOPTF_MONO;
 	}
+#endif
 }
 
 
@@ -1949,7 +2034,22 @@ bool Parse_Command_Line(int argc, char *argv[])
 		char * string;		// Pointer to argument.
 		long code = 0;
 
-		string = strupr(argv[index]);
+		char arg_string[512];
+		int str_len = strlen(argv[index]);
+		char *src = argv[index];
+		char *dest = arg_string; 
+		for (int i=0 ; i<str_len ; i++) {
+			if (*src == '\"') {
+				src++;
+			} else {
+				*dest++ = *src++;
+			}
+		}
+		*dest++ = 0;
+		string = arg_string;
+		strupr(string);
+
+		//string = strupr(argv[index]);
 
 		/*
 		**	Print usage text only if requested.
@@ -1962,25 +2062,25 @@ bool Parse_Command_Line(int argc, char *argv[])
 	#ifdef GERMAN
 			puts("Command & Conquer (c) 1995,1996 Westwood Studios\r\n"
 						"Parameter:\r\n"
-//						"  -CD<Pfad> = Suchpfad fÅr Daten-Dateien festlegen.\r\n"
+//						"  -CD<Pfad> = Suchpfad fÔøΩr Daten-Dateien festlegen.\r\n"
 						"  -DESTNET  = Netzwerkkennung des Zielrechners festlegen\r\n"
 						"              (Syntax: DESTNETxx.xx.xx.xx)\r\n"
 						"  -SOCKET   = Kennung des Netzwerk-Sockets (0 - 16383)\n"
 						"  -STEALTH  = Namen im Mehrspieler-Modus verstecken (\"Boss-Modus\")\r\n"
-						"  -MESSAGES = Mitteilungen von au·erhalb des Spiels zulassen\r\n"
+						"  -MESSAGES = Mitteilungen von auÔøΩerhalb des Spiels zulassen\r\n"
 	//					"  -ELITE    = Fortgeschrittene KI und Gefechtstechniken.\r\n"
 						"\r\n");
 	#else
 	#ifdef FRENCH
 			puts("Command & Conquer (c) 1995, Westwood Studios\r\n"
-						"Paramätres:\r\n"
-//						"  -CD<chemin d'accäs> = Recherche des fichiers dans le\r\n"
-//						"                        rÇpertoire indiquÇ.\r\n"
-						"  -DESTNET  = SpÇcifier le numÇro de rÇseau du systäme de destination\r\n"
+						"ParamÔøΩtres:\r\n"
+//						"  -CD<chemin d'accÔøΩs> = Recherche des fichiers dans le\r\n"
+//						"                        rÔøΩpertoire indiquÔøΩ.\r\n"
+						"  -DESTNET  = SpÔøΩcifier le numÔøΩro de rÔøΩseau du systÔøΩme de destination\r\n"
 						"              (Syntaxe: DESTNETxx.xx.xx.xx)\r\n"
-						"  -SOCKET   = ID poste rÇseau (0 Ö 16383)\r\n"
+						"  -SOCKET   = ID poste rÔøΩseau (0 ÔøΩ 16383)\r\n"
 						"  -STEALTH  = Cacher les noms en mode multijoueurs (\"Mode Boss\")\r\n"
-						"  -MESSAGES = Autorise les messages extÇrieurs Ö ce jeu.\r\n"
+						"  -MESSAGES = Autorise les messages extÔøΩrieurs ÔøΩ ce jeu.\r\n"
 						"\r\n");
 	#else
 			puts("Command & Conquer (c) 1995, 1996 Westwood Studios\r\n"
@@ -2040,7 +2140,6 @@ bool Parse_Command_Line(int argc, char *argv[])
 			**	Signal that easy mode is active.
 			*/
 			case PARM_EASY:
-				Special.IsHealthBar = true;
 				Special.IsEasy = true;
 				Special.IsDifficult = false;
 				break;
@@ -2049,7 +2148,6 @@ bool Parse_Command_Line(int argc, char *argv[])
 			**	Signal that hard mode is active.
 			*/
 			case PARM_HARD:
-				Special.IsHealthBar = false;
 				Special.IsEasy = false;
 				Special.IsDifficult = true;
 				break;
@@ -2417,7 +2515,7 @@ bool Parse_Command_Line(int argc, char *argv[])
 
 					default:
 #ifdef GERMAN
-						puts("UngÅltiger Parameter.\n");
+						puts("UngÔøΩltiger Parameter.\n");
 #else
 #ifdef FRENCH
 						puts("Commande d'option invalide.\n");
@@ -2469,9 +2567,9 @@ void Parse_INI_File(void)
 	/*
 	** These arrays store the coded version of the names Geologic, Period, & Jurassic.
 	** Decode them by subtracting 83.  For you curious types, the names look like:
-	** ö∏¬ø¬∫º∂
-	** £∏≈º¬∑
-	** ù»≈¥∆∆º∂
+	** ÔøΩÔøΩ¬ø¬∫ÔøΩÔøΩ
+	** ÔøΩÔøΩ≈º¬∑
+	** ÔøΩÔøΩ≈¥ÔøΩ∆ºÔøΩ
 	** If these INI entries aren't found, the IsJurassic flag does nothing.
 	*/
 	static char coded_section[] = {154,184,194,191,194,186,188,182,0};
@@ -2800,7 +2898,7 @@ void Load_Recording_Values(void)
  *=============================================================================================*/
 long Obfuscate(char const * string)
 {
-	char buffer[128];
+	char buffer[1024];
 
 	if (!string) return(0);
 	memset(buffer, '\xA5', sizeof(buffer));
@@ -2822,7 +2920,8 @@ long Obfuscate(char const * string)
 	**	Ensure that only visible ASCII characters compose the key phrase. This
 	**	discourages the direct forced illegal character input method of attack.
 	*/
-	for (int index = 0; index < length; index++) {
+	int index;
+	for (index = 0; index < length; index++) {
 		if (!isgraph(buffer[index])) {
 			buffer[index] = 'A' + (index%26);
 		}

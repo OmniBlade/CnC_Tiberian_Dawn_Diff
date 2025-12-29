@@ -95,10 +95,14 @@ class SmudgeClass : public ObjectClass
 		SmudgeTypeClass const * const Class;
 
 		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[8];
+
+		/*
 		** This contains the value of the Virtual Function Table Pointer
 		*/
 		static void * VTable;
 };
 
 #endif
-

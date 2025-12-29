@@ -447,6 +447,8 @@ int OptionsClass::Get_Tint(void) const
  *=============================================================================================*/
 void OptionsClass::Adjust_Palette(void *oldpal, void *newpal, unsigned char brightness, unsigned char color, unsigned char tint, unsigned char contrast) const
 {
+// ST - 1/3/2019 10:49AM
+#if (0)	
 	int	index;
 	unsigned	h,s,v;
 	unsigned	r,g,b;
@@ -489,6 +491,7 @@ void OptionsClass::Adjust_Palette(void *oldpal, void *newpal, unsigned char brig
 			((char*)newpal)[(index*3)+2] = b;
 		}
 	}
+#endif
 }
 
 

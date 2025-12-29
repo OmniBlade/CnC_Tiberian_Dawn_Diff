@@ -53,7 +53,7 @@
 #include	<stdlib.h>
 #include	<stdio.h>
 #include	<dos.h>
-#include	<mem.h>
+//#include	<mem.h>
 #include	<stdarg.h>
 #include	<string.h>
 

@@ -423,7 +423,7 @@ static InfantryTypeClass const E5(
 	true,							// Has crawling animation frames?
 	false,						// Is this a civlian?
 	false,						// Always use the given name for the infantry?
-	true,							// Is this a "fraidycat" run-away type infantry?
+	false,						// Is this a "fraidycat" run-away type infantry?
 	false,						// Can this infantry type capture a building?
 	false,						// Theater specific graphic image?
 	-1,							// Number of shots it has (default).
@@ -433,7 +433,7 @@ static InfantryTypeClass const E5(
 	70,							// Strength of infantry (in damage points).
 	1,								// Sight range.
 	300,							// Cost of infantry (in credits).
-	99,							// Scenario when they first appear.
+	98,							// Scenario when they first appear.
 	80,10,						// Risk/Reward of this infantry unit.
 	HOUSEF_MULTI1|
 	HOUSEF_MULTI2|
@@ -477,7 +477,7 @@ int EngineerDos[DO_COUNT][3]={
 	146,	8,	0,					// DO_GUN_DEATH
 	154,	8,	0,					// DO_EXPLOSION_DEATH
 	162,	8,	0,					// DO_EXPLOSION2_DEATH
-	162,	12,0,					// DO_GRENADE_DEATH
+	170,	12,0,					// DO_GRENADE_DEATH
 	182,	18,0,					// DO_FIRE_DEATH
 	200,	3,	3,					// DO_GESTURE1
 	224,	3,	3,					// DO_SALUTE1
@@ -575,7 +575,7 @@ static InfantryTypeClass const Commando(
 	false,						// Is this a civlian?
 	false,						// Always use the given name for the infantry?
 	false,						// Is this a "fraidycat" run-away type infantry?
-	true,							// Can this infantry type capture a building?
+	false,							// Can this infantry type capture a building?
 	false,						// Theater specific graphic image?
 	-1,							// Number of shots it has (default).
 	&CommandoDos[0][0],		// ptr to DO table
@@ -1575,6 +1575,7 @@ static InfantryTypeClass const DrChan(
 );
 
 
+
 /*
 **	This is the array of pointers to the static data associated with each
 **	infantry type.
@@ -1650,6 +1651,7 @@ InfantryTypeClass::InfantryTypeClass	(
 	IsCapture = is_capture;
 	IsFraidyCat = is_fraidycat;
 	IsCivilian = is_civilian;
+	IsAvoidingTiberium = false;
 	Type = type;
 	FireLaunch = firelaunch;
 	ProneLaunch = pronelaunch;

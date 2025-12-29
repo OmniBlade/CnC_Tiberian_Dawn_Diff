@@ -129,7 +129,7 @@ class WarheadTypeClass
 		**	The warhead damage is reduced depending on the the type of armor the
 		**	defender has. This table is what gives weapons their "character".
 		*/
-		unsigned char Modifier[ARMOR_COUNT];
+		unsigned Modifier[ARMOR_COUNT];
 };
 
 
@@ -193,6 +193,18 @@ class HouseTypeClass {
 		**	character long.
 		*/
 		char Prefix;
+
+		/*
+		**	This controls the various general adjustments to the house owned
+		**	unit and building ratings. The default value for these ratings is 1.0.
+		*/
+		float FirepowerBias;
+		float GroundspeedBias;
+		float AirspeedBias;
+		float ArmorBias;
+		float ROFBias;
+		float CostBias;
+		float BuildSpeedBias;
 
 		//------------------------------------------------------------------------
 		HouseTypeClass(HousesType house,
@@ -563,6 +575,11 @@ class TechnoTypeClass : public ObjectTypeClass
 		virtual int  Cost_Of(void) const;
 		virtual int  Time_To_Build(HousesType house) const;
 		virtual unsigned short  Get_Ownable(void) const;
+		
+#ifdef USE_RA_AI
+		int Legal_Placement(CELL pos) const;  // From RA for AI. ST - 7/24/2019 5:20PM		
+#endif // USE_RA_AI
+
 };
 
 
@@ -630,6 +647,12 @@ class BuildingTypeClass : public TechnoTypeClass {
 		**	speed setting.
 		*/
 		unsigned IsRegulated:1;
+
+		/*
+		**	If this flag is true, then the building cannot be sold even if it could have been built. This
+		**	is especially useful for mines which can be built but cannot be sold.
+		*/
+		unsigned IsUnsellable:1;
 
 		/*
 		**	This flag specifies the type of object this factory building can "produce". For non
@@ -765,7 +788,8 @@ class BuildingTypeClass : public TechnoTypeClass {
 						BSizeType size,
 						short const *exitlist,
 						short const *sizelist,
-						short const *overlap);
+						short const *overlap,
+						bool is_unsellable=false);
 		virtual RTTIType  What_Am_I(void) const {return RTTI_BUILDINGTYPE;};
 		operator StructType(void) const {return(Type);};
 
@@ -1089,6 +1113,12 @@ class InfantryTypeClass : public TechnoTypeClass
 		**	and runs from danger more often.
 		*/
 		unsigned IsCivilian:1;
+
+		/*
+		**	For "fraidycat" infantry types that will run away from any damage causing
+		**	events, this controls whether they avoid wandering into Tiberium.
+		*/
+		unsigned IsAvoidingTiberium:1;
 
 		/*
 		**	This value represents the unit class. It can serve as a unique
@@ -1621,7 +1651,7 @@ class AnimTypeClass : public ObjectTypeClass
 		**	This is the normal loop count for this animation. Usually this is one, but
 		**	for some animations, it may be larger.
 		*/
-		unsigned char Loops;
+		char Loops;
 
 		/*
 		**	This is the sound effect to play when this animation starts. Usually, this
@@ -1634,6 +1664,22 @@ class AnimTypeClass : public ObjectTypeClass
 		**	the secondary animation will be defined here.
 		*/
 		AnimType ChainTo;
+
+		/*
+		**	The number of virtual animation stages. Keeps the animation alive longer for the purpose
+		**  of 4K rendering, but is ignored by legacy rendering.
+		*/
+		int VirtualStages;
+
+		/*
+		**	The scale of the virtual animation. Allows for higher-resolution art to appear larger.
+		*/
+		int VirtualScale;
+
+		/*
+		**	Animation data to use specifically for virtual rendering (implies this animation only for legacy).
+		*/
+		AnimType VirtualAnim;
 
 		//---------------------------------------------------------------------------
 		AnimTypeClass(AnimType anim,
@@ -1656,7 +1702,10 @@ class AnimTypeClass : public ObjectTypeClass
 							int stages,
 							int loops,
 							VocType sound,
-							AnimType chainto);
+							AnimType chainto,
+							int virtualstages=-1,
+							int virtualscale=0x100,
+							AnimType virtualanim=ANIM_NONE);
 		virtual RTTIType  What_Am_I(void) const {return RTTI_ANIMTYPE;};
 
 		static AnimTypeClass const &  As_Reference(AnimType type) {return *Pointers[type];};

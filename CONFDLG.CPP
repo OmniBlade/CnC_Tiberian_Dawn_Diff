@@ -93,7 +93,7 @@ bool ConfirmationClass::Process(char const * string)
 	*/
 
 	bheight = FontHeight + FontYSpacing + 2;
-	bwidth = MAX( (String_Pixel_Width( Text_String( TXT_YES ) ) + 8), 30);
+	bwidth = MAX( (String_Pixel_Width( Text_String( TXT_YES ) ) + 8), 30U);
 
 	TextButtonClass yesbtn(BUTTON_YES, TXT_YES,
 		TPF_6PT_GRAD | TPF_USE_GRAD_PAL | TPF_NOSHADOW,

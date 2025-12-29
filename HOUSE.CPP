@@ -39,6 +39,7 @@
  *   HouseClass::Adjust_Capacity -- Adjusts the house Tiberium storage capacity.               *
  *   HouseClass::Adjust_Threat -- Adjust threat for the region specified.                      *
  *   HouseClass::As_Pointer -- Converts a house number into a house object pointer.            *
+ *   HouseClass::Assign_Handicap -- Assigns the specified handicap rating to the house.        *
  *   HouseClass::Attacked -- Lets player know if base is under attack.                         *
  *   HouseClass::Available_Money -- Fetches the total credit worth of the house.               *
  *   HouseClass::Begin_Production -- Starts production of the specified object type.           *
@@ -100,6 +101,12 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include	"function.h"
+
+/*
+** New sidebar for GlyphX multiplayer. ST - 3/26/2019 12:24PM
+*/
+#include "SidebarGlyphx.h"
+#include "defines.h"
 
 
 /***********************************************************************************************
@@ -205,6 +212,62 @@ void HouseClass::One_Time(void)
 //	for (HousesType index = HOUSE_FIRST; index < HOUSE_COUNT; index++) {
 //		new(index) HouseClass;
 //	}
+	
+#ifdef USE_RA_AI	
+	/*
+	** Required for Red Alert AI. ST - 7/23/2019 3:21PM
+	*/
+	BuildChoice.Set_Heap(STRUCT_COUNT);
+#endif
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Assign_Handicap -- Assigns the specified handicap rating to the house.          *
+ *                                                                                             *
+ *    The handicap rating will affect combat, movement, and production for the house. It can   *
+ *    either make it more or less difficult for the house (controlled by the handicap value).  *
+ *                                                                                             *
+ * INPUT:   handicap -- The handicap value to assign to this house. The default value for      *
+ *                      a house is DIFF_NORMAL.                                                *
+ *                                                                                             *
+ * OUTPUT:  Returns with the old handicap value.                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/09/1996 JLB : Created.                                                                 *
+ *   10/22/1996 JLB : Uses act like value for multiplay only.                                  *
+ *=============================================================================================*/
+DiffType HouseClass::Assign_Handicap(DiffType handicap)
+{
+	DiffType old = Difficulty;
+	Difficulty = handicap;
+
+	if (GameToPlay != GAME_NORMAL) {
+		HouseTypeClass const * hptr = &HouseTypeClass::As_Reference(ActLike);
+		FirepowerBias = hptr->FirepowerBias * Rule.Diff[handicap].FirepowerBias;
+		GroundspeedBias = hptr->GroundspeedBias * Rule.Diff[handicap].GroundspeedBias;
+		AirspeedBias = hptr->AirspeedBias * Rule.Diff[handicap].AirspeedBias;
+		ArmorBias = hptr->ArmorBias * Rule.Diff[handicap].ArmorBias;
+		ROFBias = hptr->ROFBias * Rule.Diff[handicap].ROFBias;
+		CostBias = hptr->CostBias * Rule.Diff[handicap].CostBias;
+		RepairDelay = Rule.Diff[handicap].RepairDelay;
+		BuildDelay = Rule.Diff[handicap].BuildDelay;
+		BuildSpeedBias = hptr->BuildSpeedBias * Rule.Diff[handicap].BuildSpeedBias;
+	} else {
+		FirepowerBias = Rule.Diff[handicap].FirepowerBias;
+		GroundspeedBias = Rule.Diff[handicap].GroundspeedBias;
+		AirspeedBias = Rule.Diff[handicap].AirspeedBias;
+		ArmorBias = Rule.Diff[handicap].ArmorBias;
+		ROFBias = Rule.Diff[handicap].ROFBias;
+		CostBias = Rule.Diff[handicap].CostBias;
+		RepairDelay = Rule.Diff[handicap].RepairDelay;
+		BuildDelay = Rule.Diff[handicap].BuildDelay;
+		BuildSpeedBias = Rule.Diff[handicap].BuildSpeedBias;
+	}
+
+	return(old);
 }
 
 
@@ -338,6 +401,7 @@ HouseClass::HouseClass(HousesType house) :
 	AScan = 0;
 	NukeDest = 0;
 	BlitzTime.Clear();
+	ScreenShakeTime.Clear();
 	BScan = 0;
 	BuildingFactories = 0;
 	BuildingFactory = -1;
@@ -364,6 +428,7 @@ HouseClass::HouseClass(HousesType house) :
 	IsDefeated = false;
 	IsDiscovered = false;
 	IsHuman = false;
+	WasHuman = false;
 	IsMaxedOut = false;
 	IsStarted = false;
 	IsToDie = false;
@@ -378,12 +443,16 @@ HouseClass::HouseClass(HousesType house) :
 	NewUScan = 0;
 	NukePieces = 0x07;
 	Power = 0;
+	Radar = RADAR_NONE;
 	RemapTable = Class->RemapTable;
 	RemapColor = Class->RemapColor;
 	Resigned = false;
 	SpeakAttackDelay = 1;
 	SpeakMaxedDelay = 1;
+
 	SpeakMoneyDelay = 1;
+	SpeakMoneyDelay.Set(Options.Normalize_Delay(SPEAK_DELAY));		// 2 minutes
+
 	SpeakPowerDelay = 1;
 	SpecialFactories = 0;
 	SpecialFactory = -1;
@@ -395,35 +464,73 @@ HouseClass::HouseClass(HousesType house) :
 	UScan = 0;
 	memset((void *)&Regions[0], 0x00, sizeof(Regions));
 
-	AircraftTotals = new UnitTrackerClass( (int) AIRCRAFT_COUNT);
-	InfantryTotals = new UnitTrackerClass( (int) INFANTRY_COUNT);
-	UnitTotals = new UnitTrackerClass ( (int) UNIT_COUNT);
-	BuildingTotals = new UnitTrackerClass ( (int) STRUCT_COUNT);
+	Init_Unit_Trackers();
 
-	DestroyedAircraft = new UnitTrackerClass ( (int) AIRCRAFT_COUNT);
-	DestroyedInfantry = new UnitTrackerClass( (int) INFANTRY_COUNT);
-	DestroyedUnits = new UnitTrackerClass ( (int) UNIT_COUNT);
-	DestroyedBuildings = new UnitTrackerClass ( (int) STRUCT_COUNT);
+	DebugUnlockBuildables = false;
 
-	CapturedBuildings = new UnitTrackerClass ( (int) STRUCT_COUNT);
-	TotalCrates = new UnitTrackerClass ( TOTAL_CRATE_TYPES );	//15 crate types
+	StartLocationOverride = -1;
+
+	/*
+	** New AI variables from RA. Need to add to save/load?
+	*/
+#ifdef USE_RA_AI	
+	
+	IsBaseBuilding = true;
+	Center = 0;
+	Radius = 0;
+	for (ZoneType zone = ZONE_FIRST; zone < ZONE_COUNT; zone++) {
+		ZoneInfo[zone].AirDefense = 0;
+		ZoneInfo[zone].ArmorDefense = 0;
+		ZoneInfo[zone].InfantryDefense = 0;
+	}
+
+		
+	LATime = 0;
+	LAType = RTTI_NONE;
+	LAZone = ZONE_NONE;
+	LAEnemy = HOUSE_NONE;
+
+	ToCapture = TARGET_NONE;
+
+	RadarSpied = 0;
+	PointTotal = 0;
+
+	memset(BQuantity, '\0', sizeof(BQuantity));
+	memset(UQuantity, '\0', sizeof(UQuantity));
+	memset(IQuantity, '\0', sizeof(IQuantity));
+	memset(AQuantity, '\0', sizeof(AQuantity));
+		
+	Attack = 0;
+
+	Enemy = HOUSE_NONE;
+			
+	AITimer = 0;
+
+	BuildStructure = STRUCT_NONE;
+	BuildUnit = UNIT_NONE;
+	BuildInfantry = INFANTRY_NONE;
+	BuildAircraft = AIRCRAFT_NONE;
+
+	State = STATE_BUILDUP;
+
+	IsTiberiumShort = false;
+
+	IQ = Rule.MaxIQ;
+
+	IsParanoid = false;
+
+	OldBScan = 0;
+
+	Assign_Handicap(DIFF_NORMAL);
+
+#endif
+
 }
 
 
 HouseClass::~HouseClass (void)
 {
-	delete AircraftTotals;
-	delete InfantryTotals;
-	delete UnitTotals;
-	delete BuildingTotals;
-
-	delete DestroyedAircraft;
-	delete DestroyedInfantry;
-	delete DestroyedUnits;
-	delete DestroyedBuildings;
-
-	delete CapturedBuildings;
-	delete TotalCrates;
+	Free_Unit_Trackers();
 }
 
 /***********************************************************************************************
@@ -454,12 +561,30 @@ bool HouseClass::Can_Build(TechnoTypeClass const * type, HousesType house) const
 	/*
 	**	The computer can always build everthing.
 	*/
+#ifdef USE_RA_AI
+	if (!IsHuman && GameToPlay == GAME_NORMAL) return(true);		// Added game type check for AI from RA. ST - 7/25/2019 3:25PM
+#else
 	if (!IsHuman) return(true);
+#endif
 
 	/*
 	**	Perform some equivalency fixups for the building existance flags.
 	*/
 	long flags = ActiveBScan;
+
+	/*
+	**	AI players update flags using building quantity tracker.
+	**	Ensures consistent logic when determining building choices.
+	*/
+	if (!IsHuman) {
+		flags = 0;
+		for (int i = 0; i < 32; i++) {
+			if (BQuantity[i] > 0) {
+				flags |= (1 << i);
+			}
+		}
+	}
+
 	int pre = type->Pre;
 	if (flags & STRUCTF_ADVANCED_POWER) flags |= STRUCTF_POWER;
 	if (flags & STRUCTF_HAND) flags |= STRUCTF_BARRACKS;
@@ -472,6 +597,9 @@ bool HouseClass::Can_Build(TechnoTypeClass const * type, HousesType house) const
 	**	Multiplayer game uses a different legality check for building.
 	*/
 	if (GameToPlay != GAME_NORMAL || (Special.IsJurassic && AreThingiesEnabled)) {
+		if (DebugUnlockBuildables) {
+			return true;
+		}
 		return((pre & flags) == pre && type->Level <= BuildLevel);
 	}
 
@@ -599,6 +727,12 @@ bool HouseClass::Can_Build(TechnoTypeClass const * type, HousesType house) const
 	if (house == HOUSE_GOOD && level == 2) {
 		level = 1;
 	}
+
+	// ST - 8/23/2019 4:53PM
+	if (DebugUnlockBuildables) {
+		level = 98;
+		pre = 0;
+	}			
 
 	if (Debug_Cheat) level = 98;
 	return((pre & flags) == pre && type->Scenario <= level);
@@ -747,6 +881,9 @@ void HouseClass::Init(void)
 }
 
 
+// Object selection list is switched with player context for GlyphX. ST - 4/17/2019 9:42AM
+extern void Logic_Switch_Player_Context(HouseClass *house);
+
 /***********************************************************************************************
  * HouseClass::AI -- Process house logic.                                                      *
  *                                                                                             *
@@ -764,9 +901,15 @@ void HouseClass::Init(void)
  *   12/27/1994 JLB : Created.                                                                 *
  *   07/17/1995 JLB : Limits EVA speaking unless the player can do something.                  *
  *=============================================================================================*/
+extern void Recalculate_Placement_Distances();
+extern void On_Message(const char* message, float timeout_seconds, long long message_id);
+
 void HouseClass::AI(void)
 {
 	Validate();
+
+	// Set PlayerPtr to be this house. Not really keen on this solution but it means I have to make fewer code changes to the original code. ST - 4/17/2019 4:32PM
+	Logic_Switch_Player_Context(this);
 
 	/*
 	**	Reset the scan accumulation bits for the next logic pass.
@@ -787,6 +930,22 @@ void HouseClass::AI(void)
 	NewActiveBScan = 0;
 	NewActiveUScan = 0;
 	NewActiveAScan = 0;
+
+#ifdef USE_RA_AI
+	//
+	// Copied from RA for AI. ST - 7/25/2019 3:58PM
+	//
+	/*
+	**	If base building has been turned on by a trigger, then force the house to begin
+	**	production and team creation as well. This is also true if the IQ is high enough to
+	**	being base building.
+	*/
+	if (!IsHuman && GameToPlay != GAME_NORMAL && (IsBaseBuilding || IQ >= Rule.IQProduction)) {
+		IsBaseBuilding = true;
+		IsStarted = true;
+		IsAlerted = true;
+	}
+#endif
 
 	/*
 	**	Check to see if the house wins.
@@ -818,6 +977,12 @@ void HouseClass::AI(void)
 	if (IsToDie && BorrowedTime.Expired()) {
 		IsToDie = false;
 		Blowup_All();
+
+		// MBL 07.15.2020 - Steve made this change for RA, so also applying here to TD
+		// See Change 737595 by Steve_Tall@STEVET3-VICTORY-H on 2020/07/10 13:40:02
+		if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+			MPlayer_Defeated();
+		}
 	}
 
 	/*
@@ -850,10 +1015,10 @@ void HouseClass::AI(void)
 				ScenarioInit--;
 			}
 		}
-		if (Special.IsDifficult) {
+		if (GameToPlay == GAME_NORMAL && PlayerPtr->Difficulty == DIFF_HARD) {
 			AlertTime = (TICKS_PER_MINUTE * Random_Pick(4, 10));
 		} else {
-			if (Special.IsEasy) {
+			if (GameToPlay == GAME_NORMAL && PlayerPtr->Difficulty == DIFF_EASY) {
 				AlertTime = (TICKS_PER_MINUTE * Random_Pick(16, 40));
 			} else {
 				AlertTime = (TICKS_PER_MINUTE * Random_Pick(5, 20));
@@ -876,25 +1041,16 @@ void HouseClass::AI(void)
 		*/
 		if (Special.IsCaptureTheFlag && GameToPlay != GAME_NORMAL) {
 			TechnoClass *techno;
-			int damage;
-			int count;
 			int moving;
 
 			/*
 			**	If this house's flag waypoint is a valid cell, see if there's
-			**	someone sitting on it.  If so, make the scatter.  If they refuse,
-			**	blow them up.
+			**	someone sitting on it.  If so, make the scatter.
 			*/
 			if (FlagHome) {
 				techno = Map[FlagHome].Cell_Techno();
 				if (techno) {
 					moving = false;
-					techno->Scatter(0,true);
-
-					/*
-					**	If the techno doesn't have a valid NavCom, he's not moving,
-					**	so blow him up.
-					*/
 					if (techno->What_Am_I() == RTTI_INFANTRY ||
 						techno->What_Am_I() == RTTI_UNIT) {
 						if (Target_Legal(((FootClass *)techno)->NavCom)) {
@@ -902,16 +1058,8 @@ void HouseClass::AI(void)
 						}
 					}
 
-					/*
-					**	If the techno wasn't an infantry or unit (ie he's a building),
-					**	or he refuses to move, blow him up
-					*/
 					if (!moving) {
-						count = 0;
-						while (!(techno->IsInLimbo) && count++ < 5) {
-							damage = 0x7fff;
-							Explosion_Damage(techno->Center_Coord(), damage, NULL, WARHEAD_HE);
-						}
+						techno->Scatter(0,true,true);
 					}
 				}
 			}
@@ -931,13 +1079,14 @@ void HouseClass::AI(void)
 				rlimit = 1000;
 			}
 
-			if (IRandom(0, rlimit) == 0) {
+			//if (IRandom(0, rlimit) == 0) {
+			if (IRandom(0, rlimit) <= 5) {		// More visceroids! ST - 3/3/2020 4:34PM
 				UnitClass *obj = NULL;
 				CELL cell;
 
 				if (Special.IsJurassic && AreThingiesEnabled) {
 					obj = new UnitClass(Random_Pick(UNIT_TRIC, UNIT_STEG), HOUSE_JP);
-				} else {
+				} else if (Special.IsVisceroids) {
 					if (BuildLevel >= 7) {
 						if (!(UScan & UNITF_VICE)) {
 							obj = new UnitClass(UNIT_VICE, HOUSE_JP);
@@ -1001,8 +1150,10 @@ void HouseClass::AI(void)
 				BuildingClass & b = *Buildings.Ptr(index);
 
 				if (b.House == this && b.Health_Ratio() > 0x080) {
-					int damage = 1;
-					b.Take_Damage(damage, 0, WARHEAD_AP, 0);
+					if (b.Class->Drain) {
+						int damage = 1;
+						b.Take_Damage(damage, 0, WARHEAD_AP, 0);
+					}
 				}
 			}
 		}
@@ -1022,6 +1173,34 @@ void HouseClass::AI(void)
 	*/
 	if (PlayerPtr == this) {
 
+		if (SpeakMoneyDelay.Expired() && Available_Money() < 100 && UnitFactories+BuildingFactories+InfantryFactories > 0) {
+
+			// MBL 03.23.2020 - Change "Need more funds" to "Insufficient funds" per https://jaas.ea.com/browse/TDRA-5370
+			// Speak(VOX_NEED_MO_MONEY);
+			Speak(VOX_NO_CASH);
+
+			//
+			// !!! MBL 03.18.2020: 
+			// !!! Changing "Insufficient Funds" speak delay for this case to 1 minute instead of 2. 
+			// !!! Note that all other speak delays are 2 minutes in TD (SPEAK_DELAY) and RA (Rule.SpeakDelay)
+			// !!! This is per https://jaas.ea.com/browse/TDRA-4659 (Ted and Jim)
+			// !!! I Checked with Joe mostly okay with this change, but want to note that we are changing original behavior
+			// !!! All other speak delays in TD and RA (max capacity and low power) remain at 2 minutes.
+			// !!! Also, in Red Alert, this is still 2 minutes from Rules.ini (SpeakDelay variable)
+			//
+			// SpeakMoneyDelay.Set(Options.Normalize_Delay(SPEAK_DELAY));		// 2 minutes
+			//
+			// MBL 05.18.2020: Setting back to 2 minutes as requested per https://jaas.ea.com/browse/TDRA-5834
+			//
+			// SpeakMoneyDelay.Set(Options.Normalize_Delay(SPEAK_DELAY / 2));	// 1 minute (new)
+			SpeakMoneyDelay.Set(Options.Normalize_Delay(SPEAK_DELAY));			// 2 minutes (original)
+
+			int text_id = TXT_INSUFFICIENT_FUNDS;
+			char const * text = Text_String(TXT_INSUFFICIENT_FUNDS);
+			if (text != NULL) {
+				On_Message(text, 35.0f, text_id);
+			}
+		}
 		if (SpeakMaxedDelay.Expired() && IsMaxedOut) {
 			IsMaxedOut = false;
 			if ((Capacity - Tiberium) < 300 && Capacity > 500 && (BScan & (STRUCTF_REFINERY | STRUCTF_CONST))) {
@@ -1033,6 +1212,12 @@ void HouseClass::AI(void)
 			if (BScan & STRUCTF_CONST) {
 				Speak(VOX_LOW_POWER);
 				SpeakPowerDelay.Set(Options.Normalize_Delay(SPEAK_DELAY));
+
+				int text_id = TXT_LOW_POWER;
+				char const * text = Text_String(TXT_LOW_POWER);
+				if (text != NULL) {
+					On_Message(text, 35.0f, text_id);
+				}
 			}
 		}
 	}
@@ -1047,6 +1232,7 @@ void HouseClass::AI(void)
 			unit->Mark(MARK_CHANGE);
 		} else {
 			CELL cell = As_Cell(FlagLocation);
+			Map[cell].Flag_Update();
 			Map[cell].Redraw_Objects();
 		}
 	}
@@ -1108,7 +1294,8 @@ void HouseClass::AI(void)
 		**	If there is no ion cannon present, but there is an advanced communcation
 		**	center available, then make the ion cannon available as well.
 		*/
-		if ((ActiveBScan & STRUCTF_EYE) &&
+		if ((GameToPlay == GAME_NORMAL || Rule.AllowSuperWeapons) &&
+			(ActiveBScan & STRUCTF_EYE) &&
 			(ActLike == HOUSE_GOOD || GameToPlay != GAME_NORMAL) &&
 			(IsHuman || GameToPlay != GAME_NORMAL)) {
 
@@ -1117,9 +1304,16 @@ void HouseClass::AI(void)
 			/*
 			**	Flag the sidebar to be redrawn if necessary.
 			*/
-			if (this == PlayerPtr) {
-				Map.Add(RTTI_SPECIAL, SPC_ION_CANNON);
-				Map.Column[1].Flag_To_Redraw();
+			// Add to Glyphx multiplayer sidebar. ST - 3/22/2019 1:50PM
+			if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+				if (IsHuman) {
+					Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_ION_CANNON, this);
+				}
+			} else {
+				if (this == PlayerPtr) {
+					Map.Add(RTTI_SPECIAL, SPC_ION_CANNON);
+					Map.Column[1].Flag_To_Redraw();
+				}
 			}
 		}
 	}
@@ -1170,15 +1364,22 @@ void HouseClass::AI(void)
 		**	If there is no nuke strike present, but there is a Temple of Nod
 		**	available, then make the nuke strike strike available.
 		*/
-		if ((ActiveBScan & STRUCTF_TEMPLE) && Has_Nuke_Device() && IsHuman) {
+		if ((GameToPlay == GAME_NORMAL || Rule.AllowSuperWeapons) && (ActiveBScan & STRUCTF_TEMPLE) && Has_Nuke_Device() && IsHuman) {
 			NukeStrike.Enable((GameToPlay == GAME_NORMAL), this == PlayerPtr);
 
 			/*
 			**	Flag the sidebar to be redrawn if necessary.
 			*/
-			if (this == PlayerPtr) {
-				Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
-				Map.Column[1].Flag_To_Redraw();
+			// Add to Glyphx multiplayer sidebar. ST - 3/22/2019 1:50PM
+			if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+				if (IsHuman) {
+					Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB, this);
+				}
+			} else {
+				if (this == PlayerPtr) {
+					Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
+					Map.Column[1].Flag_To_Redraw();
+				}
 			}
 		}
 	}
@@ -1207,9 +1408,16 @@ void HouseClass::AI(void)
 		IsAirstrikePending = false;
 		if (AirStrike.Enable(false, this == PlayerPtr)) {
 			AirStrike.Forced_Charge(this == PlayerPtr);
-			if (this == PlayerPtr) {
-				Map.Add(RTTI_SPECIAL, SPC_AIR_STRIKE);
-				Map.Column[1].Flag_To_Redraw();
+			// Add to Glyphx multiplayer sidebar. ST - 3/22/2019 1:50PM
+			if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+				if (IsHuman) {
+					Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_AIR_STRIKE, this);
+				}
+			} else {
+				if (this == PlayerPtr) {
+					Map.Add(RTTI_SPECIAL, SPC_AIR_STRIKE);
+					Map.Column[1].Flag_To_Redraw();
+				}
 			}
 		}
 	}
@@ -1226,6 +1434,10 @@ void HouseClass::AI(void)
 
 	}
 #endif
+
+	if (GameToPlay != GAME_NORMAL && Class->House != HOUSE_JP) {
+		Check_Pertinent_Structures();
+	}
 
 	/*
 	** Special win/lose check for multiplayer games; by-passes the
@@ -1360,7 +1572,45 @@ void HouseClass::AI(void)
 				}
 			}
 		}
+		if (!(BScan & (STRUCTF_RADAR|STRUCTF_EYE))) {
+			Radar = RADAR_NONE;
+		} else {
+			Radar = (Map.Is_Radar_Active() || Map.Is_Radar_Activating()) ? RADAR_ON : RADAR_OFF;
+		}
 	}
+
+	
+	VisibleCredits.AI(false, this, true);
+
+
+	/*
+	** Copied from Red Alert for multiplayer AI. ST - 7/23/2019 3:02PM
+	** 
+	** 
+	**	
+	*/
+#ifdef USE_RA_AI	
+	if (GameToPlay == GAME_GLYPHX_MULTIPLAYER && IsHuman == false) {
+		
+		/*
+		** Perform any expert system AI processing.
+		*/
+		if (IsBaseBuilding && AITimer == 0) {
+			AITimer = Expert_AI();
+		}
+
+		if (!IsBaseBuilding && State == STATE_ENDGAME) {
+			Fire_Sale();
+			Do_All_To_Hunt();
+		}
+
+		AI_Building();
+		AI_Unit();
+		AI_Vessel();
+		AI_Infantry();
+		AI_Aircraft();
+	}
+#endif
 
 	/*
 	**	If the production possibilities need to be recalculated, then do so now. This must
@@ -1400,6 +1650,8 @@ void HouseClass::AI(void)
 				}
 			}
 		}
+
+		Recalculate_Placement_Distances();
 	}
 }
 
@@ -1420,12 +1672,22 @@ void HouseClass::AI(void)
  * HISTORY:                                                                                    *
  *   12/27/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void HouseClass::Attacked(void)
+void HouseClass::Attacked(BuildingClass* source)
 {
 	Validate();
+
 	if (SpeakAttackDelay.Expired() && PlayerPtr->Class->House == Class->House) {
-		Speak(VOX_BASE_UNDER_ATTACK);
-		SpeakAttackDelay.Set(Options.Normalize_Delay(SPEAK_DELAY));
+
+		if (GameToPlay == GAME_NORMAL) {
+			Speak(VOX_BASE_UNDER_ATTACK, NULL, source ? source->Center_Coord() : 0);
+		} else {
+			Speak(VOX_BASE_UNDER_ATTACK, this);
+		}
+
+		// MBL 06.13.2020 - Timing change from 2 minute cooldown, per https://jaas.ea.com/browse/TDRA-6784
+		// SpeakAttackDelay.Set(Options.Normalize_Delay(SPEAK_DELAY)); // 2 minutes
+		// SpeakAttackDelay.Set(Options.Normalize_Delay(TICKS_PER_MINUTE/2)); // 30 seconds as requested
+		SpeakAttackDelay.Set(Options.Normalize_Delay( (TICKS_PER_MINUTE/2)+(TICKS_PER_SECOND*5) )); // Tweaked for accuracy
 
 		/*
 		**	If there is a trigger event associated with being attacked, process it
@@ -1513,7 +1775,7 @@ void HouseClass::Spend_Money(unsigned money)
 {
 	Validate();
 	long oldtib = Tiberium;
-	if (money > Tiberium) {
+	if ((int)money > Tiberium) {
 		money -= (unsigned)Tiberium;
 		Tiberium = 0;
 		Credits -= money;
@@ -1954,6 +2216,13 @@ unsigned char const * HouseClass::Remap_Table(bool blushing, bool unit) const
 			return(RemapRed);
 		}
 
+		/*
+		**	Special case Jurassic missions to use the bluegrey remapping
+		*/
+		if (Special.IsJurassic && Class->House == HOUSE_MULTI4) {
+			return(RemapLtBlue);
+		}
+
 		return(Class->RemapTable);
 	} else {
 
@@ -2110,6 +2379,16 @@ ProdFailType HouseClass::Begin_Production(RTTIType type, int id)
 		*factory = Factories.ID(fptr);
 		result = (tech) ? fptr->Set(*tech, *this) : fptr->Set(id, *this);
 		initial_start = true;
+
+		/*
+		** If set failed, we probably reached the production cap. Don't let the factory linger, preventing further production attempts.
+		** ST - 3/17/2020 2:03PM
+		*/
+		if (!result) {
+			delete fptr;
+			fptr = NULL;
+			*factory = -1;
+		}
 	}
 
 	if (result) {
@@ -2119,8 +2398,15 @@ ProdFailType HouseClass::Begin_Production(RTTIType type, int id)
 		**	Link this factory to the sidebar so that proper graphic feedback
 		**	can take place.
 		*/
-		if (PlayerPtr == this) {
-			Map.Factory_Link(*factory, type, id);
+		// Handle Glyphx multiplayer sidebar. ST - 3/26/2019 1:27PM
+		if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+			if (IsHuman) {
+				Sidebar_Glyphx_Factory_Link(*factory, type, id, this);
+			}
+		} else {		 
+			if (PlayerPtr == this) {
+				Map.Factory_Link(*factory, type, id);
+			}
 		}
 
 		return(PROD_OK);
@@ -2279,14 +2565,31 @@ ProdFailType HouseClass::Abandon_Production(RTTIType type)
 	/*
 	**	Tell the sidebar that it needs to be redrawn because of this.
 	*/
-	if (PlayerPtr == this) {
-		Map.Abandon_Production(type, *factory);
+	// Handle Glyphx multiplayer sidebar. ST - 3/22/2019 2:01PM
+	if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+		if (IsHuman) {
+			Sidebar_Glyphx_Abandon_Production(type, *factory, this);
+			
+			// Need to clear pending object here if legacy renderer enabled
 
-		if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING) {
-			Map.PendingObjectPtr = 0;
-			Map.PendingObject = 0;
-			Map.PendingHouse = HOUSE_NONE;
-			Map.Set_Cursor_Shape(0);
+			if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING && Map.PendingObjectPtr) {
+				Map.PendingObjectPtr = 0;
+				Map.PendingObject = 0;
+				Map.PendingHouse = HOUSE_NONE;
+				Map.Set_Cursor_Shape(0);
+			}
+		}
+	} else {
+
+		if (PlayerPtr == this) {
+			Map.Abandon_Production(type, *factory);
+
+			if (type == RTTI_BUILDINGTYPE || type == RTTI_BUILDING) {
+				Map.PendingObjectPtr = 0;
+				Map.PendingObject = 0;
+				Map.PendingHouse = HOUSE_NONE;
+				Map.Set_Cursor_Shape(0);
+			}
 		}
 	}
 
@@ -2371,18 +2674,25 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 	Validate();
 	BuildingClass * launchsite = 0;
 	AnimClass * anim = 0;
+	
+	// Added. ST - 12/2/2019 11:26AM
+	bool fired = false;
+	const char *what = NULL;
+	
 	int index;
 	switch (id) {
 
 		case SPC_ION_CANNON:
 			if (IonCannon.Is_Ready()) {
 				anim = new AnimClass(ANIM_ION_CANNON, Cell_Coord(cell));
-				if (anim) anim->Owner = Class->House;
+				if (anim) anim->Set_Owner(Class->House);
 				if (this == PlayerPtr) {
 					Map.IsTargettingMode = false;
 				}
 				IonCannon.Discharged(PlayerPtr == this);
 				IsRecalcNeeded = true;
+				fired = true;
+				what = "ION";
 			}
 			break;
 
@@ -2447,7 +2757,7 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 						} else {
 							bullet->PrimaryFacing.Set_Current(DIR_S);
 						}
-						Speak(VOX_INCOMING_NUKE);
+						Speak(VOX_INCOMING_NUKE); // "Nuclear Warhead Approaching" - "NUKE1"
 						Sound_Effect(VOC_NUKE_FIRE, start);
 					}
 				}
@@ -2456,6 +2766,8 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 				}
 				NukeStrike.Discharged(this == PlayerPtr);
 				IsRecalcNeeded = true;
+				fired = true;
+				what = "NUKE";
 			}
 			break;
 
@@ -2473,9 +2785,19 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
 				}
 				AirStrike.Discharged(this == PlayerPtr);
 				IsRecalcNeeded = true;
+				fired = true;
+				what = "AIR";
 			}
 			break;
 	}
+
+	/*
+	** Maybe trigger an achivement. ST - 12/2/2019 11:25AM
+	*/
+	if (IsHuman && fired && what) {
+		On_Achievement_Event(this, "SUPERWEAPON_FIRED", what);
+	}
+
 	return(true);
 }
 
@@ -2499,6 +2821,8 @@ bool HouseClass::Place_Special_Blast(SpecialWeaponType id, CELL cell)
  * HISTORY:                                                                                    *
  *   05/18/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
+extern void On_Ping(const HouseClass* player_ptr, COORDINATE coord);
+
 bool HouseClass::Place_Object(RTTIType type, CELL cell)
 {
 	Validate();
@@ -2550,6 +2874,7 @@ bool HouseClass::Place_Object(RTTIType type, CELL cell)
 			TechnoClass * pending = factory->Get_Object();
 			if (pending) {
 				TechnoClass * builder = pending->Who_Can_Build_Me(false, false);
+				TechnoTypeClass const *object_type = pending->Techno_Type_Class();
 
 				if (builder && builder->Exit_Object(pending)) {
 
@@ -2558,14 +2883,35 @@ bool HouseClass::Place_Object(RTTIType type, CELL cell)
 					**	the production manager tied to this slot in the sidebar. Its job
 					**	has been completed.
 					*/
+					factory->Set_Is_Blocked(false);
 					factory->Completed();
 					Abandon_Production(type);
+
+					/*
+					** Could be tied to an achievement. ST - 11/11/2019 11:56AM
+					*/
+					if (IsHuman) {
+						if (object_type) {
+							On_Achievement_Event(this, "UNIT_CONSTRUCTED", object_type->IniName);
+						}
+						if (pending->IsActive) {
+							On_Ping(this, pending->Center_Coord());
+						}
+					}
+
 				} else {
 
 					/*
 					**	The object could not leave under it's own power. Just wait
 					**	until the player tries to place the object again.
 					*/
+					
+					/*
+					** Flag that it's blocked so we can re-try the exit later.
+					** This would have been a bad idea under the old peer-peer code since it would have pumped events into
+					** the queue too often. ST - 2/25/2020 11:56AM
+					*/
+					factory->Set_Is_Blocked(true);
 					return(false);
 				}
 			}
@@ -3168,6 +3514,59 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 	Validate();
 	TechnoTypeClass const * techno = NULL;
 
+#ifdef USE_RA_AI
+	//
+	// Copied from RA for AI. ST - 7/25/2019 3:58PM
+	//
+	if (!IsHuman && GameToPlay != GAME_NORMAL) {
+		switch (objecttype) {
+			case RTTI_AIRCRAFT:
+			case RTTI_AIRCRAFTTYPE:
+				if (BuildAircraft != AIRCRAFT_NONE) {
+					return(&AircraftTypeClass::As_Reference(BuildAircraft));
+				}
+				return(NULL);
+
+			/*
+			**	Unit construction is based on the rule that up to twice the number required
+			**	to fill all teams will be created.
+			*/
+			case RTTI_UNIT:
+			case RTTI_UNITTYPE:
+				if (BuildUnit != UNIT_NONE) {
+					return(&UnitTypeClass::As_Reference(BuildUnit));
+				}
+				return(NULL);
+
+			/*
+			**	Infantry construction is based on the rule that up to twice the number required
+			**	to fill all teams will be created.
+			*/
+			case RTTI_INFANTRY:
+			case RTTI_INFANTRYTYPE:
+				if (BuildInfantry != INFANTRY_NONE) {
+					return(&InfantryTypeClass::As_Reference(BuildInfantry));
+				}
+				return(NULL);
+
+			/*
+			**	Building construction is based upon the preconstruction list.
+			*/
+			case RTTI_BUILDING:
+			case RTTI_BUILDINGTYPE:
+				if (BuildStructure != STRUCT_NONE) {
+					return(&BuildingTypeClass::As_Reference(BuildStructure));
+				}
+				return(NULL);
+		}
+
+		return NULL;
+	}
+
+#endif //USE_RA_AI
+
+
+
 	switch (objecttype) {
 
 		/*
@@ -3183,7 +3582,7 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 				**	harvester if possible. Never replace harvesters if the game
 				**	is in easy mode.
 				*/
-				if (!Special.IsEasy && !IsHuman && (ActiveBScan & STRUCTF_REFINERY) && !(UScan & UNITF_HARVESTER)) {
+				if (!(GameToPlay == GAME_NORMAL && PlayerPtr->Difficulty == DIFF_EASY) && !IsHuman && (ActiveBScan & STRUCTF_REFINERY) && !(UScan & UNITF_HARVESTER)) {
 					techno = &UnitTypeClass::As_Reference(UNIT_HARVESTER);
 					if (techno->Scenario <= BuildLevel) break;
 					techno = 0;
@@ -3206,7 +3605,8 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 				**	Build a list of the maximum of each type we wish to produce. This will be
 				**	twice the number required to fill all teams.
 				*/
-				for (int index = 0; index < Teams.Count(); index++) {
+				int index;
+				for (index = 0; index < Teams.Count(); index++) {
 					TeamClass * tptr = Teams.Ptr(index);
 					if (tptr) {
 						TeamTypeClass const * team = tptr->Class;
@@ -3234,7 +3634,7 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 							for (int subindex = 0; subindex < team->ClassCount; subindex++) {
 								if (team->Class[subindex]->What_Am_I() == RTTI_UNITTYPE) {
 									int subtype = ((UnitTypeClass const *)(team->Class[subindex]))->Type;
-									counter[subtype] = MAX(counter[subtype], team->DesiredNum[subindex]);
+									counter[subtype] = MAX(counter[subtype], (int)team->DesiredNum[subindex]);
 								}
 							}
 						}
@@ -3302,7 +3702,8 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 				**	Build a list of the maximum of each type we wish to produce. This will be
 				**	twice the number required to fill all teams.
 				*/
-				for (int index = 0; index < Teams.Count(); index++) {
+				int index;
+				for (index = 0; index < Teams.Count(); index++) {
 					TeamClass * tptr = Teams.Ptr(index);
 					if (tptr) {
 						TeamTypeClass const * team = tptr->Class;
@@ -3330,7 +3731,7 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 								if (team->Class[subindex]->What_Am_I() == RTTI_INFANTRYTYPE) {
 									int subtype = ((InfantryTypeClass const *)(team->Class[subindex]))->Type;
 //									counter[subtype] = 1;
-									counter[subtype] = MAX(counter[subtype], team->DesiredNum[subindex]);
+									counter[subtype] = MAX(counter[subtype], (int)team->DesiredNum[subindex]);
 									counter[subtype] = MIN(counter[subtype], 5);
 								}
 							}
@@ -3413,7 +3814,7 @@ TechnoTypeClass const * HouseClass::Suggest_New_Object(RTTIType objecttype) cons
 bool HouseClass::Flag_Remove(TARGET target, bool set_home)
 {
 	Validate();
-	int rc;
+	bool rc = false;
 
 	if (Target_Legal(target)) {
 
@@ -3452,10 +3853,8 @@ bool HouseClass::Flag_Remove(TARGET target, bool set_home)
 				FlagHome = 0;
 			}
 		}
-
-		return(rc);
 	}
-	return(false);
+	return(rc);
 }
 
 
@@ -3557,7 +3956,8 @@ bool HouseClass::Flag_Attach(CELL cell, bool set_home)
 		/*
 		**	If we've found a spot for the flag, place the flag at the new cell.
 		**	if 'set_home' is set, OR this house has no current flag home cell,
-		**	mark that cell as this house's flag home cell.
+		**	mark that cell as this house's flag home cell. Otherwise fall back
+		**	on returning the flag to its home.
 		*/
 		if (rc) {
 			FlagLocation = As_Target(newcell);
@@ -3566,6 +3966,9 @@ bool HouseClass::Flag_Attach(CELL cell, bool set_home)
 				Map[newcell].Overlay = OVERLAY_FLAG_SPOT;
 				FlagHome = newcell;
 			}
+		}
+		else if (FlagHome != 0) {
+			rc = Map[FlagHome].Flag_Place(Class->House);
 		}
 
 		return(rc);
@@ -3607,6 +4010,7 @@ bool HouseClass::Flag_Attach(UnitClass * object, bool set_home)
 	return(false);
 }
 
+extern void On_Defeated_Message(const char* message, float timeout_seconds);
 
 /***************************************************************************
  * HouseClass::MPlayer_Defeated -- multiplayer; house is defeated          *
@@ -3646,6 +4050,19 @@ void HouseClass::MPlayer_Defeated(void)
 	------------------------------------------------------------------------*/
 	IsDefeated = true;
 
+#ifdef USE_RA_AI
+	/*
+	** Moved in from RA for AI. ST - 7/24/2019 4:02PM
+	*/
+	/*
+	**	If this is a computer controlled house, then all computer controlled
+	**	houses become paranoid.
+	*/
+	if (IQ == Rule.MaxIQ && !IsHuman && Rule.IsComputerParanoid) {
+		Computer_Paranoid();
+	}
+#endif // USE_RA_AI
+
 	/*------------------------------------------------------------------------
 	Remove this house's flag & flag home cell
 	------------------------------------------------------------------------*/
@@ -3659,6 +4076,13 @@ void HouseClass::MPlayer_Defeated(void)
 		}
 	}
 
+	/*
+	**	Remove any one-time superweapons the player might have.
+	*/
+	IonCannon.Remove(true);
+	AirStrike.Remove(true);
+	NukeStrike.Remove(true);
+
 	/*------------------------------------------------------------------------
 	If this is me:
 	- Set MPlayerObiWan, so I can only send messages to all players, and
@@ -3668,7 +4092,6 @@ void HouseClass::MPlayer_Defeated(void)
 	------------------------------------------------------------------------*/
 	if (PlayerPtr == this) {
 		MPlayerObiWan = 1;
-		Debug_Unshroud = true;
 		HiddenPage.Clear();
 		Map.Flag_To_Redraw(true);
 
@@ -3676,8 +4099,12 @@ void HouseClass::MPlayer_Defeated(void)
 		Pop up a message showing that I was defeated
 		.....................................................................*/
 		sprintf(txt,Text_String(TXT_PLAYER_DEFEATED), MPlayerName);
-		Messages.Add_Message(txt, MPlayerTColors[MPlayerColorIdx], TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 600, 0, 0);
+		//Messages.Add_Message(txt, MPlayerTColors[MPlayerColorIdx], TPF_6PT_GRAD|TPF_USE_GRAD_PAL|TPF_FULLSHADOW, 600, 0, 0);
 		Map.Flag_To_Redraw(false);
+
+		int timeout = 600;
+		On_Defeated_Message(txt, timeout * 60.0f / TICKS_PER_MINUTE);
+		//Sound_Effect(VOC_INCOMING_MESSAGE);
 
 	} else {
 
@@ -3922,11 +4349,6 @@ void HouseClass::MPlayer_Defeated(void)
 			MPlayerCount = 0;
 		}
 	}
-
-	/*------------------------------------------------------------------------
-	Be sure our messages get displayed, even if we're about to exit.
-	------------------------------------------------------------------------*/
-	Map.Render();
 }
 
 
@@ -4188,11 +4610,13 @@ void HouseClass::Init_Data(PlayerColorType color, HousesType house, int credits)
 {
 	Validate();
 	Credits = InitialCredits = credits;
+	VisibleCredits.Current = Credits;
+
 	ActLike = house;
 	RemapColor = color;
 	switch (color) {
-		case REMAP_YELLOW:
-			RemapTable = RemapYellow;
+		case REMAP_GOLD:
+			RemapTable = RemapGold;
 			((unsigned char &)Class->Color) = 157;
 			((unsigned char &)Class->BrightColor) = 5;
 			break;
@@ -4203,8 +4627,8 @@ void HouseClass::Init_Data(PlayerColorType color, HousesType house, int credits)
 			((unsigned char &)Class->BrightColor) = 127;
 			break;
 
-		case REMAP_AQUA:
-			RemapTable = RemapBlueGreen;
+		case REMAP_LTBLUE:
+			RemapTable = RemapLtBlue;
 			((unsigned char &)Class->Color) = 135;
 			((unsigned char &)Class->BrightColor) = 2;
 			break;
@@ -4309,41 +4733,3947 @@ void HouseClass::Sell_Wall(CELL cell)
 			OverlayTypeClass const & optr = OverlayTypeClass::As_Reference(overlay);
 
 			if (optr.IsWall) {
-				int cost = 0;
+				BuildingTypeClass const * btype = NULL;
 				switch (overlay) {
 					case OVERLAY_SANDBAG_WALL:
-						cost = BuildingTypeClass::As_Reference(STRUCT_SANDBAG_WALL).Cost_Of();
+						btype = &BuildingTypeClass::As_Reference(STRUCT_SANDBAG_WALL);
 						break;
 
 					case OVERLAY_CYCLONE_WALL:
-						cost = BuildingTypeClass::As_Reference(STRUCT_CYCLONE_WALL).Cost_Of();
+						btype = &BuildingTypeClass::As_Reference(STRUCT_CYCLONE_WALL);
 						break;
 
 					case OVERLAY_BRICK_WALL:
-						cost = BuildingTypeClass::As_Reference(STRUCT_BRICK_WALL).Cost_Of();
+						btype = &BuildingTypeClass::As_Reference(STRUCT_BRICK_WALL);
 						break;
 
 					case OVERLAY_BARBWIRE_WALL:
-						cost = BuildingTypeClass::As_Reference(STRUCT_BARBWIRE_WALL).Cost_Of();
+						btype = &BuildingTypeClass::As_Reference(STRUCT_BARBWIRE_WALL);
 						break;
 
 					case OVERLAY_WOOD_WALL:
-						cost = BuildingTypeClass::As_Reference(STRUCT_WOOD_WALL).Cost_Of();
+						btype = &BuildingTypeClass::As_Reference(STRUCT_WOOD_WALL);
 						break;
 
 					default:
-						cost = 0;
 						break;
 				}
-				Refund_Money(cost/2);
-				Map[cell].Overlay = OVERLAY_NONE;
-				Map[cell].OverlayData = 0;
-				Map[cell].Owner = HOUSE_NONE;
-				Map[cell].Wall_Update();
-				Map[cell].Recalc_Attributes();
-				Map[cell].Redraw_Objects();
-				ObjectClass::Detach_This_From_All(::As_Target(cell), true);
+				if (btype != NULL && !btype->IsUnsellable) {
+
+					if (PlayerPtr == this) {
+						Sound_Effect(VOC_CASHTURN);
+					}
+
+					Refund_Money(btype->Cost_Of()/2);
+					Map[cell].Overlay = OVERLAY_NONE;
+					Map[cell].OverlayData = 0;
+					Map[cell].Owner = HOUSE_NONE;
+					Map[cell].Wall_Update();
+					CellClass * ncell = Map[cell].Adjacent_Cell(FACING_N);
+					if (ncell) ncell->Wall_Update();
+					CellClass * wcell = Map[cell].Adjacent_Cell(FACING_W);
+					if (wcell) wcell->Wall_Update();
+					CellClass * scell = Map[cell].Adjacent_Cell(FACING_S);
+					if (scell) scell->Wall_Update();
+					CellClass * ecell = Map[cell].Adjacent_Cell(FACING_E);
+					if (ecell) ecell->Wall_Update();
+					Map[cell].Recalc_Attributes();
+					Map[cell].Redraw_Objects();
+					ObjectClass::Detach_This_From_All(::As_Target(cell), true);
+				}
 			}
 		}
 	}
 }
+
+
+
+/***********************************************************************************************
+ * HouseClass::Check_Pertinent_Structures -- See if any useful structures remain               *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   1/31/2020 3:34PM ST : Created.                                                            *
+ *=============================================================================================*/
+void HouseClass::Check_Pertinent_Structures(void)
+{
+	/*
+	** New default win mode to avoid griefing. ST - 1/31/2020 3:33PM
+	**
+	** Game is over when no pertinent structures remain
+	*/
+
+	if (!Special.IsEarlyWin) {
+		return;
+	}
+		  
+	if (IsToDie || IsToWin || IsToLose) {
+		return;
+	}
+
+	// MBL 07.15.2020 - Prevention of recent issue with constant "player defeated logic" and message to client spamming
+	// Per https://jaas.ea.com/browse/TDRA-7433
+	//
+	if (IsDefeated) {
+		return;
+	}
+
+	bool any_good_buildings = false;
+	
+	for (int index = 0; index < Buildings.Count(); index++) {
+		BuildingClass *b = Buildings.Ptr(index);
+
+		if (b && b->IsActive && b->House == this) {
+			if (!b->Class->IsWall) {
+				if (!b->IsInLimbo && b->Strength > 0) {
+					any_good_buildings = true;
+					break;
+				}
+			}
+		}
+	}
+	
+	if (!any_good_buildings) {
+		for (int index = 0; index < Units.Count(); index++) {
+			UnitClass * unit = Units.Ptr(index);
+
+			if (unit && unit->IsActive && *unit == UNIT_MCV && unit->House == this) {
+				if (!unit->IsInLimbo && unit->Strength > 0) {
+					any_good_buildings = true;
+					break;
+				}
+			}
+		}
+	}
+
+	if (!any_good_buildings) {
+		Flag_To_Die();
+	}
+}
+
+
+
+
+/***********************************************************************************************
+ * HouseClass::Init_Unit_Trackers -- Allocate the unit trackers for the house                  *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   4/23/2020 11:06PM ST : Created.                                                           *
+ *=============================================================================================*/
+void HouseClass::Init_Unit_Trackers(void)
+{		
+	AircraftTotals = new UnitTrackerClass( (int) AIRCRAFT_COUNT);
+	InfantryTotals = new UnitTrackerClass( (int) INFANTRY_COUNT);
+	UnitTotals = new UnitTrackerClass ( (int) UNIT_COUNT);
+	BuildingTotals = new UnitTrackerClass ( (int) STRUCT_COUNT);
+
+	DestroyedAircraft = new UnitTrackerClass ( (int) AIRCRAFT_COUNT);
+	DestroyedInfantry = new UnitTrackerClass( (int) INFANTRY_COUNT);
+	DestroyedUnits = new UnitTrackerClass ( (int) UNIT_COUNT);
+	DestroyedBuildings = new UnitTrackerClass ( (int) STRUCT_COUNT);
+
+	CapturedBuildings = new UnitTrackerClass ( (int) STRUCT_COUNT);
+	TotalCrates = new UnitTrackerClass ( TOTAL_CRATE_TYPES );	//15 crate types
+}
+
+
+
+/***********************************************************************************************
+ * HouseClass::Free_Unit_Trackers -- Free the unit trackers for the house                      *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   4/23/2020 11:06PM ST : Created.                                                           *
+ *=============================================================================================*/
+void HouseClass::Free_Unit_Trackers(void)
+{		
+	if (AircraftTotals) {
+		delete AircraftTotals;
+		AircraftTotals = NULL;
+	}
+
+	if (InfantryTotals) {
+		delete InfantryTotals;
+		InfantryTotals = NULL;
+	}
+
+	if (UnitTotals) {
+		delete UnitTotals;
+		UnitTotals = NULL;
+	}
+
+	if (BuildingTotals) {
+		delete BuildingTotals;
+		BuildingTotals = NULL;
+	}
+
+	if (DestroyedAircraft) {
+		delete DestroyedAircraft;
+		DestroyedAircraft = NULL;
+	}
+
+	if (DestroyedInfantry) {
+		delete DestroyedInfantry;
+		DestroyedInfantry = NULL;
+	}
+
+	if (DestroyedUnits) {
+		delete DestroyedUnits;
+		DestroyedUnits = NULL;
+	}
+
+	if (DestroyedBuildings) {
+		delete DestroyedBuildings;
+		DestroyedBuildings = NULL;
+	}
+
+	if (CapturedBuildings) {
+		delete CapturedBuildings;
+		CapturedBuildings = NULL;
+	}
+
+	if (TotalCrates) {
+		delete TotalCrates;
+		TotalCrates = NULL;
+	}
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#ifdef USE_RA_AI	
+
+
+
+/***********************************************************************************************
+
+ Below AI code imported from RA
+
+***********************************************************************************************/
+
+#ifndef ARRAY_SIZE
+#define ARRAY_SIZE(a)	(sizeof(a)/sizeof(a[0]))
+#endif
+
+/*
+** In RA, Control is a container for other variables. In TD, they are defined in the class
+*/
+#define Control (*this)
+
+/*
+** Percent_Chance - implementation similar to Red Alert
+*/
+inline bool Percent_Chance(int percent)
+{
+	return (Random_Pick(0, 99) < percent);
+}
+
+
+/*
+** Engineer was renamed to RENOVATOR for RA
+*/
+#define INFANTRY_RENOVATOR INFANTRY_E7
+
+
+TFixedIHeapClass<HouseClass::BuildChoiceClass> HouseClass::BuildChoice;
+
+/*
+** This is a replacement for the RA 'fixed' round up function. It takes the equivalent of a 'fixed' value, but returns just the integer part
+** ST - 7/26/2019 11:13AM
+*/
+unsigned short Round_Up(unsigned short val)
+{
+	if ((val & 0xff) == 0) {
+		return val;
+	}
+	val &= 0xff00;
+	val += 0x0100;
+	val >>= 8;
+	return val;
+}
+
+
+unsigned short fixed(int val) {return (unsigned short)val;}
+
+
+
+/***********************************************************************************************
+ * HouseClass::Suggest_New_Building -- Examines the situation and suggests a building.         *
+ *                                                                                             *
+ *    This routine is called when a construction yard needs to know what to build next. It     *
+ *    will either examine the prebuilt base list or try to figure out what to build next       *
+ *    based on the current game situation.                                                     *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with a pointer to the building type class to build.                        *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/27/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+BuildingTypeClass const * HouseClass::Suggest_New_Building(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (BuildStructure != STRUCT_NONE) {
+		return(&BuildingTypeClass::As_Reference(BuildStructure));
+	}
+	return(NULL);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Find_Building -- Finds a building of specified type.                            *
+ *                                                                                             *
+ *    This routine is used to find a building of the specified type. This is particularly      *
+ *    useful for when some event requires a specific building instance. The nuclear missile    *
+ *    launch is a good example.                                                                *
+ *                                                                                             *
+ * INPUT:   type  -- The building type to scan for.                                            *
+ *                                                                                             *
+ *          zone  -- The zone that the building must be located in. If no zone specific search *
+ *                   is desired, then pass ZONE_NONE.                                          *
+ *                                                                                             *
+ * OUTPUT:  Returns with a pointer to the building type requested. If there is no building     *
+ *          of the type requested, then NULL is returned.                                      *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/27/1995 JLB : Created.                                                                 *
+ *   10/02/1995 JLB : Allows for zone specifics.                                               *
+ *=============================================================================================*/
+BuildingClass * HouseClass::Find_Building(StructType type, ZoneType zone) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	Only scan if we KNOW there is at least one building of the type
+	**	requested.
+	*/
+	if (BQuantity[type] > 0) {
+
+		/*
+		**	Search for a suitable launch site for this missile.
+		*/
+		for (int index = 0; index < Buildings.Count(); index++) {
+			BuildingClass * b = Buildings.Ptr(index);
+			if (b && !b->IsInLimbo && b->House == this && *b == type) {
+				if (zone == ZONE_NONE || Which_Zone(b) == zone) {
+					return(b);
+				}
+			}
+		}
+	}
+	return(NULL);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Find_Build_Location -- Finds a suitable building location.                      *
+ *                                                                                             *
+ *    This routine is used to find a suitable building location for the building specified.    *
+ *    The auto base building logic uses this when building the base for the computer.          *
+ *                                                                                             *
+ * INPUT:   building -- Pointer to the building that needs to be placed down.                  *
+ *                                                                                             *
+ * OUTPUT:  Returns with the coordinate to place the building at. If there are no suitable     *
+ *          locations, then NULL is returned.                                                  *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/27/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+COORDINATE HouseClass::Find_Build_Location(BuildingClass * building) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	int zonerating[ZONE_COUNT];
+	struct {
+		int AntiAir;			// Average air defense for the base.
+		int AntiArmor;			// Average armor defense for the base.
+		int AntiInfantry;		// Average infantry defense for the base.
+	} zoneinfo = {0,0,0};
+	int antiair = building->Anti_Air();
+	int antiarmor = building->Anti_Armor();
+	int antiinfantry = building->Anti_Infantry();
+	bool adj = true;
+
+	/*
+	**	Never place combat buildings adjacent to each other. This is partly
+	**	because combat buildings don't have a bib and jamming will occur as well
+	**	as because spacing defensive buildings out will yield a better
+	**	defense.
+	*/
+	if (antiair || antiarmor || antiinfantry) {
+		adj = false;
+	}
+
+	/*
+	**	Determine the average zone strengths for the base. This value is
+	**	used to determine what zones are considered under or over strength.
+	*/
+	ZoneType z;
+	for (z = ZONE_NORTH; z < ZONE_COUNT; z++) {
+		zoneinfo.AntiAir += ZoneInfo[z].AirDefense;
+		zoneinfo.AntiArmor += ZoneInfo[z].ArmorDefense;
+		zoneinfo.AntiInfantry += ZoneInfo[z].InfantryDefense;
+	}
+	zoneinfo.AntiAir /= ZONE_COUNT-ZONE_NORTH;
+	zoneinfo.AntiArmor /= ZONE_COUNT-ZONE_NORTH;
+	zoneinfo.AntiInfantry /= ZONE_COUNT-ZONE_NORTH;
+
+	/*
+	**	Give each zone a rating for value. The higher the value the more desirable
+	**	to place the specified building in that zone. Factor the average value of
+	**	zone defense such that more weight is given to zones that are very under
+	**	defended.
+	*/
+	memset(&zonerating[0], '\0', sizeof(zonerating));
+	for (z = ZONE_FIRST; z < ZONE_COUNT; z++) {
+		int diff;
+
+		diff = zoneinfo.AntiAir-ZoneInfo[z].AirDefense;
+		if (z == ZONE_CORE) diff /= 2;
+		if (diff > 0) {
+			zonerating[z] += min(antiair, diff);
+		}
+
+		diff = zoneinfo.AntiArmor-ZoneInfo[z].ArmorDefense;
+		if (z == ZONE_CORE) diff /= 2;
+		if (diff > 0) {
+			zonerating[z] += min(antiarmor, diff);
+		}
+
+		diff = zoneinfo.AntiInfantry-ZoneInfo[z].InfantryDefense;
+		if (z == ZONE_CORE) diff /= 2;
+		if (diff > 0) {
+			zonerating[z] += min(antiinfantry, diff);
+		}
+	}
+
+	/*
+	**	Now that each zone has been given a desirability rating, find the zone
+	**	with the greatest value and try to place the building in that zone.
+	*/
+	ZoneType zone = Random_Pick(ZONE_FIRST, ZONE_WEST);
+	int largest = 0;
+	for (z = ZONE_FIRST; z < ZONE_COUNT; z++) {
+		if (zonerating[z] > largest) {
+			zone = z;
+			largest = zonerating[z];
+		}
+	}
+
+	CELL zcell = Find_Cell_In_Zone(building, zone);
+	if (zcell) {
+		return(Cell_Coord(zcell));
+	}
+
+	/*
+	**	Could not build in preferred zone, so try building in any zone.
+	*/
+	static ZoneType _zones[] = {ZONE_CORE, ZONE_NORTH, ZONE_SOUTH, ZONE_EAST, ZONE_WEST};
+	int start = Random_Pick(0U, ARRAY_SIZE(_zones)-1);
+	for (int zz = 0; zz < ARRAY_SIZE(_zones); zz++) {
+		ZoneType tryzone = _zones[(zz + start) % ARRAY_SIZE(_zones)];
+		zcell = Find_Cell_In_Zone(building, tryzone);
+		if (zcell) return(zcell);
+	}
+
+	return(NULL);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Recalc_Center -- Recalculates the center point of the base.                     *
+ *                                                                                             *
+ *    This routine will average the location of the base and record the center point. The      *
+ *    recorded center point is used to determine such things as how far the base is spread     *
+ *    out and where to protect the most. This routine should be called whenever a building     *
+ *    is created or destroyed.                                                                 *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/28/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Recalc_Center(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	First presume that there is no base. If there is a base, then these values will be
+	**	properly filled in below.
+	*/
+	Center = 0;
+	Radius = 0;
+	for (ZoneType zone = ZONE_FIRST; zone < ZONE_COUNT; zone++) {
+		ZoneInfo[zone].AirDefense = 0;
+		ZoneInfo[zone].ArmorDefense = 0;
+		ZoneInfo[zone].InfantryDefense = 0;
+	}
+
+	/*
+	**	Only process the center base size/position calculation if there are buildings to
+	**	consider. When no buildings for this house are present, then no processing need
+	**	occur.
+	*/
+	if (CurBuildings > 0) {
+		int x = 0;
+		int y = 0;
+		int count = 0;
+		int index;
+
+		for (index = 0; index < Buildings.Count(); index++) {
+			BuildingClass const * b = Buildings.Ptr(index);
+
+			if (b != NULL && !b->IsInLimbo && (HouseClass *)b->House == this && b->Strength > 0) {
+
+				/*
+				**	Give more "weight" to buildings that cost more. The presumption is that cheap
+				**	buildings don't affect the base disposition as much as the more expensive
+				**	buildings do.
+				*/
+				int weight = (b->Class->Cost_Of() / 1000)+1;
+				for (int i = 0; i < weight; i++) {
+					x += Coord_X(b->Center_Coord());
+					y += Coord_Y(b->Center_Coord());
+					count++;
+				}
+			}
+		}
+
+		/*
+		**	This second check for quantity of buildings is necessary because the first
+		**	check against CurBuildings doesn't take into account if the building is in
+		**	limbo, but for base calculation, the limbo state disqualifies a building
+		**	from being processed. Thus, CurBuildings may indicate a base, but count may
+		**	not match.
+		*/
+		if (count > 0) {
+			x /= count;
+			y /= count;
+
+#ifdef NEVER
+			/*
+			**	Bias the center of the base away from the edges of the map.
+			*/
+			LEPTON left = Cell_To_Lepton(Map.MapCellX + 10);
+			LEPTON top = Cell_To_Lepton(Map.MapCellY + 10);
+			LEPTON right = Cell_To_Lepton(Map.MapCellX + Map.MapCellWidth - 10);
+			LEPTON bottom = Cell_To_Lepton(Map.MapCellY + Map.MapCellHeight - 10);
+			if (x < left) x = left;
+			if (x > right) x = right;
+			if (y < top) y = top;
+			if (y > bottom) y = bottom;
+#endif
+
+			Center = XY_Coord(x, y);
+		}
+
+		/*
+		**	If there were any buildings discovered as legal to consider as part of the base,
+		**	then figure out the general average radius of the building disposition as it
+		**	relates to the center of the base.
+		*/
+		if (count > 1) {
+			int radius = 0;
+	
+			for (index = 0; index < Buildings.Count(); index++) {
+				BuildingClass const * b = Buildings.Ptr(index);
+
+				if (b != NULL && !b->IsInLimbo && (HouseClass *)b->House == this && b->Strength > 0) {
+					radius += Distance(Center, b->Center_Coord());
+				}
+			}
+			Radius = max(radius / count, 2 * CELL_LEPTON_W);
+
+			/*
+			**	Determine the relative strength of each base defense zone.
+			*/
+			for (index = 0; index < Buildings.Count(); index++) {
+				BuildingClass const * b = Buildings.Ptr(index);
+
+				if (b != NULL && !b->IsInLimbo && (HouseClass *)b->House == this && b->Strength > 0) {
+					ZoneType z = Which_Zone(b);
+
+					if (z != ZONE_NONE) {
+						ZoneInfo[z].ArmorDefense += b->Anti_Armor();
+						ZoneInfo[z].AirDefense += b->Anti_Air();
+						ZoneInfo[z].InfantryDefense += b->Anti_Infantry();
+					}
+				}
+			}
+
+		} else {
+			Radius = 0x0200;
+		}
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Expert_AI -- Handles expert AI processing.                                      *
+ *                                                                                             *
+ *    This routine is called when the computer should perform expert AI processing. This       *
+ *    method of AI is categorized as an "Expert System" process.                               *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns the number of game frames to delay before calling this routine again.      *
+ *                                                                                             *
+ * WARNINGS:   This is relatively time consuming -- call periodically.                         *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int HouseClass::Expert_AI(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	BuildingClass * b = 0;
+	bool stop = false;
+	int time = TICKS_PER_SECOND * 10;
+
+	/*
+	**	If the current enemy no longer has a base or is defeated, then don't consider
+	**	that house a threat anymore. Clear out the enemy record and then try
+	**	to find a new enemy.
+	*/
+	if (Enemy != HOUSE_NONE) {
+		HouseClass * h = HouseClass::As_Pointer(Enemy);
+
+		if (h == NULL || !h->IsActive || h->IsDefeated || Is_Ally(h) || h->BScan == 0) {
+			Enemy = HOUSE_NONE;
+		}
+	}
+
+	/*
+	**	If there is no enemy assigned to this house, then assign one now. The
+	**	enemy that is closest is picked. However, don't pick an enemy if the
+	**	base has not been established yet.
+	*/
+	if (ActiveBScan && Center && Attack == 0) {
+		int close = 0;
+		HousesType enemy = HOUSE_NONE;
+		int maxunit = 0;
+		int maxinfantry = 0;
+		int maxvessel = 0;
+		int maxaircraft = 0;
+		int maxbuilding = 0;
+		int enemycount = 0;
+
+		for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
+			HouseClass * h = HouseClass::As_Pointer(house);
+			if (h != NULL && h->IsActive && !h->IsDefeated && !Is_Ally(h)) {
+
+				/*
+				**	Perform a special restriction check to ensure that no enemy is chosen if
+				**	there is even one enemy that has not established a base yet. This will
+				**	ensure an accurate first pick for enemy since the distance to base
+				**	value can be determined.
+				*/
+				if (!h->IsStarted) {
+					enemy = HOUSE_NONE;
+					break;
+				}
+
+				/*
+				**	Keep track of the number of buildings and units owned by the
+				**	enemy. This is used to bring up the maximum allowed to match.
+				*/
+				maxunit += h->CurUnits;
+				maxbuilding += h->CurBuildings;
+				maxinfantry += h->CurInfantry;
+				//maxvessel += h->CurVessels;
+				maxaircraft += h->CurAircraft;
+				enemycount++;
+
+				/*
+				**	Determine a priority value based on distance to the center of the
+				**	candidate base. The higher the value, the better the candidate house
+				**	is to becoming the preferred enemy for this house.
+				*/
+				int value = ((MAP_CELL_W*2)-Distance(Center, h->Center));
+				value *= 2;
+
+				/*
+				**	In addition to distance, record the number of kills directed
+				**	against this house. The enemy that does more damage might be
+				**	considered a greater threat.
+				*/
+				value += h->BuildingsKilled[Class->House]*5;
+				value += h->UnitsKilled[Class->House];
+
+				/*
+				**	Factor in the relative sizes of the bases. An enemy that has a
+				**	larger base will be considered a bigger threat. Conversely, a
+				**	smaller base is considered a lesser threat.
+				*/
+				value += h->CurUnits - CurUnits;
+				value += h->CurBuildings - CurBuildings;
+				value += (h->CurInfantry - CurInfantry)/4;
+
+				/*
+				**	Whoever last attacked is given a little more priority as
+				**	a potential designated enemy.
+				*/
+				if (house == LAEnemy) {
+					value += 100;
+				}
+
+#ifdef OBSOLETE
+				/*
+				**	Human players are a given preference as the target.
+				*/
+				if (h->IsHuman) {
+					value *= 2;
+				}
+#endif
+
+				/*
+				**	Compare the calculated value for this candidate house and if it is
+				**	greater than the previously recorded maximum, record this house as
+				**	the prime candidate for enemy.
+				*/
+				if (value > close) {
+					enemy = house;
+					close = value;
+				}
+			}
+		}
+
+		/*
+		**	Record this closest enemy base as the first enemy to attack.
+		*/
+		Enemy = enemy;
+
+		/*
+		**	Up the maximum allowed units and buildings to match a rough average
+		**	of what the enemies are allowed.
+		*/
+		if (enemycount) {
+			maxunit /= enemycount;
+			maxbuilding /= enemycount;
+			maxinfantry /= enemycount;
+			maxvessel /= enemycount;
+			maxaircraft /= enemycount;
+		}
+
+		if (Control.MaxBuilding < (unsigned)maxbuilding + 10) {
+			Control.MaxBuilding = maxbuilding + 10;
+		}
+		if (Control.MaxUnit < (unsigned)maxunit + 10) {
+			Control.MaxUnit = maxunit + 10;
+		}
+		if (Control.MaxInfantry < (unsigned)maxinfantry + 10) {
+			Control.MaxInfantry = maxinfantry + 10;
+		}
+		//if (Control.MaxVessel < (unsigned)maxvessel + 10) {
+		//	Control.MaxVessel = maxvessel + 10;
+		//}
+		if (Control.MaxAircraft < (unsigned)maxaircraft + 10) {
+			Control.MaxAircraft = maxaircraft + 10;
+		}
+	}
+
+	/*
+	**	House state transition check occurs here. Transitions that occur here are ones
+	**	that relate to general base condition rather than specific combat events.
+	**	Typically, this is limited to transitions between normal buildup mode and
+	**	broke mode.
+	*/
+	if (State == STATE_ENDGAME) {
+		Fire_Sale();
+		Do_All_To_Hunt();
+	} else {
+		if (State == STATE_BUILDUP) {
+			if (Available_Money() < 25) {
+				State = STATE_BROKE;
+			}
+		}
+		if (State == STATE_BROKE) {
+			if (Available_Money() >= 25) {
+				State = STATE_BUILDUP;
+			}
+		}
+		if (State == STATE_ATTACKED && LATime + TICKS_PER_MINUTE < Frame) {
+			State = STATE_BUILDUP;
+		}
+		if (State != STATE_ATTACKED && LATime + TICKS_PER_MINUTE > Frame) {
+			State = STATE_ATTACKED;
+		}
+	}
+
+	/*
+	**	Records the urgency of all actions possible.
+	*/
+	UrgencyType urgency[STRATEGY_COUNT];
+	StrategyType strat;
+	for (strat = STRATEGY_FIRST; strat < STRATEGY_COUNT; strat++) {
+		urgency[strat] = URGENCY_NONE;
+
+		switch (strat) {
+			case STRATEGY_BUILD_POWER:
+				urgency[strat] = Check_Build_Power();
+				break;
+
+			case STRATEGY_BUILD_DEFENSE:
+				urgency[strat] = Check_Build_Defense();
+				break;
+
+			case STRATEGY_BUILD_INCOME:
+				urgency[strat] = Check_Build_Income();
+				break;
+
+			case STRATEGY_FIRE_SALE:
+				urgency[strat] = Check_Fire_Sale();
+				break;
+
+			case STRATEGY_BUILD_ENGINEER:
+				urgency[strat] = Check_Build_Engineer();
+				break;
+
+			case STRATEGY_BUILD_OFFENSE:
+				urgency[strat] = Check_Build_Offense();
+				break;
+
+			case STRATEGY_RAISE_MONEY:
+				urgency[strat] = Check_Raise_Money();
+				break;
+
+			case STRATEGY_RAISE_POWER:
+				urgency[strat] = Check_Raise_Power();
+				break;
+
+			case STRATEGY_LOWER_POWER:
+				urgency[strat] = Check_Lower_Power();
+				break;
+
+			case STRATEGY_ATTACK:
+				urgency[strat] = Check_Attack();
+				break;
+
+			default:
+				urgency[strat] = URGENCY_NONE;
+				break;
+		}
+	}
+
+	/*
+	**	Performs the action required for each of the strategies that share
+	**	the most urgent category. Stop processing if any strategy at the
+	**	highest urgency performed any action. This is because higher urgency
+	**	actions tend to greatly affect the lower urgency actions.
+	*/
+	for (UrgencyType u = URGENCY_CRITICAL; u >= URGENCY_LOW; u--) {
+		bool acted = false;
+
+		for (strat = STRATEGY_FIRST; strat < STRATEGY_COUNT; strat++) {
+			if (urgency[strat] == u) {
+				switch (strat) {
+					case STRATEGY_BUILD_POWER:
+						acted |= AI_Build_Power(u);
+						break;
+
+					case STRATEGY_BUILD_DEFENSE:
+						acted |= AI_Build_Defense(u);
+						break;
+
+					case STRATEGY_BUILD_INCOME:
+						acted |= AI_Build_Income(u);
+						break;
+
+					case STRATEGY_FIRE_SALE:
+						acted |= AI_Fire_Sale(u);
+						break;
+
+					case STRATEGY_BUILD_ENGINEER:
+						acted |= AI_Build_Engineer(u);
+						break;
+
+					case STRATEGY_BUILD_OFFENSE:
+						acted |= AI_Build_Offense(u);
+						break;
+
+					case STRATEGY_RAISE_MONEY:
+						acted |= AI_Raise_Money(u);
+						break;
+
+					case STRATEGY_RAISE_POWER:
+						acted |= AI_Raise_Power(u);
+						break;
+
+					case STRATEGY_LOWER_POWER:
+						acted |= AI_Lower_Power(u);
+						break;
+
+					case STRATEGY_ATTACK:
+						acted |= AI_Attack(u);
+						break;
+
+					default:
+						break;
+				}
+			}
+		}
+	}
+
+	return(TICKS_PER_SECOND*5 + Random_Pick(1, TICKS_PER_SECOND/2));
+}
+
+
+UrgencyType HouseClass::Check_Build_Power(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	//fixed frac = Power_Fraction();
+	int frac = Power_Fraction();
+
+	UrgencyType urgency = URGENCY_NONE;
+
+	//if (frac < 1 && Can_Make_Money()) {
+	if (frac < 0x0100 && Can_Make_Money()) {
+		urgency = URGENCY_LOW;
+
+		/*
+		**	Very low power condition is considered a higher priority.
+		*/
+		//if (frac < fixed::_3_4) urgency = URGENCY_MEDIUM;
+		if (frac < 0x00C0) urgency = URGENCY_MEDIUM;
+
+		/*
+		**	When under attack and there is a need for power in defense,
+		**	then consider power building a higher priority.
+		*/
+		// No chronosphere in TD. ST - 7/19/2019 4:38PM
+		//if (State == STATE_THREATENED || State == STATE_ATTACKED) {
+		//	if (BScan | (STRUCTF_CHRONOSPHERE)) {
+		//		urgency = URGENCY_HIGH;
+		//	}
+		//}
+
+	}
+	return(urgency);
+}
+
+
+UrgencyType HouseClass::Check_Build_Defense(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	This routine determines what urgency level that base defense
+	**	should be given. The more vulnerable the base is, the higher
+	**	the urgency this routine should return.
+	*/
+	return(URGENCY_NONE);
+}
+
+
+UrgencyType HouseClass::Check_Build_Offense(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	This routine determines what urgency level that offensive
+	**	weaponry should be given. Surplus money or a very strong
+	**	defense will cause the offensive urgency to increase.
+	*/
+	return(URGENCY_NONE);
+}
+
+/*
+**	Determines what the attack state of the base is. The higher the state,
+**	the greater the immediate threat to base defense is.
+*/
+UrgencyType HouseClass::Check_Attack(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (Frame > TICKS_PER_MINUTE && Attack == 0) {
+		if (State == STATE_ATTACKED) {
+			return(URGENCY_LOW);
+		}
+		return(URGENCY_CRITICAL);
+	}
+	return(URGENCY_NONE);
+}
+
+
+UrgencyType HouseClass::Check_Build_Income(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	This routine should determine if income processing buildings
+	**	should be constructed and at what urgency. The lower the money,
+	**	the lower the refineries, or recent harvester losses should
+	**	cause a greater urgency to be returned.
+	*/
+	return(URGENCY_NONE);
+}
+
+
+UrgencyType HouseClass::Check_Fire_Sale(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	If there are no more factories at all, then sell everything off because the game
+	**	is basically over at this point.
+	*/
+	//if (State != STATE_ATTACKED && CurBuildings && !(ActiveBScan & (STRUCTF_TENT|STRUCTF_BARRACKS|STRUCTF_CONST|STRUCTF_AIRSTRIP|STRUCTF_WEAP|STRUCTF_HELIPAD))) {
+	if (State != STATE_ATTACKED && CurBuildings && !(ActiveBScan & (STRUCTF_BARRACKS|STRUCTF_CONST|STRUCTF_AIRSTRIP|STRUCTF_WEAP|STRUCTF_HELIPAD))) {
+		return(URGENCY_CRITICAL);
+	}
+	return(URGENCY_NONE);
+}
+
+
+UrgencyType HouseClass::Check_Build_Engineer(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	This routine should check to see what urgency that the production of
+	**	engineers should be. If a friendly building has been captured or the
+	**	enemy has weak defenses, then building an engineer would be a priority.
+	*/
+	return(URGENCY_NONE);
+}
+
+
+/*
+**	Checks to see if money is critically low and something must be done
+**	to immediately raise cash.
+*/
+UrgencyType HouseClass::Check_Raise_Money(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	UrgencyType urgency = URGENCY_NONE;
+	if (Available_Money() < 100) {
+		urgency = URGENCY_LOW;
+	}
+	if (Available_Money() < 2000 && !Can_Make_Money()) {
+		urgency++;
+	}
+
+	return(urgency);
+}
+
+/*
+**	Checks to see if power is very low and if so, a greater urgency to
+**	build more power is returned.
+*/
+UrgencyType HouseClass::Check_Lower_Power(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (Power > Drain+300) {
+		return(URGENCY_LOW);
+	}
+	return(URGENCY_NONE);
+}
+
+/*
+**	This routine determines if there is a power emergency. Such an
+**	emergency might require selling of structures in order to free
+**	up power. This might occur if the base is being attacked and there
+**	are defenses that require power, but are just short of having
+**	enough.
+*/
+UrgencyType HouseClass::Check_Raise_Power(void) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	UrgencyType urgency = URGENCY_NONE;
+
+	if (Power_Fraction() < Rule.PowerEmergencyFraction && Power < Drain - 400) {
+//	if (Power_Fraction() < Rule.PowerEmergencyFraction && (BQuantity[STRUCT_CONST] == 0 || Available_Money() < 200 || Power < Drain-400)) {
+		urgency = URGENCY_MEDIUM;
+		if (State == STATE_ATTACKED) {
+			urgency++;
+		}
+	}
+	return(urgency);
+}
+
+
+bool HouseClass::AI_Attack(UrgencyType )
+{
+	//assert(Houses.ID(this) == ID);
+
+	bool shuffle = !((Frame > TICKS_PER_MINUTE && !CurBuildings) || Percent_Chance(33));
+	bool forced = (CurBuildings == 0);
+	int index;
+	for (index = 0; index < Aircraft.Count(); index++) {
+		AircraftClass * a = Aircraft.Ptr(index);
+
+		if (a != NULL && !a->IsInLimbo && a->House == this && a->Strength > 0) {
+			if (!shuffle && a->Is_Weapon_Equipped() && (forced || Percent_Chance(75))) {
+				a->Assign_Mission(MISSION_HUNT);
+			}
+		}
+	}
+	for (index = 0; index < Units.Count(); index++) {
+		UnitClass * u = Units.Ptr(index);
+
+		if (u != NULL && !u->IsInLimbo && u->House == this && u->Strength > 0) {
+			if (!shuffle && u->Is_Weapon_Equipped() && (forced || Percent_Chance(75))) {
+				u->Assign_Mission(MISSION_HUNT);
+			} else {
+
+				/*
+				**	If this unit is guarding the base, then cause it to shuffle
+				**	location instead.
+				*/
+				if (Percent_Chance(20) && u->Mission == MISSION_GUARD_AREA && Which_Zone(u) != ZONE_NONE) {
+					u->ArchiveTarget = ::As_Target(Where_To_Go(u));
+				}
+			}
+		}
+	}
+	for (index = 0; index < Infantry.Count(); index++) {
+		InfantryClass * i = Infantry.Ptr(index);
+
+		if (i != NULL && !i->IsInLimbo && i->House == this && i->Strength > 0) {
+			if (!shuffle && (i->Is_Weapon_Equipped() || *i == INFANTRY_RENOVATOR) && (forced || Percent_Chance(75))) {
+				i->Assign_Mission(MISSION_HUNT);
+			} else {
+
+				/*
+				**	If this soldier is guarding the base, then cause it to shuffle
+				**	location instead.
+				*/
+				if (Percent_Chance(20) && i->Mission == MISSION_GUARD_AREA && Which_Zone(i) != ZONE_NONE) {
+					i->ArchiveTarget = ::As_Target(Where_To_Go(i));
+				}
+			}
+		}
+	}
+	Attack = Rule.AttackInterval * Random_Pick(TICKS_PER_MINUTE/2, TICKS_PER_MINUTE*2);
+	return(true);
+}
+
+
+/*
+**	Given the specified urgency, build a power structure to meet
+**	this need.
+*/
+bool HouseClass::AI_Build_Power(UrgencyType ) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	return(false);
+}
+
+
+/*
+**	Given the specified urgency, build base defensive structures
+**	according to need and according to existing base disposition.
+*/
+bool HouseClass::AI_Build_Defense(UrgencyType ) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	return(false);
+}
+
+/*
+**	Given the specified urgency, build offensive units according
+**	to need and according to the opponents base defenses.
+*/
+bool HouseClass::AI_Build_Offense(UrgencyType ) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	return(false);
+}
+
+/*
+**	Given the specified urgency, build income producing
+**	structures according to need.
+*/
+bool HouseClass::AI_Build_Income(UrgencyType ) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	return(false);
+}
+
+
+bool HouseClass::AI_Fire_Sale(UrgencyType urgency)
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (CurBuildings && urgency == URGENCY_CRITICAL) {
+		Fire_Sale();
+		Do_All_To_Hunt();
+		return(true);
+	}
+	return(false);
+}
+
+/*
+**	Given the specified urgency, build an engineer.
+*/
+bool HouseClass::AI_Build_Engineer(UrgencyType ) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	return(false);
+}
+
+/*
+**	Given the specified urgency, sell of some power since
+**	there appears to be excess.
+*/
+bool HouseClass::AI_Lower_Power(UrgencyType ) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	BuildingClass * b = Find_Building(STRUCT_POWER);
+	if (b != NULL) {
+		b->Sell_Back(1);
+		return(true);
+	}
+
+	b = Find_Building(STRUCT_ADVANCED_POWER);
+	if (b != NULL) {
+		b->Sell_Back(1);
+		return(true);
+	}
+	return(false);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::AI_Raise_Power -- Try to raise power levels by selling off buildings.           *
+ *                                                                                             *
+ *    This routine is called when the computer needs to raise power by selling off buildings.  *
+ *    Usually this occurs because of some catastrophe that has lowered power levels to         *
+ *    the danger zone.                                                                         *
+ *                                                                                             *
+ * INPUT:   urgency  -- The urgency that the power needs to be raised. This controls what      *
+ *                      buildings will be sold.                                                *
+ *                                                                                             *
+ * OUTPUT:  bool; Was a building sold to raise power?                                          *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/02/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool HouseClass::AI_Raise_Power(UrgencyType urgency) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	Sell off structures in this order.
+	*/
+#if (0)	
+	static struct {
+		StructType Structure;
+		UrgencyType Urgency;
+	} _types[] = {
+		{STRUCT_CHRONOSPHERE, URGENCY_LOW},
+		{STRUCT_SHIP_YARD, URGENCY_LOW},
+		{STRUCT_SUB_PEN, URGENCY_LOW},
+		{STRUCT_ADVANCED_TECH, URGENCY_LOW},
+		{STRUCT_FORWARD_COM, URGENCY_LOW},
+		{STRUCT_SOVIET_TECH, URGENCY_LOW},
+		{STRUCT_IRON_CURTAIN, URGENCY_MEDIUM},
+		{STRUCT_RADAR, URGENCY_MEDIUM},
+		{STRUCT_REPAIR, URGENCY_MEDIUM},
+		{STRUCT_TESLA, URGENCY_HIGH}
+	};
+#endif
+	static struct {
+		StructType Structure;
+		UrgencyType Urgency;
+	} _types[] = {
+		{STRUCT_BIO_LAB, URGENCY_LOW},
+		{STRUCT_EYE, URGENCY_MEDIUM},
+		{STRUCT_RADAR, URGENCY_MEDIUM},
+		{STRUCT_REPAIR, URGENCY_MEDIUM},
+		{STRUCT_OBELISK, URGENCY_HIGH},
+		{STRUCT_TURRET, URGENCY_HIGH},
+		{STRUCT_ATOWER, URGENCY_HIGH},
+		{STRUCT_GTOWER, URGENCY_HIGH}
+	};
+
+
+	/*
+	**	Find a structure to sell and then sell it. Bail from further scanning until
+	**	the next time.
+	*/
+	for (int i = 0; i < ARRAY_SIZE(_types); i++) {
+		if (urgency >= _types[i].Urgency) {
+			BuildingClass * b = Find_Building(_types[i].Structure);
+			if (b != NULL) {
+				b->Sell_Back(1);
+				return(true);
+			}
+		}
+	}
+	return(false);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::AI_Raise_Money -- Raise emergency cash by selling buildings.                    *
+ *                                                                                             *
+ *    This routine handles the situation where the computer desperately needs cash but cannot  *
+ *    wait for normal harvesting to raise it. Buildings must be sold.                          *
+ *                                                                                             *
+ * INPUT:   urgency  -- The urgency level that cash must be raised. The greater the urgency,   *
+ *                      the more important the buildings that can be sold become.              *
+ *                                                                                             *
+ * OUTPUT:  bool; Was a building sold to raise cash?                                           *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/02/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool HouseClass::AI_Raise_Money(UrgencyType urgency) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	Sell off structures in this order.
+	*/
+#if (0)	
+	static struct {
+		StructType	Structure;
+		UrgencyType	Urgency;
+	} _types[] = {
+		{STRUCT_CHRONOSPHERE, URGENCY_LOW},
+		{STRUCT_SHIP_YARD, URGENCY_LOW},
+		{STRUCT_SUB_PEN, URGENCY_LOW},
+		{STRUCT_ADVANCED_TECH, URGENCY_LOW},
+		{STRUCT_FORWARD_COM, URGENCY_LOW},
+		{STRUCT_SOVIET_TECH, URGENCY_LOW},
+		{STRUCT_STORAGE,URGENCY_LOW},
+		{STRUCT_REPAIR,URGENCY_LOW},
+		{STRUCT_TESLA,URGENCY_MEDIUM},
+		{STRUCT_HELIPAD,URGENCY_MEDIUM},
+		{STRUCT_POWER,URGENCY_HIGH},
+		{STRUCT_AIRSTRIP,URGENCY_HIGH},
+//		{STRUCT_WEAP,URGENCY_HIGH},
+//		{STRUCT_BARRACKS,URGENCY_HIGH},
+//		{STRUCT_TENT,URGENCY_HIGH},
+		{STRUCT_CONST,URGENCY_CRITICAL}
+	};
+#endif
+
+	static struct {
+		StructType Structure;
+		UrgencyType Urgency;
+	} _types[] = {
+		{STRUCT_BIO_LAB, URGENCY_LOW},
+		{STRUCT_EYE, URGENCY_MEDIUM},
+		{STRUCT_RADAR, URGENCY_MEDIUM},
+		{STRUCT_STORAGE,URGENCY_LOW},
+		{STRUCT_REPAIR, URGENCY_MEDIUM},
+		{STRUCT_OBELISK, URGENCY_HIGH},
+		{STRUCT_TURRET, URGENCY_HIGH},
+		{STRUCT_ATOWER, URGENCY_HIGH},
+		{STRUCT_GTOWER, URGENCY_HIGH},
+		{STRUCT_HELIPAD,URGENCY_MEDIUM},
+		{STRUCT_POWER,URGENCY_HIGH},
+		{STRUCT_AIRSTRIP,URGENCY_HIGH},
+		{STRUCT_CONST,URGENCY_CRITICAL}
+	};
+
+
+
+	BuildingClass * b = 0;
+
+	/*
+	**	Find a structure to sell and then sell it. Bail from further scanning until
+	**	the next time.
+	*/
+	for (int i = 0; i < ARRAY_SIZE(_types); i++) {
+		if (urgency >= _types[i].Urgency) {
+			b = Find_Building(_types[i].Structure);
+			if (b != NULL) {
+				b->Sell_Back(1);
+				return(true);
+			}
+		}
+	}
+	return(false);
+}
+
+
+#ifdef NEVER
+
+/***********************************************************************************************
+ * HouseClass::AI_Base_Defense -- Handles maintaining a strong base defense.                   *
+ *                                                                                             *
+ *    This logic is used to maintain a base defense.                                           *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of game frames to delay before calling this routine again. *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int HouseClass::AI_Base_Defense(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	/*
+	**	Check to find if any zone of the base is over defended. Such zones should have
+	**	some of their defenses sold off to make better use of the money.
+	*/
+
+	/*
+	**	Make sure that the core defense is only about 1/2 of the perimeter defense average.
+	*/
+	int average = 0;
+	for (ZoneType z = ZONE_NORTH; z < ZONE_COUNT; z++) {
+		average += ZoneInfo[z].AirDefense;
+		average += ZoneInfo[z].ArmorDefense;
+		average += ZoneInfo[z].InfantryDefense;
+	}
+	average /= (ZONE_COUNT-ZONE_NORTH);
+
+	/*
+	**	If the core value is greater than the average, then sell off some of the
+	**	inner defensive structures.
+	*/
+	int core = ZoneInfo[ZONE_CORE].AirDefense + ZoneInfo[ZONE_CORE].ArmorDefense + ZoneInfo[ZONE_CORE].InfantryDefense;
+	if (core >= average) {
+		static StructType _stype[] = {
+			STRUCT_GTOWER,
+			STRUCT_TURRET,
+			STRUCT_ATOWER,
+			STRUCT_OBELISK,
+			STRUCT_TESLA,
+			STRUCT_SAM
+		};
+		BuildingClass * b;
+
+		for (int index = 0; index < sizeof(_stype)/sizeof(_stype[0]); index++) {
+			b = Find_Building(_stype[index], ZONE_CORE);
+			if (b) {
+				b->Sell_Back(1);
+				break;
+			}
+		}
+	}
+
+	/*
+	**	If the enemy doesn't have any offensive air capability, then sell off any
+	**	SAM sites. Only do this when money is moderately low.
+	*/
+	if (Available_Money() < 1000 && (ActiveBScan & STRUCTF_SAM)) {
+
+		/*
+		**	Scan to find if ANY human opponents have aircraft or a helipad. If one
+		** is found then consider that opponent to have a valid air threat potential.
+		**	Don't sell off SAM sites in that case.
+		*/
+		bool nothreat = true;
+		for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
+			HouseClass * house = HouseClass::As_Pointer(h);
+
+			if (house && house->IsActive && house->IsHuman && !Is_Ally(house)) {
+				if ((house->ActiveAScan & (AIRCRAFTF_ORCA|AIRCRAFTF_TRANSPORT|AIRCRAFTF_HELICOPTER)) || (house->ActiveBScan & STRUCTF_HELIPAD)) {
+					nothreat = false;
+					break;
+				}
+			}
+		}
+	}
+
+	return(TICKS_PER_SECOND*5);
+}
+#endif
+
+
+/***********************************************************************************************
+ * HouseClass::AI_Building -- Determines what building to build.                               *
+ *                                                                                             *
+ *    This routine handles the general case of determining what building to build next.        *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of game frames to delay before calling this routine again. *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *   11/03/1996 JLB : Tries to match aircraft of enemy                                         *
+ *=============================================================================================*/
+int HouseClass::AI_Building(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (BuildStructure != STRUCT_NONE) return(TICKS_PER_SECOND);
+
+#if (0)	                               // Not used for GAME_NORMAL in C&C. ST - 7/23/2019 3:04PM
+	if (Session.Type == GAME_NORMAL && Base.House == Class->House) {
+		BaseNodeClass * node = Base.Next_Buildable();
+		if (node) {
+			BuildStructure = node->Type;
+		}
+	}
+#endif
+
+	if (IsBaseBuilding) {
+		/*
+		**	Don't suggest anything to build if the base is already big enough.
+		*/
+		unsigned int quant = 0;
+		for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
+			HouseClass const * hptr = HouseClass::As_Pointer(h);
+
+			if (hptr != NULL && hptr->IsActive && hptr->IsHuman && quant < hptr->CurBuildings) {
+				quant = hptr->CurBuildings;
+			}
+		}
+		quant += Rule.BaseSizeAdd;
+
+// TCTC -- Should multiply largest player base by some rational number.
+//		if (CurBuildings >= quant) return(TICKS_PER_SECOND);
+
+		BuildChoice.Free_All();
+		BuildChoiceClass * choiceptr;
+		StructType stype = STRUCT_NONE;
+		int money = Available_Money();
+		//int level = Control.TechLevel;
+		bool hasincome = (BQuantity[STRUCT_REFINERY] > 0 && !IsTiberiumShort && UQuantity[UNIT_HARVESTER] > 0);
+		BuildingTypeClass const * b = NULL;
+		HouseClass const * enemy = NULL;
+		if (Enemy != HOUSE_NONE) {
+			enemy = HouseClass::As_Pointer(Enemy);
+		}
+
+		//level = Control.TechLevel;
+
+		/*
+		**	Try to build a power plant if there is insufficient power and there is enough
+		**	money available.
+		*/
+		b = &BuildingTypeClass::As_Reference(STRUCT_ADVANCED_POWER);
+		if (Can_Build(b, ActLike) && Power <= Drain+Rule.PowerSurplus && b->Cost_Of() < money) {
+			choiceptr = BuildChoice.Alloc();
+			if (choiceptr != NULL) {
+				*choiceptr = BuildChoiceClass(BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+			}
+		} else {
+			b = &BuildingTypeClass::As_Reference(STRUCT_POWER);
+			if (Can_Build(b, ActLike) && Power <= Drain+Rule.PowerSurplus && b->Cost_Of() < money) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+
+		/*
+		**	Build a refinery if there isn't one already available.
+		*/
+		unsigned int current = BQuantity[STRUCT_REFINERY];
+		if (!IsTiberiumShort && current < Round_Up(Rule.RefineryRatio*fixed(CurBuildings)) && current < (unsigned)Rule.RefineryLimit) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_REFINERY);
+			if (Can_Build(b, ActLike) && (money > b->Cost_Of() || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(BQuantity[STRUCT_REFINERY] == 0 ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+
+		/*
+		**	Always make sure there is a barracks available, but only if there
+		**	will be sufficient money to train troopers.
+		*/
+		//current = BQuantity[STRUCT_BARRACKS] + BQuantity[STRUCT_TENT];
+		current = BQuantity[STRUCT_BARRACKS] + BQuantity[STRUCT_HAND];
+		if (current < Round_Up(Rule.BarracksRatio*fixed(CurBuildings)) && current < (unsigned)Rule.BarracksLimit && (money > 300 || hasincome)) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_BARRACKS);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(current > 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+				}
+			} else {
+				//b = &BuildingTypeClass::As_Reference(STRUCT_TENT);
+				b = &BuildingTypeClass::As_Reference(STRUCT_HAND);
+				if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+					choiceptr = BuildChoice.Alloc();
+					if (choiceptr != NULL) {
+						*choiceptr = BuildChoiceClass(current > 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+					}
+				}
+			}
+		}
+#if (0)
+		/*
+		**	Try to build one dog house.
+		*/
+		current = BQuantity[STRUCT_KENNEL];
+		if (current < 1 && (money > 300 || hasincome)) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_KENNEL);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+
+		/*
+		**	Try to build one gap generator.
+		*/
+		current = BQuantity[STRUCT_GAP];
+		if (current < 1 && Power_Fraction() >= 1 && hasincome) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_GAP);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+#endif
+		/*
+		**	A source of combat vehicles is always needed, but only if there will
+		**	be sufficient money to build vehicles.
+		*/
+		current = BQuantity[STRUCT_WEAP];
+		if (current < Round_Up(Rule.WarRatio*fixed(CurBuildings)) && current < (unsigned)Rule.WarLimit && (money > 2000 || hasincome)) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_WEAP);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(current > 0 ? URGENCY_LOW : URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+
+		/*
+		**	Always build up some base defense.
+		*/
+		//current = BQuantity[STRUCT_PILLBOX] + BQuantity[STRUCT_CAMOPILLBOX] + BQuantity[STRUCT_TURRET] + BQuantity[STRUCT_FLAME_TURRET];
+		current = BQuantity[STRUCT_TURRET] + BQuantity[STRUCT_OBELISK];
+		if (current < Round_Up(Rule.DefenseRatio*fixed(CurBuildings)) && current < (unsigned)Rule.DefenseLimit) {
+			//b = &BuildingTypeClass::As_Reference(STRUCT_FLAME_TURRET);
+			b = &BuildingTypeClass::As_Reference(STRUCT_OBELISK);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+				}
+			} else {
+				//if (Percent_Chance(50)) {
+					//b = &BuildingTypeClass::As_Reference(STRUCT_PILLBOX);
+					b = &BuildingTypeClass::As_Reference(STRUCT_TURRET);
+					if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+						choiceptr = BuildChoice.Alloc();
+						if (choiceptr != NULL) {
+							*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+						}
+					}
+#if (0)
+				} else {
+					b = &BuildingTypeClass::As_Reference(STRUCT_TURRET);
+					if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+						choiceptr = BuildChoice.Alloc();
+						if (choiceptr != NULL) {
+							*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+						}
+					}
+				}
+#endif
+			}
+		}
+
+		/*
+		**	Build some air defense.
+		*/
+		//current = BQuantity[STRUCT_SAM] + BQuantity[STRUCT_AAGUN];
+		current = BQuantity[STRUCT_SAM];
+		if (current < Round_Up(Rule.AARatio*fixed(CurBuildings)) && current < (unsigned)Rule.AALimit) {
+
+			/*
+			**	Building air defense only makes sense if the opponent has aircraft
+			**	of some kind.
+			*/
+			bool airthreat = false;
+			int threat_quantity = 0;
+			if (enemy != NULL && enemy->AScan != 0) {
+				airthreat = true;
+				threat_quantity = enemy->CurAircraft;
+			}
+			if (!airthreat) {
+				for (HousesType house = HOUSE_FIRST; house < HOUSE_COUNT; house++) {
+					HouseClass * h = HouseClass::As_Pointer(house);
+					if (h != NULL && !Is_Ally(house) && h->AScan != 0) {
+						airthreat = true;
+						break;
+					}
+				}
+			}
+
+			if (airthreat) {
+
+				if (BQuantity[STRUCT_RADAR] == 0) {
+					b = &BuildingTypeClass::As_Reference(STRUCT_RADAR);
+					if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+						choiceptr = BuildChoice.Alloc();
+						if (choiceptr != NULL) {
+							*choiceptr = BuildChoiceClass(URGENCY_HIGH, b->Type);
+						}
+					}
+				}
+
+				b = &BuildingTypeClass::As_Reference(STRUCT_SAM);
+				if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+					choiceptr = BuildChoice.Alloc();
+					if (choiceptr != NULL) {
+						*choiceptr = BuildChoiceClass((current < (unsigned)threat_quantity) ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+					}
+				} else {
+#if (0)					
+					b = &BuildingTypeClass::As_Reference(STRUCT_AAGUN);
+					if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+						choiceptr = BuildChoice.Alloc();
+						if (choiceptr != NULL) {
+							*choiceptr = BuildChoiceClass((current < (unsigned)threat_quantity) ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+						}
+					}
+#endif
+				}
+			}
+		}
+
+
+#if (0)
+		/*
+		**	Advanced base defense would be good.
+		*/
+		current = BQuantity[STRUCT_TESLA];
+		if (current < Round_Up(Rule.TeslaRatio*fixed(CurBuildings)) && current < (unsigned)Rule.TeslaLimit) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_TESLA);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+
+		/*
+		**	Build a tech center as soon as possible.
+		*/
+		current = BQuantity[STRUCT_ADVANCED_TECH] + BQuantity[STRUCT_SOVIET_TECH];
+		if (current < 1) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_ADVANCED_TECH);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+				}
+			} else {
+				b = &BuildingTypeClass::As_Reference(STRUCT_SOVIET_TECH);
+				if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome) && Power_Fraction() >= 1) {
+					choiceptr = BuildChoice.Alloc();
+					if (choiceptr != NULL) {
+						*choiceptr = BuildChoiceClass(URGENCY_MEDIUM, b->Type);
+					}
+				}
+			}
+		}
+#endif
+
+		/*
+		**	A helipad would be good.
+		*/
+		current = BQuantity[STRUCT_HELIPAD];
+		if (current < Round_Up(Rule.HelipadRatio*fixed(CurBuildings)) && current < (unsigned)Rule.HelipadLimit) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_HELIPAD);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					int threat_quantity = 0;
+					if (enemy != NULL) {
+						threat_quantity = enemy->CurAircraft;
+					}
+
+					*choiceptr = BuildChoiceClass((CurAircraft < (unsigned)threat_quantity) ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+		
+		/*
+		**	An airstrip would be good.
+		*/
+		current = BQuantity[STRUCT_AIRSTRIP];
+		if (current < Round_Up(Rule.AirstripRatio*fixed(CurBuildings)) && current < (unsigned)Rule.AirstripLimit) {
+			b = &BuildingTypeClass::As_Reference(STRUCT_AIRSTRIP);
+			if (Can_Build(b, ActLike) && (b->Cost_Of() < money || hasincome)) {
+				choiceptr = BuildChoice.Alloc();
+				if (choiceptr != NULL) {
+					int threat_quantity = 0;
+					if (enemy != NULL) {
+						threat_quantity = enemy->CurAircraft;
+					}
+
+					*choiceptr = BuildChoiceClass((CurAircraft < (unsigned)threat_quantity) ? URGENCY_HIGH : URGENCY_MEDIUM, b->Type);
+				}
+			}
+		}
+
+		/*
+		**	Pick the choice that is the most urgent.
+		*/
+		UrgencyType best = URGENCY_NONE;
+		int bestindex;
+		for (int index = 0; index < BuildChoice.Count(); index++) {
+			if (BuildChoice.Ptr(index)->Urgency > best) {
+				bestindex = index;
+				best = BuildChoice.Ptr(index)->Urgency;
+			}
+		}
+		if (best != URGENCY_NONE) {
+			BuildStructure = BuildChoice.Ptr(bestindex)->Structure;
+		}
+	}
+
+	return(TICKS_PER_SECOND);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::AI_Unit -- Determines what unit to build next.                                  *
+ *                                                                                             *
+ *    This routine handles the general case of determining what units to build next.           *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of games frames to delay before calling this routine again.*
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int HouseClass::AI_Unit(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (BuildUnit != UNIT_NONE) return(TICKS_PER_SECOND);
+	if (CurUnits >= Control.MaxUnit) return(TICKS_PER_SECOND);
+
+	/*
+	**	A computer controlled house will try to build a replacement
+	**	harvester if possible.
+	*/
+	if (IQ >= Rule.IQHarvester && !IsTiberiumShort && !IsHuman && BQuantity[STRUCT_REFINERY] > UQuantity[UNIT_HARVESTER] && Difficulty != DIFF_HARD) {
+		//if (UnitTypeClass::As_Reference(UNIT_HARVESTER).Level <= (unsigned)Control.TechLevel) {
+		if (UnitTypeClass::As_Reference(UNIT_HARVESTER).Level <= (unsigned)BuildLevel) {
+			BuildUnit = UNIT_HARVESTER;
+			return(TICKS_PER_SECOND);
+		}
+	}
+
+	//if (Session.Type == GAME_NORMAL) {  // Why? ST - 7/24/2019 2:38PM	
+
+		int counter[UNIT_COUNT];
+		memset(counter, 0x00, sizeof(counter));
+
+		/*
+		**	Build a list of the maximum of each type we wish to produce. This will be
+		**	twice the number required to fill all teams.
+		*/
+		int index;
+		for (index = 0; index < Teams.Count(); index++) {
+			TeamClass * tptr = Teams.Ptr(index);
+			if (tptr != NULL) {
+				TeamTypeClass const * team = tptr->Class;
+				//if (((team->IsReinforcable && !tptr->IsFullStrength) || (!tptr->IsForcedActive && !tptr->IsHasBeen && !tptr->JustAltered)) && team->House == Class->House) {
+				if (((team->IsReinforcable && !tptr->IsFullStrength) || (!tptr->IsForcedActive && !tptr->IsHasBeen && !tptr->IsAltered)) && team->House == Class->House) {
+					for (int subindex = 0; subindex < team->ClassCount; subindex++) {
+						//TechnoTypeClass const * memtype = team->Members[subindex].Class;
+						TechnoTypeClass const * memtype = team->Class[subindex];
+						if (memtype->What_Am_I() == RTTI_UNITTYPE) {
+							counter[((UnitTypeClass const *)memtype)->Type] = 1;
+						}
+					}
+				}
+			}
+		}
+
+		/*
+		**	Team types that are flagged as prebuilt, will always try to produce enough
+		**	to fill one team of this type regardless of whether there is a team active
+		**	of that type.
+		*/
+		for (index = 0; index < TeamTypes.Count(); index++) {
+			TeamTypeClass const * team = TeamTypes.Ptr(index);
+			if (team != NULL && team->House == Class->House && team->IsPrebuilt && (!team->IsAutocreate || IsAlerted)) {
+				for (int subindex = 0; subindex < team->ClassCount; subindex++) {
+					//TechnoTypeClass const * memtype = team->Members[subindex].Class;
+					TechnoTypeClass const * memtype = team->Class[subindex];
+
+					if (memtype->What_Am_I() == RTTI_UNITTYPE) {
+						int subtype = ((UnitTypeClass const *)memtype)->Type;
+						//counter[subtype] = max(counter[subtype], team->Members[subindex].Quantity);
+						counter[subtype] = max(counter[subtype], 1);
+					}
+				}
+			}
+		}
+
+		/*
+		**	Reduce the theoretical maximum by the actual number of objects currently
+		**	in play.
+		*/
+		for (int uindex = 0; uindex < Units.Count(); uindex++) {
+			UnitClass * unit = Units.Ptr(uindex);
+			//if (unit != NULL && unit->Is_Recruitable(this) && counter[unit->Class->Type] > 0) {
+			if (unit != NULL && counter[unit->Class->Type] > 0) {
+				counter[unit->Class->Type]--;
+			}
+		}
+
+		/*
+		**	Pick to build the most needed object but don't consider those objects that
+		**	can't be built because of scenario restrictions or insufficient cash.
+		*/
+		int bestval = -1;
+		int bestcount = 0;
+		UnitType bestlist[UNIT_COUNT];
+		for (UnitType utype = UNIT_FIRST; utype < UNIT_COUNT; utype++) {
+			if (counter[utype] > 0 && Can_Build(&UnitTypeClass::As_Reference(utype), Class->House) && UnitTypeClass::As_Reference(utype).Cost_Of() <= Available_Money()) {
+				if (bestval == -1 || bestval < counter[utype]) {
+					bestval = counter[utype];
+					bestcount = 0;
+				}
+				bestlist[bestcount++] = utype;
+			}
+		}
+
+		/*
+		**	The unit type to build is now known. Fetch a pointer to the techno type class.
+		*/
+		if (bestcount) {
+			BuildUnit = bestlist[Random_Pick(0, bestcount-1)];
+		}
+	//}
+
+	if (IsBaseBuilding) {
+
+		int counter[UNIT_COUNT];
+		int total = 0;
+		UnitType index;
+		for (index = UNIT_FIRST; index < UNIT_COUNT; index++) {
+			UnitTypeClass const * utype = &UnitTypeClass::As_Reference(index);
+			if (Can_Build(utype, ActLike) && utype->Type != UNIT_HARVESTER) {
+				//if (utype->PrimaryWeapon != NULL) {
+				if (utype->Primary != WEAPON_NONE) {
+					counter[index] = 20;
+				} else {
+					counter[index] = 1;
+				}
+			} else {
+				counter[index] = 0;
+			}
+			total += counter[index];
+		}
+
+		if (total > 0) {
+			int choice = Random_Pick(0, total-1);
+			for (index = UNIT_FIRST; index < UNIT_COUNT; index++) {
+				if (choice < counter[index]) {
+					BuildUnit = index;
+					break;
+				}
+				choice -= counter[index];
+			}
+		}
+	}
+
+	return(TICKS_PER_SECOND);
+}
+
+
+int HouseClass::AI_Vessel(void)
+{
+#if (0)
+	//assert(Houses.ID(this) == ID);
+	if (BuildVessel != VESSEL_NONE) return(TICKS_PER_SECOND);
+
+	if (CurVessels >= Control.MaxVessel) {
+		return(TICKS_PER_SECOND);
+	}
+
+	if (Session.Type == GAME_NORMAL) {
+
+		int counter[VESSEL_COUNT];
+		if (Session.Type == GAME_NORMAL) {
+			memset(counter, 0x00, sizeof(counter));
+		} else {
+			for (VesselType index = VESSEL_FIRST; index < VESSEL_COUNT; index++) {
+				//if (Can_Build(&VesselTypeClass::As_Reference(index), Class->House) && VesselTypeClass::As_Reference(index).Level <= (unsigned)Control.TechLevel) {
+				if (Can_Build(&VesselTypeClass::As_Reference(index), Class->House) && VesselTypeClass::As_Reference(index).Level <= (unsigned)BuildLevel) {
+					counter[index] = 16;
+				} else {
+					counter[index] = 0;
+				}
+			}
+		}
+
+		/*
+		**	Build a list of the maximum of each type we wish to produce. This will be
+		**	twice the number required to fill all teams.
+		*/
+		int index;
+		for (index = 0; index < Teams.Count(); index++) {
+			TeamClass * tptr = Teams.Ptr(index);
+			if (tptr) {
+				TeamTypeClass const * team = tptr->Class;
+
+				//if (((team->IsReinforcable && !tptr->IsFullStrength) || (!tptr->IsForcedActive && !tptr->IsHasBeen && !tptr->JustAltered)) && team->House == Class->House) {
+				if (((team->IsReinforcable && !tptr->IsFullStrength) || (!tptr->IsForcedActive && !tptr->IsHasBeen && !tptr->IsAltered)) && team->House == Class->House) {
+					for (int subindex = 0; subindex < team->ClassCount; subindex++) {
+						if (team->Members[subindex].Class->What_Am_I() == RTTI_VESSELTYPE) {
+							counter[((VesselTypeClass const *)(team->Members[subindex].Class))->Type] = 1;
+						}
+					}
+				}
+			}
+		}
+
+		/*
+		**	Team types that are flagged as prebuilt, will always try to produce enough
+		**	to fill one team of this type regardless of whether there is a team active
+		**	of that type.
+		*/
+		for (index = 0; index < TeamTypes.Count(); index++) {
+			TeamTypeClass const * team = TeamTypes.Ptr(index);
+			if (team) {
+				if (team->House == Class->House && team->IsPrebuilt && (!team->IsAutocreate || IsAlerted)) {
+					for (int subindex = 0; subindex < team->ClassCount; subindex++) {
+						if (team->Members[subindex].Class->What_Am_I() == RTTI_VESSELTYPE) {
+							int subtype = ((VesselTypeClass const *)(team->Members[subindex].Class))->Type;
+							//counter[subtype] = max(counter[subtype], team->Members[subindex].Quantity);
+							counter[subtype] = max(counter[subtype], 1);
+						}
+					}
+				}
+			}
+		}
+
+		/*
+		**	Reduce the theoretical maximum by the actual number of objects currently
+		**	in play.
+		*/
+		for (int vindex = 0; vindex < Vessels.Count(); vindex++) {
+			VesselClass * unit = Vessels.Ptr(vindex);
+			//if (unit != NULL && unit->Is_Recruitable(this) && counter[unit->Class->Type] > 0) {
+			if (unit != NULL && counter[unit->Class->Type] > 0) {
+				counter[unit->Class->Type]--;
+			}
+		}
+
+		/*
+		**	Pick to build the most needed object but don't consider those object that
+		**	can't be built because of scenario restrictions or insufficient cash.
+		*/
+		int bestval = -1;
+		int bestcount = 0;
+		VesselType bestlist[VESSEL_COUNT];
+		for (VesselType utype = VESSEL_FIRST; utype < VESSEL_COUNT; utype++) {
+			if (counter[utype] > 0 && Can_Build(&VesselTypeClass::As_Reference(utype), Class->House) && VesselTypeClass::As_Reference(utype).Cost_Of() <= Available_Money()) {
+				if (bestval == -1 || bestval < counter[utype]) {
+					bestval = counter[utype];
+					bestcount = 0;
+				}
+				bestlist[bestcount++] = utype;
+			}
+		}
+
+		/*
+		**	The unit type to build is now known. Fetch a pointer to the techno type class.
+		*/
+		if (bestcount) {
+			BuildVessel = bestlist[Random_Pick(0, bestcount-1)];
+		}
+	}
+
+	if (IsBaseBuilding) {
+		BuildVessel = VESSEL_NONE;
+	}
+#endif
+	return(TICKS_PER_SECOND);
+}
+
+
+
+/***********************************************************************************************
+ * HouseClass::AI_Infantry -- Determines the infantry unit to build.                           *
+ *                                                                                             *
+ *    This routine handles the general case of determining what infantry unit to build         *
+ *    next.                                                                                    *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of game frames to delay before being called again.         *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int HouseClass::AI_Infantry(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (BuildInfantry != INFANTRY_NONE) return(TICKS_PER_SECOND);
+	if (CurInfantry >= Control.MaxInfantry) return(TICKS_PER_SECOND);
+
+	//if (Session.Type == GAME_NORMAL) {
+	if (GameToPlay == GAME_NORMAL) {		// Not used for skirmish? ST - 7/24/2019 2:59PM
+#if (0)		
+		TechnoTypeClass const * techno = 0;
+		int counter[INFANTRY_COUNT];
+		memset(counter, 0x00, sizeof(counter));
+
+		/*
+		**	Build a list of the maximum of each type we wish to produce. This will be
+		**	twice the number required to fill all teams.
+		*/
+		int index;
+		for (index = 0; index < Teams.Count(); index++) {
+			TeamClass * tptr = Teams.Ptr(index);
+			if (tptr != NULL) {
+				TeamTypeClass const * team = tptr->Class;
+
+				//if (((team->IsReinforcable && !tptr->IsFullStrength) || (!tptr->IsForcedActive && !tptr->IsHasBeen && !tptr->JustAltered)) && team->House == Class->House) {
+				if (((team->IsReinforcable && !tptr->IsFullStrength) || (!tptr->IsForcedActive && !tptr->IsHasBeen && !tptr->IsAltered)) && team->House == Class->House) {
+					for (int subindex = 0; subindex < team->ClassCount; subindex++) {
+						if (team->Members[subindex].Class->What_Am_I() == RTTI_INFANTRYTYPE) {
+							//counter[((InfantryTypeClass const *)(team->Members[subindex].Class))->Type] += team->Members[subindex].Quantity + (team->IsReinforcable ? 1 : 0);
+							counter[((InfantryTypeClass const *)(team->Members[subindex].Class))->Type] += 1 + (team->IsReinforcable ? 1 : 0);
+						}
+					}
+				}
+			}
+		}
+
+		/*
+		**	Team types that are flagged as prebuilt, will always try to produce enough
+		**	to fill one team of this type regardless of whether there is a team active
+		**	of that type.
+		*/
+		for (index = 0; index < TeamTypes.Count(); index++) {
+			TeamTypeClass const * team = TeamTypes.Ptr(index);
+			if (team != NULL) {
+				if (team->House == Class->House && team->IsPrebuilt && (!team->IsAutocreate || IsAlerted)) {
+					for (int subindex = 0; subindex < team->ClassCount; subindex++) {
+						if (team->Members[subindex].Class->What_Am_I() == RTTI_INFANTRYTYPE) {
+							int subtype = ((InfantryTypeClass const *)(team->Members[subindex].Class))->Type;
+//									counter[subtype] = 1;
+							//counter[subtype] = max(counter[subtype], team->Members[subindex].Quantity);
+							counter[subtype] = max(counter[subtype], 1);
+							counter[subtype] = min(counter[subtype], 5);
+						}
+					}
+				}
+			}
+		}
+
+		/*
+		**	Reduce the theoretical maximum by the actual number of objects currently
+		**	in play.
+		*/
+		for (int uindex = 0; uindex < Infantry.Count(); uindex++) {
+			InfantryClass * infantry = Infantry.Ptr(uindex);
+			//if (infantry != NULL && infantry->Is_Recruitable(this) && counter[infantry->Class->Type] > 0) {
+			if (infantry != NULL && counter[infantry->Class->Type] > 0) {
+				counter[infantry->Class->Type]--;
+			}
+		}
+
+		/*
+		**	Pick to build the most needed object but don't consider those object that
+		**	can't be built because of scenario restrictions or insufficient cash.
+		*/
+		int bestval = -1;
+		int bestcount = 0;
+		InfantryType bestlist[INFANTRY_COUNT];
+		for (InfantryType utype = INFANTRY_FIRST; utype < INFANTRY_COUNT; utype++) {
+
+			if (utype != INFANTRY_DOG || !(IScan & INFANTRYF_DOG)) {
+				if (counter[utype] > 0 && Can_Build(&InfantryTypeClass::As_Reference(utype), Class->House) && InfantryTypeClass::As_Reference(utype).Cost_Of() <= Available_Money()) {
+					if (bestval == -1 || bestval < counter[utype]) {
+						bestval = counter[utype];
+						bestcount = 0;
+					}
+					bestlist[bestcount++] = utype;
+				}
+			}
+		}
+
+		/*
+		**	The infantry type to build is now known. Fetch a pointer to the techno type class.
+		*/
+		if (bestcount) {
+			int pick = Random_Pick(0, bestcount-1);
+			BuildInfantry = bestlist[pick];
+		}
+#endif
+	}
+
+	if (IsBaseBuilding) {
+		HouseClass const * enemy = NULL;
+		if (Enemy != HOUSE_NONE) {
+			enemy = HouseClass::As_Pointer(Enemy);
+		}
+
+		/*
+		**	This structure is used to keep track of the list of infantry types that should be
+		**	built. The infantry type and the value assigned to it is recorded.
+		*/
+		struct {
+			InfantryType	Type;		// Infantry type.
+			int				Value;	// Relative value assigned.
+		} typetrack[INFANTRY_COUNT];
+		int count = 0;
+		int total = 0;
+		for (InfantryType index = INFANTRY_FIRST; index < INFANTRY_COUNT; index++) {
+			//if (Can_Build(&InfantryTypeClass::As_Reference(index), ActLike) && InfantryTypeClass::As_Reference(index).Level <= (unsigned)Control.TechLevel) {
+			if (Can_Build(&InfantryTypeClass::As_Reference(index), ActLike) && InfantryTypeClass::As_Reference(index).Level <= (unsigned)BuildLevel) {
+				typetrack[count].Value = 0;
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98 This looks like a potential bug. It is prob. for save game format compatibility.
+				int clipindex = index;
+				if (clipindex >= INFANTRY_RA_COUNT) clipindex -= INFANTRY_RA_COUNT;
+				if ((enemy != NULL && enemy->IQuantity[clipindex] > IQuantity[clipindex]) || Available_Money() > Rule.InfantryReserve || CurInfantry < CurBuildings * Rule.InfantryBaseMult) {
+#else
+				if ((enemy != NULL && enemy->IQuantity[index] > IQuantity[index]) || Available_Money() > Rule.InfantryReserve || CurInfantry < CurBuildings * Rule.InfantryBaseMult) {
+#endif
+
+					switch (index) {
+						case INFANTRY_E1:
+							typetrack[count].Value = 3;
+							break;
+
+						case INFANTRY_E2:
+							typetrack[count].Value = 5;
+							break;
+
+						case INFANTRY_E3:
+							typetrack[count].Value = 2;
+							break;
+
+						case INFANTRY_E4:
+							typetrack[count].Value = 5;
+							break;
+
+						//case INFANTRY_RENOVATOR:
+						case INFANTRY_E7:
+							if (CurInfantry > 5) {
+								typetrack[count].Value = 1 - max(IQuantity[index], 0);
+							}
+							break;
+
+						//case INFANTRY_TANYA:
+						//	typetrack[count].Value = 1 - max(IQuantity[index], 0);
+						//	break;
+
+						default:
+							typetrack[count].Value = 0;
+							break;
+					}
+				}
+
+				if (typetrack[count].Value > 0) {
+					typetrack[count].Type = index;
+					total += typetrack[count].Value;
+					count++;
+				}
+			}
+		}
+
+		/*
+		**	If there is at least one choice, then pick it. The object picked
+		**	is influenced by the weight (value) assigned to it. This is accomplished
+		**	by picking a number between 0 and the total weight value. The appropriate
+		**	infantry object that matches the number picked is then selected to be built.
+		*/
+		if (count > 0) {
+			int pick = Random_Pick(0, total-1);
+			for (int index = 0; index < count; index++) {
+				if (pick < typetrack[index].Value) {
+					BuildInfantry = typetrack[index].Type;
+					break;
+				}
+				pick -= typetrack[index].Value;
+			}
+		}
+	}
+	return(TICKS_PER_SECOND);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::AI_Aircraft -- Determines what aircraft to build next.                          *
+ *                                                                                             *
+ *    This routine is used to determine the general case of what aircraft to build next.       *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of frame to delay before calling this routine again.       *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int HouseClass::AI_Aircraft(void)
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (!IsHuman && IQ >= Rule.IQAircraft) {
+		if (BuildAircraft != AIRCRAFT_NONE) return(TICKS_PER_SECOND);
+		if (CurAircraft >= Control.MaxAircraft) return(TICKS_PER_SECOND);
+
+		if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_HELICOPTER), ActLike) &&
+				 //AircraftTypeClass::As_Reference(AIRCRAFT_MIG).Level <= (unsigned)Control.TechLevel &&
+				 AircraftTypeClass::As_Reference(AIRCRAFT_HELICOPTER).Level <= (unsigned)BuildLevel &&
+				 BQuantity[STRUCT_AIRSTRIP] > AQuantity[AIRCRAFT_HELICOPTER] + AQuantity[AIRCRAFT_ORCA]) {
+			BuildAircraft = AIRCRAFT_HELICOPTER;
+			return(TICKS_PER_SECOND);
+		}
+
+		if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_ORCA), ActLike) &&
+				 //AircraftTypeClass::As_Reference(AIRCRAFT_YAK).Level <= (unsigned)Control.TechLevel &&
+				 AircraftTypeClass::As_Reference(AIRCRAFT_ORCA).Level <= (unsigned)BuildLevel &&
+				 BQuantity[STRUCT_AIRSTRIP] > AQuantity[AIRCRAFT_ORCA] + AQuantity[AIRCRAFT_HELICOPTER]) {
+			BuildAircraft = AIRCRAFT_ORCA;
+			return(TICKS_PER_SECOND);
+		}
+
+#if (0)
+		if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW), ActLike) &&
+				 //AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW).Level <= (unsigned)Control.TechLevel &&
+				 AircraftTypeClass::As_Reference(AIRCRAFT_LONGBOW).Level <= (unsigned)BuildLevel &&
+				 BQuantity[STRUCT_HELIPAD] > AQuantity[AIRCRAFT_LONGBOW] + AQuantity[AIRCRAFT_HIND]) {
+			BuildAircraft = AIRCRAFT_LONGBOW;
+			return(TICKS_PER_SECOND);
+		}
+
+		if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_HIND), ActLike) &&
+				 //AircraftTypeClass::As_Reference(AIRCRAFT_HIND).Level <= (unsigned)Control.TechLevel &&
+				 AircraftTypeClass::As_Reference(AIRCRAFT_HIND).Level <= (unsigned)BuildLevel &&
+				 BQuantity[STRUCT_HELIPAD] > AQuantity[AIRCRAFT_LONGBOW] + AQuantity[AIRCRAFT_HIND]) {
+			BuildAircraft = AIRCRAFT_HIND;
+			return(TICKS_PER_SECOND);
+		}
+
+		if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_MIG), ActLike) &&
+				 //AircraftTypeClass::As_Reference(AIRCRAFT_MIG).Level <= (unsigned)Control.TechLevel &&
+				 AircraftTypeClass::As_Reference(AIRCRAFT_MIG).Level <= (unsigned)BuildLevel &&
+				 BQuantity[STRUCT_AIRSTRIP] > AQuantity[AIRCRAFT_MIG] + AQuantity[AIRCRAFT_YAK]) {
+			BuildAircraft = AIRCRAFT_MIG;
+			return(TICKS_PER_SECOND);
+		}
+
+		if (Can_Build(&AircraftTypeClass::As_Reference(AIRCRAFT_YAK), ActLike) &&
+				 //AircraftTypeClass::As_Reference(AIRCRAFT_YAK).Level <= (unsigned)Control.TechLevel &&
+				 AircraftTypeClass::As_Reference(AIRCRAFT_YAK).Level <= (unsigned)BuildLevel &&
+				 BQuantity[STRUCT_AIRSTRIP] > AQuantity[AIRCRAFT_MIG] + AQuantity[AIRCRAFT_YAK]) {
+			BuildAircraft = AIRCRAFT_YAK;
+			return(TICKS_PER_SECOND);
+		}
+#endif
+	}
+
+	return(TICKS_PER_SECOND);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Production_Begun -- Records that production has begun.                          *
+ *                                                                                             *
+ *    This routine is used to inform the Expert System that production of the specified object *
+ *    has begun. This allows the AI to proceed with picking another object to begin production *
+ *    on.                                                                                      *
+ *                                                                                             *
+ * INPUT:   product  -- Pointer to the object that production has just begun on.               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Production_Begun(TechnoClass const * product)
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (product != NULL) {
+		switch (product->What_Am_I()) {
+			case RTTI_UNIT:
+				if (*((UnitClass*)product) == BuildUnit) {
+					BuildUnit = UNIT_NONE;
+				}
+				break;
+#if (0)
+			case RTTI_VESSEL:
+				if (*((VesselClass*)product) == BuildVessel) {
+					BuildVessel = VESSEL_NONE;
+				}
+				break;
+#endif
+			case RTTI_INFANTRY:
+				if (*((InfantryClass*)product) == BuildInfantry) {
+					BuildInfantry = INFANTRY_NONE;
+				}
+				break;
+
+			case RTTI_BUILDING:
+				if (*((BuildingClass*)product) == BuildStructure) {
+					BuildStructure = STRUCT_NONE;
+				}
+				break;
+
+			case RTTI_AIRCRAFT:
+				if (*((AircraftClass*)product) == BuildAircraft) {
+					BuildAircraft = AIRCRAFT_NONE;
+				}
+				break;
+
+			default:
+				break;
+		}
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Tracking_Remove -- Remove object from house tracking system.                    *
+ *                                                                                             *
+ *    This routine informs the Expert System that the specified object is no longer part of    *
+ *    this house's inventory. This occurs when the object is destroyed or captured.            *
+ *                                                                                             *
+ * INPUT:   techno   -- Pointer to the object to remove from the tracking systems of this      *
+ *                      house.                                                                 *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Tracking_Remove(TechnoClass const * techno)
+{
+	//assert(Houses.ID(this) == ID);
+
+	int type;
+
+	switch (techno->What_Am_I()) {
+		case RTTI_BUILDING:
+			CurBuildings--;
+			BQuantity[((BuildingTypeClass const &)techno->Class_Of()).Type]--;
+			break;
+
+		case RTTI_AIRCRAFT:
+			CurAircraft--;
+			AQuantity[((AircraftTypeClass const &)techno->Class_Of()).Type]--;
+			break;
+
+		case RTTI_INFANTRY:
+			CurInfantry--;
+			if (!((InfantryClass *)techno)->IsTechnician) {
+				type = ((InfantryTypeClass const &)techno->Class_Of()).Type;
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98
+				if (type >= INFANTRY_RA_COUNT) type -= INFANTRY_RA_COUNT;
+#endif
+				IQuantity[type]--;
+			}
+			break;
+
+		case RTTI_UNIT:
+			CurUnits--;
+			type = ((UnitTypeClass const &)techno->Class_Of()).Type;
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98
+			if (type >= UNIT_RA_COUNT) type -= UNIT_RA_COUNT;
+#endif
+			UQuantity[type]--;
+			break;
+
+#if (0)
+		case RTTI_VESSEL:
+			CurVessels--;
+			type = ((VesselTypeClass const &)techno->Class_Of()).Type;
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98
+			if (type >= VESSEL_RA_COUNT) type -= VESSEL_RA_COUNT;
+#endif
+			VQuantity[type]--;
+			break;
+#endif
+
+		default:
+			break;
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Tracking_Add -- Informs house of new inventory item.                            *
+ *                                                                                             *
+ *    This function is called when the specified object is now available as part of the house's*
+ *    inventory. This occurs when the object is newly produced and also when it is captured    *
+ *    by this house.                                                                           *
+ *                                                                                             *
+ * INPUT:   techno   -- Pointer to the object that is now part of the house inventory.         *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/29/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Tracking_Add(TechnoClass const * techno)
+{
+	//assert(Houses.ID(this) == ID);
+
+	StructType building;
+	AircraftType aircraft;
+	InfantryType infantry;
+	UnitType unit;
+	//VesselType vessel;
+	//int quant;
+
+	switch (techno->What_Am_I()) {
+		case RTTI_BUILDING:
+			CurBuildings++;
+			building = ((BuildingTypeClass const &)techno->Class_Of()).Type;
+			BQuantity[building]++;
+			BScan |= (1L << building);
+#if (0)	                               // This is a stats thing. ST - 7/24/2019 3:08PM
+			if (Session.Type == GAME_INTERNET) {
+				BuildingTotals->Increment_Unit_Total(techno->Class_Of().ID);
+			}
+#endif
+			break;
+
+		case RTTI_AIRCRAFT:
+			CurAircraft++;
+			aircraft = ((AircraftTypeClass const &)techno->Class_Of()).Type;
+			AQuantity[aircraft]++;
+			AScan |= (1L << aircraft);
+#if (0)	                               // This is a stats thing. ST - 7/24/2019 3:08PM
+			if (Session.Type == GAME_INTERNET) {
+				AircraftTotals->Increment_Unit_Total(techno->Class_Of().ID);
+			}
+#endif
+			break;
+
+		case RTTI_INFANTRY:
+			CurInfantry++;
+			infantry = ((InfantryTypeClass const &)techno->Class_Of()).Type;
+			if (!((InfantryClass *)techno)->IsTechnician) {
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98
+				quant = infantry;
+				if (quant >= INFANTRY_RA_COUNT) quant -= INFANTRY_RA_COUNT;
+				IQuantity[quant]++;
+#else
+				IQuantity[infantry]++;
+#endif
+
+#if (0)	                               // This is a stats thing. ST - 7/24/2019 3:08PM
+				if (!((InfantryTypeClass const &)techno->Class_Of()).IsCivilian && Session.Type == GAME_INTERNET) {
+					InfantryTotals->Increment_Unit_Total(techno->Class_Of().ID);
+				}
+#endif
+				IScan |= (1L << infantry);
+			}
+			break;
+
+		case RTTI_UNIT:
+			CurUnits++;
+			unit = ((UnitTypeClass const &)techno->Class_Of()).Type;
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98
+			quant = unit;
+			if (quant >= UNIT_RA_COUNT) quant -= UNIT_RA_COUNT;
+			UQuantity[quant]++;
+#else
+			UQuantity[unit]++;
+#endif
+			UScan |= (1L << unit);
+#if (0)	                               // This is a stats thing. ST - 7/24/2019 3:08PM
+			if (Session.Type == GAME_INTERNET) {
+				UnitTotals->Increment_Unit_Total(techno->Class_Of().ID);
+			}
+#endif
+			break;
+
+
+#if (0)
+		case RTTI_VESSEL:
+			CurVessels++;
+			vessel = ((VesselTypeClass const &)techno->Class_Of()).Type;
+#ifdef FIXIT_CSII	//	checked - ajw 9/28/98
+			quant = vessel;
+			if (quant >= VESSEL_RA_COUNT) quant -= VESSEL_RA_COUNT;
+			VQuantity[quant]++;
+#else
+			VQuantity[vessel]++;
+#endif
+			VScan |= (1L << vessel);
+			if (Session.Type == GAME_INTERNET) {
+				VesselTotals->Increment_Unit_Total(techno->Class_Of().ID);
+			}
+			break;
+#endif
+
+		default:
+			break;
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Factory_Counter -- Fetches a pointer to the factory counter value.              *
+ *                                                                                             *
+ *    Use this routine to fetch a pointer to the variable that holds the number of factories   *
+ *    that can produce the specified object type. This is a helper routine used when           *
+ *    examining the number of factories as well as adjusting their number.                     *
+ *                                                                                             *
+ * INPUT:   rtti  -- The RTTI of the object that could be produced.                            *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of factories owned by this house that could produce the    *
+ *          object of the type specified.                                                      *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/30/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int * HouseClass::Factory_Counter(RTTIType rtti)
+{
+	switch (rtti) {
+		case RTTI_UNITTYPE:
+		case RTTI_UNIT:
+			return(&UnitFactories);
+#if (0)
+		case RTTI_VESSELTYPE:
+		case RTTI_VESSEL:
+			return(&VesselFactories);
+#endif
+		case RTTI_AIRCRAFTTYPE:
+		case RTTI_AIRCRAFT:
+			return(&AircraftFactories);
+
+		case RTTI_INFANTRYTYPE:
+		case RTTI_INFANTRY:
+			return(&InfantryFactories);
+
+		case RTTI_BUILDINGTYPE:
+		case RTTI_BUILDING:
+			return(&BuildingFactories);
+
+		default:
+			break;
+	}
+	return(NULL);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Active_Remove -- Remove this object from active duty for this house.            *
+ *                                                                                             *
+ *    This routine will recognize the specified object as having been removed from active      *
+ *    duty.                                                                                    *
+ *                                                                                             *
+ * INPUT:   techno   -- Pointer to the object to remove from active duty.                      *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/16/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Active_Remove(TechnoClass const * techno)
+{
+	if (techno == NULL) return;
+
+	if (techno->What_Am_I() == RTTI_BUILDING) {
+		int * fptr = Factory_Counter(((BuildingClass *)techno)->Class->ToBuild);
+		if (fptr != NULL) {
+			*fptr = *fptr - 1;
+		}
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Active_Add -- Add an object to active duty for this house.                      *
+ *                                                                                             *
+ *    This routine will recognize the specified object as having entered active duty. Any      *
+ *    abilities granted to the house by that object are now available.                         *
+ *                                                                                             *
+ * INPUT:   techno   -- Pointer to the object that is entering active duty.                    *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/16/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Active_Add(TechnoClass const * techno)
+{
+	if (techno == NULL) return;
+
+	if (techno->What_Am_I() == RTTI_BUILDING) {
+		int * fptr = Factory_Counter(((BuildingClass *)techno)->Class->ToBuild);
+		if (fptr != NULL) {
+			*fptr = *fptr + 1;
+		}
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Which_Zone -- Determines what zone a coordinate lies in.                        *
+ *                                                                                             *
+ *    This routine will determine what zone the specified coordinate lies in with respect to   *
+ *    this house's base. A location that is too distant from the base, even though it might    *
+ *    be a building, is not considered part of the base and returns ZONE_NONE.                 *
+ *                                                                                             *
+ * INPUT:   coord -- The coordinate to examine.                                                *
+ *                                                                                             *
+ * OUTPUT:  Returns with the base zone that the specified coordinate lies in.                  *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+ZoneType HouseClass::Which_Zone(COORDINATE coord) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (coord == 0) return(ZONE_NONE);
+
+	int distance = Distance(Center, coord);
+	if (distance <= Radius) return(ZONE_CORE);
+	if (distance > Radius*4) return(ZONE_NONE);
+
+	DirType facing = Direction(Center, coord);
+	if (facing < DIR_NE || facing > DIR_NW) return(ZONE_NORTH);
+	if (facing >= DIR_NE && facing < DIR_SE) return(ZONE_EAST);
+	if (facing >= DIR_SE && facing < DIR_SW) return(ZONE_SOUTH);
+	return(ZONE_WEST);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Which_Zone -- Determines which base zone the specified object lies in.          *
+ *                                                                                             *
+ *    Use this routine to determine what zone the specified object lies in.                    *
+ *                                                                                             *
+ * INPUT:   object   -- Pointer to the object that will be checked for zone occupation.        *
+ *                                                                                             *
+ * OUTPUT:  Returns with the base zone that the object lies in. For objects that are too       *
+ *          distant from the center of the base, ZONE_NONE is returned.                        *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+ZoneType HouseClass::Which_Zone(ObjectClass const * object) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	if (!object) return(ZONE_NONE);
+	return(Which_Zone(object->Center_Coord()));
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Which_Zone -- Determines which base zone the specified cell lies in.            *
+ *                                                                                             *
+ *    This routine is used to determine what base zone the specified cell is in.               *
+ *                                                                                             *
+ * INPUT:   cell  -- The cell to examine.                                                      *
+ *                                                                                             *
+ * OUTPUT:  Returns the base zone that the cell lies in or ZONE_NONE if the cell is too far    *
+ *          away.                                                                              *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+ZoneType HouseClass::Which_Zone(CELL cell) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	return(Which_Zone(Cell_Coord(cell)));
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Recalc_Attributes -- Recalcs all houses existence bits.                         *
+ *                                                                                             *
+ *    This routine will go through all game objects and reset the existence bits for the       *
+ *    owning house. This method ensures that if the object exists, then the corresponding      *
+ *    existence bit is also set.                                                               *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Recalc_Attributes(void)
+{
+	/*
+	**	Clear out all tracking values that will be filled in by this
+	**	routine. This allows the filling in process to not worry about
+	**	old existing values.
+	*/
+	int index;
+	for (index = 0; index < Houses.Count(); index++) {
+		HouseClass * house = Houses.Ptr(index);
+
+		if (house != NULL) {
+			house->BScan = 0;
+			house->ActiveBScan = 0;
+			house->IScan = 0;
+			house->ActiveIScan = 0;
+			house->UScan = 0;
+			house->ActiveUScan = 0;
+			house->AScan = 0;
+			house->ActiveAScan = 0;
+#if (0)
+			house->VScan = 0;
+			house->ActiveVScan = 0;
+#endif
+		}
+	}
+
+	/*
+	**	A second pass through the sentient objects is required so that the appropriate scan
+	**	bits will be set for the owner house.
+	*/
+	for (index = 0; index < Units.Count(); index++) {
+		UnitClass const * unit = Units.Ptr(index);
+		unit->House->UScan |= (1L << unit->Class->Type);
+		//if (unit->IsLocked && (Session.Type != GAME_NORMAL || !unit->House->IsHuman || unit->IsDiscoveredByPlayer)) {
+		if (unit->IsLocked) {
+			if (!unit->IsInLimbo) {
+				unit->House->ActiveUScan |= (1L << unit->Class->Type);
+			}
+		}
+	}
+	for (index = 0; index < Infantry.Count(); index++) {
+		InfantryClass const * infantry = Infantry.Ptr(index);
+		infantry->House->IScan |= (1L << infantry->Class->Type);
+		//if (infantry->IsLocked && (Session.Type != GAME_NORMAL || !infantry->House->IsHuman || infantry->IsDiscoveredByPlayer)) {
+		if (infantry->IsLocked) {
+			if (!infantry->IsInLimbo) {
+				infantry->House->ActiveIScan |= (1L << infantry->Class->Type);
+				//infantry->House->OldIScan |= (1L << infantry->Class->Type);
+			}
+		}
+	}
+	for (index = 0; index < Aircraft.Count(); index++) {
+		AircraftClass const * aircraft = Aircraft.Ptr(index);
+		aircraft->House->AScan |= (1L << aircraft->Class->Type);
+		//if (aircraft->IsLocked && (Session.Type != GAME_NORMAL || !aircraft->House->IsHuman || aircraft->IsDiscoveredByPlayer)) {
+		if (aircraft->IsLocked) {
+			if (!aircraft->IsInLimbo) {
+				aircraft->House->ActiveAScan |= (1L << aircraft->Class->Type);
+				//aircraft->House->OldAScan |= (1L << aircraft->Class->Type);
+			}
+		}
+	}
+	for (index = 0; index < Buildings.Count(); index++) {
+		BuildingClass const * building = Buildings.Ptr(index);
+		if (building->Class->Type < 32) {
+			building->House->BScan |= (1L << building->Class->Type);
+			//if (building->IsLocked && (Session.Type != GAME_NORMAL || !building->House->IsHuman || building->IsDiscoveredByPlayer)) {
+			if (building->IsLocked) {
+				if (!building->IsInLimbo) {
+					building->House->ActiveBScan |= (1L << building->Class->Type);
+					building->House->OldBScan |= (1L << building->Class->Type);
+				}
+			}
+		}
+	}
+#if (0)
+	for (index = 0; index < Vessels.Count(); index++) {
+		VesselClass const * vessel = Vessels.Ptr(index);
+		vessel->House->VScan |= (1L << vessel->Class->Type);
+		if (vessel->IsLocked && (Session.Type != GAME_NORMAL || !vessel->House->IsHuman || vessel->IsDiscoveredByPlayer)) {
+			if (!vessel->IsInLimbo) {
+				vessel->House->ActiveVScan |= (1L << vessel->Class->Type);
+				vessel->House->OldVScan |= (1L << vessel->Class->Type);
+			}
+		}
+	}
+#endif
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Zone_Cell -- Finds the cell closest to the center of the zone.                  *
+ *                                                                                             *
+ *    This routine is used to find the cell that is closest to the center point of the         *
+ *    zone specified. Typical use of this routine is for building and unit placement so that   *
+ *    they can "cover" the specified zone.                                                     *
+ *                                                                                             *
+ * INPUT:   zone  -- The zone that the center point is to be returned.                         *
+ *                                                                                             *
+ * OUTPUT:  Returns with the cell that is closest to the center point of the zone specified.   *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+CELL HouseClass::Zone_Cell(ZoneType zone) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	switch (zone) {
+		case ZONE_CORE:
+			return(Coord_Cell(Center));
+
+		case ZONE_NORTH:
+			return(Coord_Cell(Coord_Move(Center, DIR_N, Radius*3)));
+
+		case ZONE_EAST:
+			return(Coord_Cell(Coord_Move(Center, DIR_E, Radius*3)));
+
+		case ZONE_WEST:
+			return(Coord_Cell(Coord_Move(Center, DIR_W, Radius*3)));
+
+		case ZONE_SOUTH:
+			return(Coord_Cell(Coord_Move(Center, DIR_S, Radius*3)));
+
+		default:
+			break;
+	}
+	return(0);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Where_To_Go -- Determines where the object should go and wait.                  *
+ *                                                                                             *
+ *    This function is called for every new unit produced or delivered in order to determine   *
+ *    where the unit should "hang out" to await further orders. The best area for the          *
+ *    unit to loiter is returned as a cell location.                                           *
+ *                                                                                             *
+ * INPUT:   object   -- Pointer to the object that needs to know where to go.                  *
+ *                                                                                             *
+ * OUTPUT:  Returns with the cell that the unit should move to.                                *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/1995 JLB : Created.                                                                 *
+ *   11/04/1996 JLB : Simplified to use helper functions                                       *
+ *=============================================================================================*/
+CELL HouseClass::Where_To_Go(FootClass const * object) const
+{
+	//assert(Houses.ID(this) == ID);
+	//assert(object != NULL);
+
+	ZoneType zone;			// The zone that the object should go to.
+	if (object->Anti_Air() + object->Anti_Armor() + object->Anti_Infantry() == 0) {
+		zone = ZONE_CORE;
+	} else {
+		zone = Random_Pick(ZONE_NORTH, ZONE_WEST);
+	}
+
+	CELL cell = Random_Cell_In_Zone(zone);
+	//assert(cell != 0);
+
+	return(Map.Nearby_Location(cell));	//, SPEED_TRACK, Map[cell].Zones[MZONE_NORMAL], MZONE_NORMAL));
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Find_Juicy_Target -- Finds a suitable field target.                             *
+ *                                                                                             *
+ *    This routine is used to find targets out in the field and away from base defense.        *
+ *    Typical of this would be the attack helicopters and the roving attack bands of           *
+ *    hunter killers.                                                                          *
+ *                                                                                             *
+ * INPUT:   coord -- The coordinate of the attacker. Closer targets are given preference.      *
+ *                                                                                             *
+ * OUTPUT:  Returns with a suitable target to attack.                                          *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/12/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+TARGET HouseClass::Find_Juicy_Target(COORDINATE coord) const
+{
+	//assert(Houses.ID(this) == ID);
+
+	UnitClass * best = 0;
+	int value = 0;
+
+	for (int index = 0; index < Units.Count(); index++) {
+		UnitClass * unit = Units.Ptr(index);
+
+		if (unit && !unit->IsInLimbo && !Is_Ally(unit) && unit->House->Which_Zone(unit) == ZONE_NONE) {
+			int val = Distance(coord, unit->Center_Coord());
+
+			if (unit->Anti_Air()) val *= 2;
+
+			if (*unit == UNIT_HARVESTER) val /= 2;
+
+			if (value == 0 || val < value) {
+				value = val;
+				best = unit;
+			}
+		}
+	}
+	if (best) {
+		return(best->As_Target());
+	}
+	return(TARGET_NONE);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Get_Quantity -- Fetches the total number of aircraft of the specified type.     *
+ *                                                                                             *
+ *    Call this routine to fetch the total quantity of aircraft of the type specified that is  *
+ *    owned by this house.                                                                     *
+ *                                                                                             *
+ * INPUT:   aircraft -- The aircraft type to check the quantity of.                            *
+ *                                                                                             *
+ * OUTPUT:  Returns with the total quantity of all aircraft of that type that is owned by this *
+ *          house.                                                                             *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/09/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int  HouseClass::Get_Quantity(AircraftType aircraft)
+{
+	return(AQuantity[aircraft]);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Fetch_Factory -- Finds the factory associated with the object type specified.   *
+ *                                                                                             *
+ *    This is the counterpart to the Set_Factory function. It will return with a factory       *
+ *    pointer that is associated with the object type specified.                               *
+ *                                                                                             *
+ * INPUT:   rtti  -- The RTTI of the object type to find the factory for.                      *
+ *                                                                                             *
+ * OUTPUT:  Returns with a pointer to the factory (if present) that can manufacture the        *
+ *          object type specified.                                                             *
+ *                                                                                             *
+ * WARNINGS:   If this returns a non-NULL pointer, then the factory is probably already busy   *
+ *             producing another unit of that category.                                        *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/09/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+FactoryClass * HouseClass::Fetch_Factory(RTTIType rtti) const
+{
+	int factory_index = -1;
+
+	switch (rtti) {
+		case RTTI_INFANTRY:
+		case RTTI_INFANTRYTYPE:
+			factory_index = InfantryFactory;
+			break;
+
+		case RTTI_UNIT:
+		case RTTI_UNITTYPE:
+			factory_index = UnitFactory;
+			break;
+
+		case RTTI_BUILDING:
+		case RTTI_BUILDINGTYPE:
+			factory_index = BuildingFactory;
+			break;
+
+		case RTTI_AIRCRAFT:
+		case RTTI_AIRCRAFTTYPE:
+			factory_index = AircraftFactory;
+			break;
+#if (0)
+		case RTTI_VESSEL:
+		case RTTI_VESSELTYPE:
+			factory_index = VesselFactory;
+			break;
+#endif
+		default:
+			factory_index = -1;
+			break;
+	}
+
+	/*
+	**	Fetch the actual pointer to the factory object. If there is
+	**	no object factory that matches the specified rtti type, then
+	**	null is returned.
+	*/
+	if (factory_index != -1) {
+		return(Factories.Raw_Ptr(factory_index));
+	}
+	return(NULL);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Set_Factory -- Assign specified factory to house tracking.                      *
+ *                                                                                             *
+ *    Call this routine when a factory has been created and it now must be passed on to the    *
+ *    house for tracking purposes. The house maintains several factory pointers and this       *
+ *    routine will ensure that the factory pointer gets stored correctly.                      *
+ *                                                                                             *
+ * INPUT:   rtti  -- The RTTI of the object the factory it to manufacture.                     *
+ *                                                                                             *
+ *          factory  -- The factory object pointer.                                            *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/09/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Set_Factory(RTTIType rtti, FactoryClass * factory)
+{
+	int * factory_index = 0;
+
+	//assert(rtti != RTTI_NONE);
+
+	switch (rtti) {
+		case RTTI_UNIT:
+		case RTTI_UNITTYPE:
+			factory_index = &UnitFactory;
+			break;
+
+		case RTTI_INFANTRY:
+		case RTTI_INFANTRYTYPE:
+			factory_index = &InfantryFactory;
+			break;
+#if (0)
+		case RTTI_VESSEL:
+		case RTTI_VESSELTYPE:
+			factory_index = &VesselFactory;
+			break;
+#endif
+		case RTTI_BUILDING:
+		case RTTI_BUILDINGTYPE:
+			factory_index = &BuildingFactory;
+			break;
+
+		case RTTI_AIRCRAFT:
+		case RTTI_AIRCRAFTTYPE:
+			factory_index = &AircraftFactory;
+			break;
+	}
+
+	//assert(factory_index != NULL);
+
+	/*
+	**	Assign the factory to the appropriate slot. For the case of clearing
+	**	the factory out, then -1 is assigned.
+	*/
+	if (factory != NULL) {
+		//*factory_index = factory->ID;
+		*factory_index = Factories.ID(factory);
+	} else {
+		*factory_index = -1;
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Factory_Count -- Fetches the number of factories for specified type.            *
+ *                                                                                             *
+ *    This routine will count the number of factories owned by this house that can build       *
+ *    objects of the specified type.                                                           *
+ *                                                                                             *
+ * INPUT:   rtti  -- The type of object (RTTI) that the factories are to be counted for.       *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of factories that can build the object type specified.     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/30/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int HouseClass::Factory_Count(RTTIType rtti) const
+{
+	int const * ptr = ((HouseClass *)this)->Factory_Counter(rtti);
+	if (ptr != NULL) {
+		return(*ptr);
+	}
+	return(0);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Get_Quantity -- Gets the quantity of the building type specified.               *
+ *                                                                                             *
+ *    This will return the total number of buildings of that type owned by this house.         *
+ *                                                                                             *
+ * INPUT:   building -- The building type to check.                                            *
+ *                                                                                             *
+ * OUTPUT:  Returns with the number of buildings of that type owned by this house.             *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/09/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+int  HouseClass::Get_Quantity(StructType building)
+{
+	return(BQuantity[building]);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Read_INI -- Reads house specific data from INI.                                 *
+ *                                                                                             *
+ *    This routine reads the house specific data for a particular                              *
+ *    scenario from the scenario INI file. Typical data includes starting                      *
+ *    credits, maximum unit count, etc.                                                        *
+ *                                                                                             *
+ * INPUT:   buffer   -- Pointer to loaded scenario INI file.                                   *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   05/24/1994 JLB : Created.                                                                 *
+ *   05/18/1995 JLB : Creates all houses.                                                      *
+ *=============================================================================================*/
+#if (0) // ST 7/17/2019
+void HouseClass::Read_INI(CCINIClass & ini)
+{
+	HouseClass 	* p;				// Pointer to current player data.
+	char const	* hname;			//	Pointer to house name.
+
+	for (HousesType index = HOUSE_FIRST; index < HOUSE_COUNT; index++) {
+		hname = HouseTypeClass::As_Reference(index).IniName;
+
+		p = new HouseClass(index);
+		p->Control.TechLevel = ini.Get_Int(hname, "TechLevel", Scen.Scenario);
+		p->Control.MaxBuilding = ini.Get_Int(hname, "MaxBuilding", p->Control.MaxBuilding);
+		p->Control.MaxUnit = ini.Get_Int(hname, "MaxUnit", p->Control.MaxUnit);
+		p->Control.MaxInfantry = ini.Get_Int(hname, "MaxInfantry", p->Control.MaxInfantry);
+		p->Control.MaxVessel = ini.Get_Int(hname, "MaxVessel", p->Control.MaxVessel);
+		if (p->Control.MaxVessel == 0) p->Control.MaxVessel = p->Control.MaxUnit;
+		p->Control.InitialCredits = ini.Get_Int(hname, "Credits", 0) * 100;
+		p->Credits = p->Control.InitialCredits;
+
+		int iq = ini.Get_Int(hname, "IQ", 0);
+		if (iq > Rule.MaxIQ) iq = 1;
+		p->IQ = p->Control.IQ = iq;
+
+		p->Control.Edge = ini.Get_SourceType(hname, "Edge", SOURCE_NORTH);
+		p->IsPlayerControl = ini.Get_Bool(hname, "PlayerControl", false);
+
+		int owners = ini.Get_Owners(hname, "Allies", (1 << HOUSE_NEUTRAL));
+		p->Make_Ally(index);
+		p->Make_Ally(HOUSE_NEUTRAL);
+		for (HousesType h = HOUSE_FIRST; h < HOUSE_COUNT; h++) {
+			if ((owners & (1 << h)) != 0) {
+				p->Make_Ally(h);
+			}
+		}
+	}
+}
+#endif
+
+/***********************************************************************************************
+ * HouseClass::Write_INI -- Writes the house data to the INI database.                         *
+ *                                                                                             *
+ *    This routine will write out all data necessary to recreate it in anticipation of a       *
+ *    new scenario. All houses (that are active) will have their scenario type data written    *
+ *    out.                                                                                     *
+ *                                                                                             *
+ * INPUT:   ini   -- Reference to the INI database to write the data to.                       *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   07/09/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+#if (0) // ST 7/17/2019
+void HouseClass::Write_INI(CCINIClass & ini)
+{
+	/*
+	**	The identity house control object. Only if the house value differs from the
+	**	identity, will the data be written out.
+	*/
+	HouseStaticClass control;
+
+	for (HousesType i = HOUSE_FIRST; i < HOUSE_COUNT; i++) {
+		HouseClass * p = As_Pointer(i);
+
+		if (p != NULL) {
+			char const * name = p->Class->IniName;
+
+			ini.Clear(name);
+			if (i >= HOUSE_MULTI1) continue;
+
+			if (p->Control.InitialCredits != control.InitialCredits) {
+				ini.Put_Int(name, "Credits", (int)(p->Control.InitialCredits / 100));
+			}
+
+			if (p->Control.Edge != control.Edge) {
+				ini.Put_SourceType(name, "Edge", p->Control.Edge);
+			}
+
+			if (p->Control.MaxUnit > 0 && p->Control.MaxUnit != control.MaxUnit) {
+				ini.Put_Int(name, "MaxUnit", p->Control.MaxUnit);
+			}
+
+			if (p->Control.MaxInfantry > 0 && p->Control.MaxInfantry != control.MaxInfantry) {
+				ini.Put_Int(name, "MaxInfantry", p->Control.MaxInfantry);
+			}
+
+			if (p->Control.MaxBuilding > 0 && p->Control.MaxBuilding != control.MaxBuilding) {
+				ini.Put_Int(name, "MaxBuilding", p->Control.MaxBuilding);
+			}
+
+			if (p->Control.MaxVessel > 0 && p->Control.MaxVessel != control.MaxVessel) {
+				ini.Put_Int(name, "MaxVessel", p->Control.MaxVessel);
+			}
+
+			if (p->Control.TechLevel != control.TechLevel) {
+				ini.Put_Int(name, "TechLevel", p->Control.TechLevel);
+			}
+
+			if (p->Control.IQ != control.IQ) {
+				ini.Put_Int(name, "IQ", p->Control.IQ);
+			}
+
+			if (p->IsPlayerControl != false && p != PlayerPtr) {
+				ini.Put_Bool(name, "PlayerControl", p->IsPlayerControl);
+			}
+
+			ini.Put_Owners(name, "Allies", p->Control.Allies & ~((1 << p->Class->House) | (1 << HOUSE_NEUTRAL)));
+		}
+	}
+}
+#endif
+
+
+#if (0)
+/***********************************************************************************************
+ * HouseClass::Is_No_YakMig -- Determines if no more yaks or migs should be allowed.           *
+ *                                                                                             *
+ *    This routine will examine the current yak and mig situation verses airfields. If there   *
+ *    are equal aircraft to airfields, then this routine will return TRUE.                     *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Are all airfields full and thus no more yaks or migs are allowed?            *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/23/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool HouseClass::Is_No_YakMig(void) const
+{
+	int quantity = AQuantity[AIRCRAFT_YAK] + AQuantity[AIRCRAFT_MIG];
+
+	/*
+	**	Adjust the quantity down one if there is an aircraft in production. This will
+	**	allow production to resume after being held.
+	*/
+	FactoryClass const * factory = Fetch_Factory(RTTI_AIRCRAFT);
+	if (factory != NULL && factory->Get_Object() != NULL) {
+		AircraftClass const * air = (AircraftClass const *)factory->Get_Object();
+		if (*air == AIRCRAFT_MIG || *air == AIRCRAFT_YAK) {
+			quantity -= 1;
+		}
+	}
+
+	if (quantity >= BQuantity[STRUCT_AIRSTRIP]) {
+		return(true);
+	}
+	return(false);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Is_Hack_Prevented -- Is production of the specified type and id prohibted?      *
+ *                                                                                             *
+ *    This is a special hack check routine to see if the object type and id specified is       *
+ *    prevented from being produced. The Yak and the Mig are so prevented if there would be    *
+ *    insufficient airfields for them to land upon.                                            *
+ *                                                                                             *
+ * INPUT:   rtti  -- The RTTI type of the value specified.                                     *
+ *                                                                                             *
+ *          value -- The type number (according to the RTTI type specified).                   *
+ *                                                                                             *
+ * OUTPUT:  bool; Is production of this object prohibited?                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/23/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool HouseClass::Is_Hack_Prevented(RTTIType rtti, int value) const
+{
+	if (rtti == RTTI_AIRCRAFTTYPE && (value == AIRCRAFT_MIG || value == AIRCRAFT_YAK)) {
+		return(Is_No_YakMig());
+	}
+	return(false);
+}
+#endif
+
+/***********************************************************************************************
+ * HouseClass::Fire_Sale -- Cause all buildings to be sold.                                    *
+ *                                                                                             *
+ *    This routine will sell back all buildings owned by this house.                           *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Was a fire sale performed?                                                   *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/23/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool HouseClass::Fire_Sale(void)
+{
+	if (CurBuildings > 0) {
+		for (int index = 0; index < Buildings.Count(); index++) {
+			BuildingClass * b = Buildings.Ptr(index);
+
+			if (b != NULL && !b->IsInLimbo && b->House == this && b->Strength > 0) {
+				b->Sell_Back(1);
+			}
+		}
+		return(true);
+	}
+	return(false);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Do_All_To_Hunt -- Send all units to hunt.                                       *
+ *                                                                                             *
+ *    This routine will cause all combatants of this house to go into hunt mode. The effect of *
+ *    this is to throw everything this house has to muster at the enemies of this house.       *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/23/1996 JLB : Created.                                                                 *
+ *   10/02/1996 JLB : Handles aircraft too.                                                    *
+ *=============================================================================================*/
+void HouseClass::Do_All_To_Hunt(void) const
+{
+	int index;
+
+	for (index = 0; index < Units.Count(); index++) {
+		UnitClass * unit = Units.Ptr(index);
+
+		if (unit->House == this && unit->IsDown && !unit->IsInLimbo) {
+			if (unit->Team) unit->Team->Remove(unit);
+			unit->Assign_Mission(MISSION_HUNT);
+		}
+	}
+
+	for (index = 0; index < Infantry.Count(); index++) {
+		InfantryClass * infantry = Infantry.Ptr(index);
+
+		if (infantry->House == this && infantry->IsDown && !infantry->IsInLimbo) {
+			if (infantry->Team) infantry->Team->Remove(infantry);
+			infantry->Assign_Mission(MISSION_HUNT);
+		}
+	}
+
+#if (0)
+	for (index = 0; index < Vessels.Count(); index++) {
+		VesselClass * vessel = Vessels.Ptr(index);
+
+		if (vessel->House == this && vessel->IsDown && !vessel->IsInLimbo) {
+			if (vessel->Team) vessel->Team->Remove(vessel);
+			vessel->Assign_Mission(MISSION_HUNT);
+		}
+	}
+#endif
+
+	for (index = 0; index < Aircraft.Count(); index++) {
+		AircraftClass * aircraft = Aircraft.Ptr(index);
+
+		if (aircraft->House == this && aircraft->IsDown && !aircraft->IsInLimbo) {
+			if (aircraft->Team) aircraft->Team->Remove(aircraft);
+			aircraft->Assign_Mission(MISSION_HUNT);
+		}
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Is_Allowed_To_Ally -- Determines if this house is allied to make allies.        *
+ *                                                                                             *
+ *    Use this routine to determine if this house is legally allowed to ally with the          *
+ *    house specified. There are many reason why an alliance is not allowed. Typically, this   *
+ *    is when there would be no more opponents left to fight or if this house has been         *
+ *    defeated.                                                                                *
+ *                                                                                             *
+ * INPUT:   house -- The house that alliance with is desired.                                  *
+ *                                                                                             *
+ * OUTPUT:  bool; Is alliance with the house specified prohibited?                             *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/23/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+bool HouseClass::Is_Allowed_To_Ally(HousesType house) const
+{
+	/*
+	**	Is not allowed to ally with a house that is patently invalid, such
+	**	as one that is illegally defined.
+	*/
+	if (house == HOUSE_NONE) {
+		return(false);
+	}
+
+	/*
+	**	One cannot ally twice with the same house.
+	*/
+	if (Is_Ally(house)) {
+		return(false);
+	}
+
+	/*
+	**	If the scenario is being set up, then alliances are always
+	**	allowed. No further checking is required.
+	*/
+	if (ScenarioInit) {
+		return(true);
+	}
+
+	/*
+	**	Alliances (outside of scneario init time) are allowed only if
+	**	this is a multiplayer game. Otherwise, they are prohibited.
+	*/
+	//if (Session.Type == GAME_NORMAL) {
+	if (GameToPlay == GAME_NORMAL) {
+		return(false);
+	}
+
+	/*
+	**	When the house is defeated, it can no longer make alliances.
+	*/
+	if (IsDefeated) {
+		return(false);
+	}
+
+#ifdef FIXIT_VERSION_3
+	// Fix to prevent ally with computer.
+	if ( !HouseClass::As_Pointer(house)->IsHuman) {
+		return(false);
+	}
+#else	//	FIXIT_VERSION_3
+#ifdef FIXIT_NO_COMP_ALLY
+	// Fix to prevent ally with computer.
+	if (PlayingAgainstVersion > VERSION_RED_ALERT_104 && !HouseClass::As_Pointer(house)->IsHuman) {
+		return(false);
+	}
+#endif
+#endif	//	FIXIT_VERSION_3
+
+	/*
+	**	Count the number of active houses in the game as well as the
+	**	number of existing allies with this house.
+	*/
+	int housecount = 0;
+	int allycount = 0;
+	for (HousesType house2 = HOUSE_MULTI1; house2 < HOUSE_COUNT; house2++) {
+		HouseClass * hptr = HouseClass::As_Pointer(house2);
+		if (hptr != NULL && hptr->IsActive && !hptr->IsDefeated) {
+			housecount++;
+			if (Is_Ally(hptr)) {
+				allycount++;
+			}
+		}
+	}
+
+	/*
+	**	Alliance is not allowed if there wouldn't be any enemies left to
+	**	fight.
+	*/
+	if (housecount == allycount+1) {
+		return(false);
+	}
+
+	return(true);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Computer_Paranoid -- Cause the computer players to becom paranoid.              *
+ *                                                                                             *
+ *    This routine will cause the computer players to become suspicious of the human           *
+ *    players and thus the computer players will band together in order to defeat the          *
+ *    human players.                                                                           *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/23/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Computer_Paranoid(void)
+{
+	if (GameToPlay != GAME_GLYPHX_MULTIPLAYER) {		// Re-enable this for multiplayer if we support classic team/ally mode. ST - 10/29/2019
+	
+		/*
+		**	Loop through every computer controlled house and make allies with all other computer
+		**	controlled houses and then make enemies with all other human controlled houses.
+		*/
+		for (HousesType house = HOUSE_MULTI1; house < HOUSE_COUNT; house++) {
+			HouseClass * hptr = HouseClass::As_Pointer(house);
+			if (hptr != NULL && hptr->IsActive && !hptr->IsDefeated && !hptr->IsHuman) {
+				hptr->IsParanoid = true;
+
+				/*
+				**	Break alliance with every human it is allied with and make friends with
+				**	any other computer players.
+				*/
+				for (HousesType house2 = HOUSE_MULTI1; house2 < HOUSE_COUNT; house2++) {
+					HouseClass * hptr2 = HouseClass::As_Pointer(house2);
+					if (hptr2 != NULL && hptr2->IsActive && !hptr2->IsDefeated) {
+						if (hptr2->IsHuman) {
+							hptr->Make_Enemy(house2);
+						} else {
+							hptr->Make_Ally(house2);
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Adjust_Power -- Adjust the power value of the house.                            *
+ *                                                                                             *
+ *    This routine will update the power output value of the house. It will cause any buildgins*
+ *    that need to be redrawn to do so.                                                        *
+ *                                                                                             *
+ * INPUT:   adjust   -- The amount to adjust the power output value.                           *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/01/1996 BWG : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Adjust_Power(int adjust)
+{
+	Power += adjust;
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Adjust_Drain -- Adjust the power drain value of the house.                      *
+ *                                                                                             *
+ *    This routine will update the drain value of the house. It will cause any buildings that  *
+ *    need to be redraw to do so.                                                              *
+ *                                                                                             *
+ * INPUT:   adjust   -- The amount to adjust the drain (positive means more drain).            *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/01/1996 BWG : Created.                                                                 *
+ *=============================================================================================*/
+void HouseClass::Adjust_Drain(int adjust)
+{
+	Drain += adjust;
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Find_Cell_In_Zone -- Finds a legal placement cell within the zone.              *
+ *                                                                                             *
+ *    Use this routine to determine where the specified object should go if it were to go      *
+ *    some random (but legal) location within the zone specified.                              *
+ *                                                                                             *
+ * INPUT:   techno   -- The object that is desirous of going into the zone specified.          *
+ *                                                                                             *
+ *          zone     -- The zone to find a location within.                                    *
+ *                                                                                             *
+ * OUTPUT:  Returns with the cell that the specified object could be placed in the zone. If    *
+ *          no valid location could be found, then 0 is returned.                              *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/01/1996 JLB : Created.                                                                 *
+ *   11/04/1996 JLB : Not so strict on zone requirement.                                       *
+ *=============================================================================================*/
+CELL HouseClass::Find_Cell_In_Zone(TechnoClass const * techno, ZoneType zone) const
+{
+	if (techno == NULL) return(0);
+
+	int bestval = -1;
+	int bestcell = 0;
+	TechnoTypeClass const * ttype = techno->Techno_Type_Class();
+
+	/*
+	**	Pick a random location within the zone specified.
+	*/
+	CELL trycell = Random_Cell_In_Zone(zone);
+
+	short const * list = NULL;
+	if (techno->What_Am_I() == RTTI_BUILDING) {
+		list = techno->Occupy_List(true);
+	}
+
+	/*
+	**	Find a legal placement position as close as possible to the picked location while still
+	**	remaining within the zone.
+	*/
+	for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+//		if (Map.In_Radar(cell)) {
+		if (Map.In_Radar(cell) && Which_Zone(cell) != ZONE_NONE) {
+			bool ok = ttype->Legal_Placement(cell);
+
+			/*
+			**	Another (adjacency) check is required for buildings.
+			*/
+			if (ok && list != NULL && !Map.Passes_Proximity_Check(ttype, techno->House->Class->House, list, cell)) {
+				ok = false;
+			}
+
+			if (ok) {
+				int dist = Distance(Cell_Coord(cell), Cell_Coord(trycell));
+				if (bestval == -1 || dist < bestval) {
+					bestval = dist;
+					bestcell = cell;
+				}
+			}
+		}
+	}
+
+	/*
+	**	Return the best location to move to.
+	*/
+	return(bestcell);
+}
+
+
+/***********************************************************************************************
+ * HouseClass::Random_Cell_In_Zone -- Find a (technically) legal cell in the zone specified.   *
+ *                                                                                             *
+ *    This routine will pick a random cell within the zone specified. The pick will be         *
+ *    clipped to the map edge when necessary.                                                  *
+ *                                                                                             *
+ * INPUT:   zone  -- The zone to pick a cell from.                                             *
+ *                                                                                             *
+ * OUTPUT:  Returns with a picked cell within the zone. If the entire zone lies outside of the *
+ *          map, then a cell in the core zone is returned instead.                             *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   11/04/1996 JLB : Created.                                                                 *
+ *=============================================================================================*/
+CELL HouseClass::Random_Cell_In_Zone(ZoneType zone) const
+{
+	COORDINATE coord = 0;
+	int maxdist = 0;
+	switch (zone) {
+		case ZONE_CORE:
+			coord = Coord_Scatter(Center, Random_Pick(0, Radius), true);
+			break;
+
+		case ZONE_NORTH:
+			maxdist = min(Radius*3, (Coord_Y(Center) - Cell_To_Lepton(Map.MapCellY)) - CELL_LEPTON_H);
+			if (maxdist < 0) break;
+			coord = Coord_Move(Center, (DirType)(Random_Pick(DIR_N, DIR_E)-((DirType)32)), Random_Pick(min(Radius*2, maxdist), min(Radius*3, maxdist)));
+			break;
+
+		case ZONE_EAST:
+			maxdist = min(Radius*3, (Cell_To_Lepton(Map.MapCellX + Map.MapCellWidth) - Coord_X(Center)) - CELL_LEPTON_W);
+			if (maxdist < 0) break;
+			coord = Coord_Move(Center, Random_Pick(DIR_NE, DIR_SE), Random_Pick(min(Radius*2, maxdist), min(Radius*3, maxdist)));
+			break;
+
+		case ZONE_SOUTH:
+			maxdist = min(Radius*3, (Cell_To_Lepton(Map.MapCellY + Map.MapCellHeight) - Coord_Y(Center)) - CELL_LEPTON_H);
+			if (maxdist < 0) break;
+			coord = Coord_Move(Center, Random_Pick(DIR_SE, DIR_SW), Random_Pick(min(Radius*2, maxdist), min(Radius*3, maxdist)));
+			break;
+
+		case ZONE_WEST:
+			maxdist = min(Radius*3, (Coord_X(Center) - Cell_To_Lepton(Map.MapCellX)) - CELL_LEPTON_W);
+			if (maxdist < 0) break;
+			coord = Coord_Move(Center, Random_Pick(DIR_SW, DIR_NW), Random_Pick(min(Radius*2, maxdist), min(Radius*3, maxdist)));
+			break;
+	}
+
+	/*
+	**	Double check that the location is valid and if so, convert it into a cell
+	**	number.
+	*/
+	CELL cell;
+	if (coord == 0 || !Map.In_Radar(Coord_Cell(coord))) {
+		if (zone == ZONE_CORE) {
+
+			/*
+			**	Finding a cell within the core failed, so just pick the center
+			**	cell. This cell is guaranteed to be valid.
+			*/
+			cell = Coord_Cell(Center);
+		} else {
+
+			/*
+			**	If the edge fails, then try to find a cell within the core.
+			*/
+			cell = Random_Cell_In_Zone(ZONE_CORE);
+		}
+	} else {
+		cell = Coord_Cell(coord);
+	}
+
+	/*
+	**	If the randomly picked location is not in the legal map area, then clip it to
+	**	the legal map area.
+	*/
+	if (!Map.In_Radar(cell)) {
+		int x = Cell_X(cell);
+		int y = Cell_Y(cell);
+
+		if (x < Map.MapCellX) x = Map.MapCellX;
+		if (y < Map.MapCellY) y = Map.MapCellY;
+		if (x >= Map.MapCellX + Map.MapCellWidth) x = Map.MapCellX + Map.MapCellWidth -1;
+		if (y >= Map.MapCellY + Map.MapCellHeight) y = Map.MapCellY + Map.MapCellHeight -1;
+		cell = XY_Cell(x, y);
+	}
+	return(cell);
+}
+
+/***********************************************************************************************
+ * HouseClass::Get_Ally_Flags --  Get the bit flags denoting the allies this house has.		  *
+ *                                                                                             *
+ * INPUT:   none																										  *
+ *                                                                                             *
+ * OUTPUT:  Returns the bit field storing which houses this house is allied with.              *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/12/2019 JAS : Created.                                                                 *
+ *=============================================================================================*/
+unsigned HouseClass::Get_Ally_Flags()
+{
+	return Allies;
+}
+
+#endif

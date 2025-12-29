@@ -35,11 +35,11 @@
 ;* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *
 
 
-		include	<mmx.inc>
+ ;		include	<mmx.inc>
 
 
 		.model	flat
-		.586
+		;.686
 
 
 		externdef	C Detect_MMX_Availability:near
@@ -50,7 +50,7 @@
 
 		externdef	EndNewShapeJumpTable:byte
 		externdef	NewShapeJumpTable:dword
-		externdef	Single_Line_Trans:near
+		externdef	C Single_Line_Trans:near
 		externdef	MMX_Single_Line_Trans:near
 
 
@@ -79,7 +79,13 @@ externdef	C CPUType:byte
 Detect_MMX_Availability proc C
 
 		local	idflag:byte
-		local	cputype:byte
+		local	local_cputype:byte
+
+		; MMX always available now. ST - 1/3/2019 1:31PM
+		mov	[CPUType], 5
+		mov	eax, 1
+		ret
+
 
 ;assume processor is at least 386
 ;
@@ -97,7 +103,7 @@ Detect_MMX_Availability proc C
 		pushfd			;get new eflags back into eax
 		pop	eax
 		xor	eax,ecx		;if AC bit not toggled then CPU=386
-		mov	[cputype],3
+		mov	[local_cputype],3
 		jz	@@end_get_cpu	;cpu is 386
 
 		push	ecx
@@ -110,7 +116,7 @@ Detect_MMX_Availability proc C
 ;ID flag indicates ability of processor to execute the CPUID instruction.
 ;486 not guaranteed to have CPUID inst?
 ;
-		mov	[cputype],4
+		mov	[local_cputype],4
 		mov	eax,ecx		;original EFLAGS
 		xor	eax,200000h	;toggle ID bit
 		push	eax
@@ -146,9 +152,9 @@ Detect_MMX_Availability proc C
 		and     ax,0f00H
 		shr     ax,08H
 
-		mov	[cputype],al
+		mov	[local_cputype],al
 
-@@end_get_cpu:	mov	al,[cputype]
+@@end_get_cpu:	mov	al,[local_cputype]
 		mov	[CPUType],al
 
 
@@ -322,4 +328,3 @@ VendorID	db	"Not available",0,0,0,0,0,0
 
 
 end
-

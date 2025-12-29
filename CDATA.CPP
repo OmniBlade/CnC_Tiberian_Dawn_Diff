@@ -1827,7 +1827,7 @@ static TemplateTypeClass const Patch15(
 	"P15",
 	TXT_PATCH,
 	LAND_CLEAR,
-	1,1,
+	4,2,
 	LAND_CLEAR,
 	NULL
 );
@@ -2609,7 +2609,8 @@ void TemplateTypeClass::Init(TheaterType theater)
 				_makepath(fullname, NULL, NULL, tplate.IniName, Theaters[theater].Suffix);
 				ptr = MixFileClass::Retrieve(fullname);
 				((void const *&)tplate.ImageData) = ptr;
-				Register_Icon_Set((void*)ptr,TRUE);		//Register icon set for video memory caching
+// No need for icon caching now. ST - 12/19/2018 11:48AM				
+//				Register_Icon_Set((void*)ptr,TRUE);		//Register icon set for video memory caching
 			}
 		}
 	//}
@@ -2767,7 +2768,6 @@ ObjectClass * TemplateTypeClass::Create_One_Of(HouseClass *) const
 void TemplateTypeClass::One_Time(void)
 {
 }
-
 
 
 

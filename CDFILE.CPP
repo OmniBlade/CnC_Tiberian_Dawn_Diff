@@ -56,11 +56,15 @@ char CDFileClass::RawPath[512];
 
 int __cdecl Is_Disk_Inserted(int disk)
 {
+	return true;
+
+#if (0)	// ST - 12/17/2018 5:31PM
 	struct find_t fb;
 	char	scan[] = "?:\\*.*";
 
 	scan[0] = 'A' + disk;
 	return(_dos_findfirst(scan, _A_SUBDIR, &fb) == 0);
+#endif
 }
 
 
@@ -183,7 +187,7 @@ int CDFileClass::Set_Search_Drives(char * pathlist)
 	while (ptr) {
 		if (strlen(ptr)){
 
-			char path[PATH_MAX];						// Working path buffer.
+			char path[MAX_PATH];						// Working path buffer.
 
 			/*
 			**	Fixup the path to be legal. Legal is defined as all that is necessary to
@@ -505,4 +509,29 @@ int Get_CD_Drive(void)
 	return (0);
 #endif
 
+}
+
+
+
+const char *CDFileClass::Get_Search_Path(int index)
+{
+	if (First == NULL) {
+		return NULL;
+	}
+
+	SearchDriveType *sd = First;
+
+	for (int i=0 ; i <= index ; i++) {		// We want to loop once, even if index==0
+		
+		if (i == index) {
+			return sd->Path;
+		}
+
+		sd = (SearchDriveType *) sd->Next;
+		if (sd == NULL) {
+			return NULL;
+		}
+	}
+
+	return NULL;
 }

@@ -62,7 +62,7 @@ class RadarClass: public DisplayClass
 		virtual void One_Time(void);							// One-time inits
 		virtual void Init_Clear(void);						// Clears all to known state
 
-		virtual bool Map_Cell(CELL cell, HouseClass * house);
+		virtual bool Map_Cell(CELL cell, HouseClass * house, bool and_for_allies);
 		virtual CELL Click_Cell_Calc(int x, int y);
 		virtual void AI(KeyNumType &input, int x, int y);
 		virtual void Draw_It(bool complete=false);
@@ -90,6 +90,7 @@ class RadarClass: public DisplayClass
 		void Render_Overlay(CELL cell, int x, int y, int size);
 		void Radar_Anim(void);
 		bool Is_Radar_Active(void) {return IsRadarActive;};
+		bool Is_Radar_Activating(void) {return IsRadarActivating;};
 		bool Is_Radar_Existing(void) {return(DoesRadarExist);};
 
 		/*

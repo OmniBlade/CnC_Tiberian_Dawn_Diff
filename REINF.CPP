@@ -91,7 +91,8 @@ bool Do_Reinforcements(TeamTypeClass *teamtype)
 	bool watertransport = false;			// Transport needs a beach to land at?
 	bool onlytransport = true;				// Just transport is in reinforcement?
 	bool hastransport = false;				// Group comes with transport?
-	for (int index=0; index < teamtype->ClassCount; index++) {
+	int index;
+	for (index=0; index < teamtype->ClassCount; index++) {
 		if (teamtype->Class[index]->IsTransporter || teamtype->Class[index]->What_Am_I() == RTTI_AIRCRAFTTYPE) {
 			hastransport = true;
 			if (teamtype->Class[index]->What_Am_I() == RTTI_AIRCRAFTTYPE) {
@@ -237,7 +238,7 @@ bool Do_Reinforcements(TeamTypeClass *teamtype)
 	**	them there.
 	*/
 	bool placed = false;
-	CELL cell;
+	CELL cell = 0;
 	FacingType eface;
 	switch (source) {
 
@@ -300,7 +301,8 @@ bool Do_Reinforcements(TeamTypeClass *teamtype)
 					**	Could not unlimbo at location specified so find an adjacent location that it can
 					**	be unlimboed at. If this fails, then abort the whole placement process.
 					*/
-					for (FacingType adj = FACING_N; adj < FACING_COUNT; adj++) {
+					FacingType adj;
+					for (adj = FACING_N; adj < FACING_COUNT; adj++) {
 						CELL trycell = Adjacent_Cell(newcell, adj);
 						if (!Map.In_Radar(trycell) && object->Can_Enter_Cell(trycell, adj) == MOVE_OK) {
 							newcell = trycell;
@@ -339,6 +341,7 @@ bool Do_Reinforcements(TeamTypeClass *teamtype)
 		*/
 		case SOURCE_AIR: {
 			AircraftClass * thisone = (AircraftClass *)object;
+			TARGET target = TARGET_NONE;
 			while (thisone) {
 				AircraftClass * next = (AircraftClass *)thisone->Next;
 
@@ -346,25 +349,57 @@ bool Do_Reinforcements(TeamTypeClass *teamtype)
 				**	Find a suitable map entry location. Cargo planes will try to find a cell that
 				**	exactly lines up with the airfield they will unload at.
 				*/
-				CELL newcell;
+				COORDINATE newcoord;
+				long reinforcement_delay = -1;
 				ScenarioInit++;
-				newcell = Map.Calculated_Cell(HouseClass::As_Pointer(teamtype->House)->Edge, teamtype->House);
+				newcoord = Cell_Coord(Map.Calculated_Cell(HouseClass::As_Pointer(teamtype->House)->Edge, teamtype->House));
 				ScenarioInit--;
 				if (*thisone == AIRCRAFT_CARGO) {
 					BuildingClass const * building = thisone->Find_Docking_Bay(STRUCT_AIRSTRIP, false);
 					if (building) {
-						newcell = XY_Cell(Map.MapCellX+Map.MapCellWidth, Coord_YCell(building->Docking_Coord()+2));
+						COORDINATE docking_coord = building->Docking_Coord();
+						const int border_x = Cell_To_Lepton(Map.MapCellX + Map.MapCellWidth) | 0x80;
+						if (Special.ModernBalance) {
+							/*
+							** Cargo plane takes 5 seconds to reach the airstrip on Normal (1.5x legacy), or (75 / 10) seconds at speed.
+							** Assumes a 45ms (1000 / 45 ticks per second) service rate.
+							*/
+							const int speed = AircraftTypeClass::As_Reference(AIRCRAFT_CARGO).MaxSpeed;
+							int spawn_x = Coord_X(docking_coord) + ((speed * 1000 * 75) / (45 * 10));
+							if (spawn_x > border_x) {
+								reinforcement_delay = (spawn_x - border_x) / speed;
+								spawn_x = border_x;
+							}
+							newcoord = XY_Coord(spawn_x, Coord_Y(docking_coord));
+						} else {
+							newcoord = XY_Coord(border_x, Coord_Y(docking_coord));
+						}
+						if (teamtype->MissionCount) {
+							teamtype->MissionList[0].Argument = building->As_Target();
+						}
 					} 
 				}
 				thisone->Next = 0;
 
 				ScenarioInit++;
-				placed = thisone->Unlimbo(Cell_Coord(newcell), DIR_W);
+				placed = thisone->Unlimbo(newcoord, DIR_W);
+				if (Special.ModernBalance && reinforcement_delay >= 0) {
+					thisone->Set_Reinforcement_Delay(reinforcement_delay);
+				}
 				ScenarioInit--;
 				if (placed) {
 					if (!team) {
 						if (thisone->Class->IsFixedWing) {
 							thisone->Assign_Mission(MISSION_HUNT);
+							if (*thisone == AIRCRAFT_A10) {
+								/*
+								**	Groups of A10s always go after the same target initally.
+								*/
+								if (target == TARGET_NONE) {
+									target = thisone->Greatest_Threat(THREAT_NORMAL);
+								}
+								thisone->Assign_Target(target);
+							}
 						} else {
 							if (thisone->Class->IsTransporter && thisone->Is_Something_Attached()) {
 								thisone->Assign_Mission(MISSION_UNLOAD);
@@ -423,7 +458,7 @@ bool Do_Reinforcements(TeamTypeClass *teamtype)
 	**	Announce when the reinforcements have arrived.
 	*/
 	if (okvoice && teamtype->House == PlayerPtr->Class->House) {
-		Speak(VOX_REINFORCEMENTS);
+		Speak(VOX_REINFORCEMENTS, NULL, cell ? Cell_Coord(cell) : 0);
 	}
 
 	return(true);
@@ -587,7 +622,8 @@ int Create_Air_Reinforcement(HouseClass *house, AircraftType air, int number, Mi
 	** Loop through the number of objects we are supposed to create and
 	** 	create and place them on the map.
 	*/
-	for (int sub = 0; sub < number; sub++) {
+	int sub;
+	for (sub = 0; sub < number; sub++) {
 
 		/*
 		** Create one of the required objects.  If this fails we could have

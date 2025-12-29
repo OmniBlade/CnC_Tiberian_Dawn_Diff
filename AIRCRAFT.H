@@ -101,7 +101,7 @@ class AircraftClass : public FootClass, public FlyClass
 		**	Landing zone support functionality.
 		*/
 		bool  Is_LZ_Clear(TARGET target) const;
-		TARGET  New_LZ(TARGET oldlz) const;
+		TARGET  New_LZ(TARGET oldlz, bool stable = false) const;
 
 		/*
 		**	Coordinate inquiry functions. These are used for both display and
@@ -120,7 +120,7 @@ class AircraftClass : public FootClass, public FlyClass
 		**	Display and rendering support functionality. Supports imagery and how
 		**	object interacts with the map and thus indirectly controls rendering.
 		*/
-		virtual bool Exit_Object(TechnoClass *);
+		virtual int Exit_Object(TechnoClass *);
 		virtual bool Mark(MarkType mark=MARK_CHANGE);
 		virtual short const * Overlap_List(void) const;
 		virtual void Draw_It(int x, int y, WindowNumberType window);
@@ -150,7 +150,8 @@ class AircraftClass : public FootClass, public FlyClass
 		virtual void AI(void);
 		virtual void Enter_Idle_Mode(bool initial = false);
 		virtual RadioMessageType Receive_Message(RadioClass * from, RadioMessageType message, long & param);
-		virtual void Scatter(COORDINATE threat, bool forced=false);
+		virtual void Scatter(COORDINATE threat, bool forced=false, bool nokidding=false);
+		void Set_Reinforcement_Delay(long delay);
 
 		/*
 		**	Scenario and debug support.
@@ -244,6 +245,16 @@ class AircraftClass : public FootClass, public FlyClass
 		**	zero then the aircraft is technically out of ammo.
 		*/
 		char AttacksRemaining;
+
+		/*
+		**	Cargo planes will wait a certain number of ticks before flying in.
+		*/
+		long ReinforcementStart;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[28];
 
 		/*
 		** This contains the value of the Virtual Function Table Pointer

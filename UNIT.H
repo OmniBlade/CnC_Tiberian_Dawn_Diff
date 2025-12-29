@@ -78,7 +78,7 @@ class UnitClass :	public TarComClass
 		bool  Goto_Clear_Spot(void);
 		bool  Try_To_Deploy(void);
 
-		bool  Tiberium_Check(CELL &center, int x, int y);
+		int   Tiberium_Check(CELL &center, int x, int y);
 		bool  Flag_Attach(HousesType house);
 		bool  Flag_Remove(void);
 		void  Find_LZ(void);
@@ -87,6 +87,7 @@ class UnitClass :	public TarComClass
 		bool  Harvesting(void);
 		void  APC_Close_Door(void);
 		void  APC_Open_Door(void);
+		virtual BuildingClass*  Find_Best_Refinery(void) const;
 
 		/*
 		**	Query functions.
@@ -117,12 +118,18 @@ class UnitClass :	public TarComClass
 		virtual void Draw_It(int x, int y, WindowNumberType window);
 
 		/*
+		** ST Added 1/15/2019 2:44PM
+		*/
+		//virtual bool Get_Draw_Parameters(void);
+
+		/*
 		**	User I/O.
 		*/
 		virtual ActionType What_Action(CELL cell) const;
 		virtual ActionType What_Action(ObjectClass * object) const;
 		virtual void Active_Click_With(ActionType action, ObjectClass * object);
 		virtual void Active_Click_With(ActionType action, CELL cell);
+		virtual void Player_Assign_Mission(MissionType mission, TARGET target=TARGET_NONE, TARGET destination=TARGET_NONE);
 		virtual void Response_Select(void);
 		virtual void Response_Move(void);
 		virtual void Response_Attack(void);
@@ -153,6 +160,7 @@ class UnitClass :	public TarComClass
 		virtual int Mission_Guard(void);
 		virtual int Mission_Harvest(void);
 		virtual int Mission_Hunt(void);
+		virtual int Mission_Enter(void);
 		virtual int UnitClass::Mission_Move(void);
 		virtual FireErrorType Can_Fire(TARGET, int which) const;
 
@@ -169,7 +177,7 @@ class UnitClass :	public TarComClass
 		virtual void Enter_Idle_Mode(bool initial=false);
 		virtual MoveType Can_Enter_Cell(CELL cell, FacingType facing=FACING_NONE) const;
 		virtual void Per_Cell_Process(bool center);
-		virtual void Scatter(COORDINATE threat, bool forced=false);
+		virtual void Scatter(COORDINATE threat, bool forced=false, bool nokidding=false);
 		void  Exit_Repair(void);
 //		MoveType Blocking_Object(TechnoClass const *techno, CELL cell) const;
 
@@ -190,6 +198,21 @@ class UnitClass :	public TarComClass
 		int Validate(void) const;
 
 	private:
+
+		/*
+		** Timer to prevent Harvesters from collecting too often
+		*/
+		TCountDownTimerClass HarvestTimer;
+
+		/*
+		**	This is the refinery a harvester is interested in unloading at.
+		*/
+		mutable BuildingClass* TiberiumUnloadRefinery;
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[28];
 
 		/*
 		** This contains the value of the Virtual Function Table Pointer

@@ -43,7 +43,7 @@ void GDI_Ending(void)
 #ifdef DEMO
 	Fade_Palette_To(BlackPalette, FADE_PALETTE_MEDIUM, Call_Back);
 	Load_Title_Screen("DEMOPIC.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Fade_Palette_To(Palette, FADE_PALETTE_MEDIUM, Call_Back);
 	Clear_KeyBuffer();
 	Get_Key_Num();
@@ -113,7 +113,7 @@ void GDI_Ending(void)
  *=============================================================================================*/
 void Nod_Ending(void)
 {
-	static char const _tanpal[]={0x0,0xED,0xED,0x2C,0x2C,0xFB,0xFB,0xFD,0xFD,0x0,0x0,0x0,0x0,0x0,0x52,0x0};
+	static unsigned char const _tanpal[]={0x0,0xED,0xED,0x2C,0x2C,0xFB,0xFB,0xFD,0xFD,0x0,0x0,0x0,0x0,0x0,0x52,0x0};
 
 	char fname[12];
 #ifdef NOT_FOR_WIN95

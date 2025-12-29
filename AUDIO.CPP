@@ -44,6 +44,59 @@
 #include	"function.h"
 
 
+
+
+/*
+** 
+** 
+** Win32lib stubs
+** 
+** 
+** 
+*/
+
+
+SFX_Type					SoundType;
+Sample_Type				SampleType;
+
+int File_Stream_Sample(char const *filename, BOOL real_time_start) {return 1;};
+int File_Stream_Sample_Vol(char const *filename, int volume, BOOL real_time_start)  {return 1;};
+void __cdecl Sound_Callback(void) {};
+void __cdecl far maintenance_callback(void) {};
+void *Load_Sample(char const *filename) {return NULL;};
+long Load_Sample_Into_Buffer(char const *filename, void *buffer, long size) {return 0;}
+long Sample_Read(int fh, void *buffer, long size) {return 0;};
+void Free_Sample(void const *sample) {};
+BOOL Audio_Init( HWND window , int bits_per_sample, BOOL stereo , int rate , int reverse_channels) {return 0;};
+void Sound_End(void) {};
+void Stop_Sample(int handle) {};
+BOOL Sample_Status(int handle) {return 0;};
+BOOL Is_Sample_Playing(void const * sample) {return 0;};
+void Stop_Sample_Playing(void const * sample) {};
+int Play_Sample(void const *sample, int priority, int volume, signed short panloc) {return 1;};
+int Play_Sample_Handle(void const *sample, int priority, int volume, signed short panloc, int id) {return 1;};
+int Set_Sound_Vol(int volume) {return 0;};
+int Set_Score_Vol(int volume) {return 0;};
+void Fade_Sample(int handle, int ticks) {};
+int Get_Free_Sample_Handle(int priority) {return 1;};
+int Get_Digi_Handle(void) {return 1;}
+long Sample_Length(void const *sample) {return 0;};
+void Restore_Sound_Buffers (void) {};
+BOOL Set_Primary_Buffer_Format(void) {return 0;};
+BOOL Start_Primary_Sound_Buffer (BOOL forced) {return 0;};
+void Stop_Primary_Sound_Buffer (void) {};
+
+
+
+
+
+
+
+
+
+
+
+
 /***************************************************************************
 **	Controls what special effects may occur on the sound effect.
 */
@@ -53,7 +106,9 @@ typedef enum {
 	IN_VAR,				// Infantry variance response modification.
 } ContextType;
 
-static struct {
+// static struct { // MBL 02.21.2019
+// Had to name the struct for VS 2017 distributed build. ST - 4/10/2019 3:59PM
+struct SoundEffectNameStruct {
 	char const *Name;		// Digitized voice file name.
 	int			Priority;	// Playback priority of this sample.
 	ContextType	Where;		// In what game context does this sample exist.
@@ -100,7 +155,7 @@ static struct {
 	{"NOPROB",		10,	IN_VAR},	// VOC_NO_PROB			"not a problem"
 	{"READY",		10,	IN_VAR},	// VOC_READY			"ready and waiting"
 	{"REPORT1",		10,	IN_VAR},	//	VOC_REPORT			"reporting"
-	{"RITWAWA",		10,	IN_VAR},	// VOC_RIGHT_AWAY		"right away sir"
+	{"RITAWAY",		10,	IN_VAR},	// VOC_RIGHT_AWAY		"right away sir"
 	{"ROGER",		10,	IN_VAR},	// VOC_ROGER			"roger"
 //	{"SIR1",			10,	IN_VAR},	//	VOC_SIR1				"sir?"
 //	{"SQUAD1",		10,	IN_VAR},	//	VOC_SQUAD1			"squad reporting"
@@ -134,8 +189,8 @@ static struct {
 	{"MGUN2", 		1,		IN_JUV},	// VOC_MGUN2			M-16 tripple burst
 	{"NUKEMISL",	1,		IN_JUV},	//	VOC_NUKE_FIRE		long missile sound
 	{"NUKEXPLO",	1,		IN_JUV},	//	VOC_NUKE_EXPLODE	long but not loud explosion
-	{"OBELRAY1",	1,		IN_JUV},	//	VOC_LASER			humming star wars laser beam
-	{"OBELPOWR",	1,		IN_JUV},	// VOC_LASER_POWER	warming-up sound of star wars laser beam
+	{"OBELRAY1",	1,		IN_JUV},	//	VOC_LASER			humming laser beam
+	{"OBELPOWR",	1,		IN_JUV},	// VOC_LASER_POWER	warming-up sound of laser beam
 	{"POWRDN1",		1,		IN_JUV},	//	VOC_RADAR_OFF		doom door slide
 	{"RAMGUN2",		1,		IN_JUV},	//	VOC_SNIPER			silenced rifle fire
 	{"ROCKET1",		1,		IN_JUV},	//	VOC_ROCKET1			rocket launch variation #1
@@ -202,8 +257,22 @@ static struct {
 	{"DINOYES", 	10,	IN_NOVAR},	//	VOC_DINOYES			Yes Sir in dino-speak.
 	{"DINOATK1", 	10,	IN_NOVAR},	//	VOC_DINOATK1		Dino attack sound.
 	{"DINODIE1", 	10,	IN_NOVAR},	//	VOC_DINODIE1		Dino die sound.
+	{"BEACON", 		10,	IN_NOVAR },	//	VOC_BEACON			Beacon sound.
+
+#ifdef PETROGLYPH_EXAMPLE_MOD
+	{"NUKE_LOB", 	10,	IN_NOVAR}	//	VOC_NUKE_LOB		Mod expansion unit firing sound
+#endif //PETROGLYPH_EXAMPLE_MOD
+
 };
 
+
+//
+// External handlers. ST - 2/20/2019 3:41PM
+//
+extern void On_Sound_Effect(int sound_index, int variation, COORDINATE coord);
+// extern void On_Speech(int speech_index); // MBL 02.06.2020
+extern void On_Speech(int speech_index, HouseClass *house);
+extern void On_Ping(const HouseClass* player_ptr, COORDINATE coord);
 
 /***********************************************************************************************
  * Sound_Effect -- Plays a sound effect in the tactical map.                                   *
@@ -225,6 +294,12 @@ static struct {
  *=============================================================================================*/
 void Sound_Effect(VocType voc, COORDINATE coord, int variation)
 {
+	//
+	// Intercept sound effect calls. ST - 2/20/2019 3:37PM
+	//
+	On_Sound_Effect((int)voc, variation, coord);
+			
+#if (0)			
 	unsigned			distance;
 	CELL				cell_pos;
 	int pan_value;
@@ -246,7 +321,7 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation)
 		distance ^= 0xFF;
 
 		distance /= 2;
-		distance = MAX(distance, 25);
+		distance = MAX(distance, 25U);
 
 		pan_value  = Cell_X(cell_pos);
 		pan_value -= Coord_XCell(Map.TacticalCoord) + (Lepton_To_Cell(Map.TacLeptonWidth) >> 1);
@@ -262,6 +337,7 @@ void Sound_Effect(VocType voc, COORDINATE coord, int variation)
 	}
 
 	Sound_Effect(voc, (VolType)Fixed_To_Cardinal(distance, Options.Volume), variation, pan_value);
+#endif
 }
 
 
@@ -362,7 +438,7 @@ char const * Speech[VOX_COUNT] =  {
 	"BASEATK1",		//	our base is under attack
 	"INCOME1",		//	incoming missile
 	"ENEMYA",		//	enemy planes approaching
-	"NUKE1",			//	nuclear warhead approaching
+	"NUKE1",			//	nuclear warhead approaching - VOX_INCOMING_NUKE
 //	"RADOK1",		//	radiation levels are acceptable
 //	"RADFATL1",		//	radiation levels are fatal
 	"NOBUILD1",		//	unable to build more
@@ -374,7 +450,7 @@ char const * Speech[VOX_COUNT] =  {
 	"IONCHRG1",		//	ion cannon charging
 	"IONREDY1",		//	ion cannon ready
 	"NUKAVAIL",		//	nuclear weapon available
-	"NUKLNCH1",		//	nuclear weapon launched
+	"NUKLNCH1",		//	nuclear weapon launched - VOX_NUKE_LAUNCHED
 	"UNITLOST",		// unit lost
 	"STRCLOST",		// structure lost
 	"NEEDHARV",		//	need harvester
@@ -445,11 +521,28 @@ static VoxType CurrentVoice = VOX_NONE;
  * HISTORY:                                                                                    *
  *   11/12/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void Speak(VoxType voice)
+void Speak(VoxType voice, HouseClass *house, COORDINATE coord)
 {
+	// MBL 02.22.2019
+	if (voice == VOX_NONE)
+{
+		return;
+	}
+
+	//
+	// Intercept speech calls. ST - 2/20/2019 3:37PM
+	//
+	// On_Speech((int)voice); // MBL 02.06.2020
+	On_Speech((int)voice, house);
+	if (coord) {
+		On_Ping(house, coord);
+	}
+
+#if (0)	
 	if (Options.Volume && SampleType != 0 && voice != VOX_NONE && voice != SpeakQueue && voice != CurrentVoice && SpeakQueue == VOX_NONE) {
 		SpeakQueue = voice;
 	}
+#endif
 }
 
 
@@ -471,6 +564,8 @@ void Speak(VoxType voice)
  *=============================================================================================*/
 void Speak_AI(void)
 {
+// MBL 06.17.2019 KO
+#if 0
 	static VoxType _last = VOX_NONE;
 	if (SampleType == 0) return;
 
@@ -491,6 +586,7 @@ void Speak_AI(void)
 			SpeakQueue = VOX_NONE;
 		}
 	}
+#endif
 }
 
 

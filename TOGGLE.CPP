@@ -145,7 +145,7 @@ int ToggleClass::Action(unsigned flags, KeyNumType &key)
 	**	graphic updating.
 	*/
 	if (!flags) {
-		if ((unsigned)(Get_Mouse_X() - X) < Width && (unsigned)(Get_Mouse_Y() - Y) < Height ) {
+		if ((unsigned)(Get_Mouse_X() - X) < (unsigned)Width && (unsigned)(Get_Mouse_Y() - Y) < (unsigned)Height ) {
 			if (!IsPressed) {
 				IsPressed = true;
 				Flag_To_Redraw();

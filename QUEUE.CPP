@@ -562,9 +562,12 @@ static void Queue_AI_Multiplayer(void)
 	//------------------------------------------------------------------------
 	if (GameToPlay == GAME_MODEM
 		|| GameToPlay == GAME_NULL_MODEM){
+//PG_TO_FIX
+#if (0)
 		multi_packet_buf = NullModem.BuildBuf;
 		multi_packet_max = NullModem.MaxLen - sizeof (CommHeaderType);
 		net = &NullModem;
+#endif
 	}
 	else if (GameToPlay == GAME_IPX || GameToPlay == GAME_INTERNET) {
 		multi_packet_buf = MetaPacket;
@@ -719,7 +722,7 @@ static void Queue_AI_Multiplayer(void)
 	//------------------------------------------------------------------------
 	rc = Wait_For_Players (0, net,
 		(MPlayerMaxAhead << 3),
-		MAX ( net->Response_Time() * 3, FRAMESYNC_DLG_TIME*timeout_factor ),
+		MAX ( net->Response_Time() * 3, (unsigned long)FRAMESYNC_DLG_TIME*timeout_factor ),
 		FRAMESYNC_TIMEOUT * (timeout_factor*2),
 		multi_packet_buf, my_sent, their_frame,
 		their_sent, their_recv);
@@ -1124,11 +1127,11 @@ CCDebugString (flip);
 					|| GameToPlay == GAME_NULL_MODEM){
 					//|| GameToPlay == GAME_INTERNET) {
 					ev.Data.FrameInfo.Delay = MAX( (resp_time / 8),
-						 MODEM_MIN_MAX_AHEAD );
+						 (unsigned long)MODEM_MIN_MAX_AHEAD );
 				}
 				else if (GameToPlay == GAME_IPX || GameToPlay == GAME_INTERNET) {
 					ev.Data.FrameInfo.Delay = MAX( (resp_time / 8),
-						 NETWORK_MIN_MAX_AHEAD );
+						 (unsigned long)NETWORK_MIN_MAX_AHEAD );
 				}
 			}
 			OutList.Add(ev);
@@ -1232,7 +1235,7 @@ static void Generate_Real_Timing_Event(ConnManClass *net, int my_sent)
 	// (Isn't "thrice" a cool word?)
 	//
 	maxahead = ((maxahead + FrameSendRate - 1) / FrameSendRate) * FrameSendRate;
-	maxahead = MAX (maxahead, FrameSendRate * 3);
+	maxahead = MAX (maxahead, (int)FrameSendRate * 3);
 
 	ev.Type = EventClass::TIMING;
 	ev.Data.Timing.DesiredFrameRate = DesiredFrameRate;
@@ -1689,6 +1692,10 @@ static RetcodeType Process_Receive_Packet(ConnManClass *net,
 static RetcodeType Process_Serial_Packet(char *multi_packet_buf,
 	int first_time)
 {
+	multi_packet_buf;
+	first_time;
+	return (RC_NORMAL);
+#if (0)	// ST - 1/2/2019 5:28PM
 	SerialPacketType 	*serial_packet;		// for parsing serial packets
 	int 					player_gone;
 	EventClass 			*event;
@@ -1774,7 +1781,7 @@ static RetcodeType Process_Serial_Packet(char *multi_packet_buf,
 	}
 
 	return (RC_NORMAL);
-
+#endif
 }	// end of Process_Serial_Packet
 
 
@@ -1980,6 +1987,7 @@ static int Handle_Timeout(ConnManClass *net, long *their_frame,
 	// For modem, attempt to reconnect; if that fails, save the game & bail.
 	//------------------------------------------------------------------------
 	if (GameToPlay == GAME_MODEM || GameToPlay == GAME_NULL_MODEM) {
+#if (0)			//ST - 1/2/2019 5:28PM
 		if ( net->Num_Connections() ) {
 			if (!Reconnect_Modem()) {
 				return (0);
@@ -1988,6 +1996,7 @@ static int Handle_Timeout(ConnManClass *net, long *their_frame,
 				return (1);
 			}
 		}
+#endif
 	}
 
 	//------------------------------------------------------------------------
@@ -2653,7 +2662,7 @@ static int Extract_Compressed_Events(void *buf, int bufsize)
 		size_of(EventClass, Data.FrameInfo)) - sizeof(EventClass::EventType);
 	event = (EventClass *)(((char *)buf) + pos);
 
-	while (leftover >= (datasize + sizeof(EventClass::EventType)) ) {
+	while ((unsigned)leftover >= (datasize + sizeof(EventClass::EventType)) ) {
 		//.....................................................................
 		// add event to the DoList, only if it's not a FRAMESYNC
 		// (but FRAMEINFO's do get added.)
@@ -2842,7 +2851,7 @@ static int Execute_DoList(int , HousesType ,
 	//------------------------------------------------------------------------
 	if (GameToPlay == GAME_NORMAL) {
 		for (i = 0; i < DoList.Count; i++) {
-			if (Frame >= DoList[i].Frame && !DoList[i].IsExecuted) {
+			if ((unsigned)Frame >= DoList[i].Frame && !DoList[i].IsExecuted) {
 				DoList[i].Execute();				// execute it
 				DoList[i].IsExecuted = true;	// mark as having been executed
 			}
@@ -2865,9 +2874,9 @@ static int Execute_DoList(int , HousesType ,
 	if (CommProtocol == COMM_PROTOCOL_MULTI_E_COMP) {
 		for (j = 0; j < DoList.Count; j++) {
 			if (DoList[j].Type != EventClass::FRAMEINFO &&
-				DoList[j].Frame > NewMaxAheadFrame1 &&
-				DoList[j].Frame < NewMaxAheadFrame2) {
-				DoList[j].Frame = NewMaxAheadFrame2;
+				DoList[j].Frame > (unsigned)NewMaxAheadFrame1 &&
+				DoList[j].Frame < (unsigned)NewMaxAheadFrame2) {
+				DoList[j].Frame = (unsigned)NewMaxAheadFrame2;
 			}
 		}
 	}
@@ -2917,13 +2926,13 @@ static int Execute_DoList(int , HousesType ,
 			//	If this event was from the currently-executing player ID, and it's
 			//	time to execute it, execute it.
 			//..................................................................
-			if (DoList[j].MPlayerID == MPlayerID[i] && Frame >= DoList[j].Frame &&
+			if (DoList[j].MPlayerID == MPlayerID[i] && (unsigned)Frame >= DoList[j].Frame &&
 				!DoList[j].IsExecuted) {
 
 				//...............................................................
 				//	Error if it's too late to execute this packet!
 				//...............................................................
-				if (Frame > DoList[j].Frame && DoList[j].Type !=
+				if ((unsigned)Frame > DoList[j].Frame && DoList[j].Type !=
 					EventClass::FRAMEINFO) {
 #ifndef DEMO
 					Dump_Packet_Too_Late_Stuff(&DoList[j]);
@@ -2980,7 +2989,9 @@ CCDebugString ("C&C95 -  Received EXIT packet\n");
 						if (GameToPlay == GAME_MODEM
 							|| GameToPlay == GAME_NULL_MODEM){
 							//|| GameToPlay == GAME_INTERNET) {
-							Destroy_Null_Connection( DoList[j].MPlayerID, 0 );
+							
+							//ST - 1/2/2019 5:29PM
+							//Destroy_Null_Connection( DoList[j].MPlayerID, 0 );
 						}
 
 						else if ((GameToPlay == GAME_IPX || GameToPlay == GAME_INTERNET) && net) {
@@ -3019,8 +3030,10 @@ CCDebugString ("C&C95 -  Received EXIT packet\n");
 								TXT_CONTINUE, TXT_STOP) == 0) {
 								if (GameToPlay == GAME_MODEM ||
 									GameToPlay == GAME_NULL_MODEM){
+#if (0)//ST - 1/2/2019 5:29PM										
 									Destroy_Null_Connection( DoList[j].MPlayerID, -1 );
 									Shutdown_Modem();
+#endif
 									GameToPlay = GAME_NORMAL;
 								}
 								else if ((GameToPlay == GAME_IPX || GameToPlay == GAME_INTERNET) && net) {
@@ -3096,7 +3109,7 @@ static void Clean_DoList(ConnManClass *net)
 		//	events lying around in my queue.  They won't have been "executed",
 		//	because his IPX connection was destroyed.)
 		//.....................................................................
-		if ( (DoList.First().IsExecuted) || (Frame > DoList.First().Frame) ) {
+		if ( (DoList.First().IsExecuted) || ((unsigned)Frame > DoList.First().Frame) ) {
 			DoList.Next();
 		}
 		else {

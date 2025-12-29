@@ -97,14 +97,14 @@ bool MixFileClass::Free(char const *filename)
 }
 
 
-#ifndef NOMEMCHECK
+//#ifndef NOMEMCHECK
 void MixFileClass::Free_All(void)
 {
 	while (First) {
 		delete First;
 	}
 }
-#endif
+//#endif
 
 
 /***********************************************************************************************
@@ -148,7 +148,11 @@ MixFileClass::~MixFileClass(void)
 	} else {
 		Remove();
 	}
-	Zap();
+	
+	// Can't do this here since the link class destructor hasn't been called yet, so clearing out the data will mess up the
+	// linked list. How did this work before? Did the watcom compiler call the destructors in a different order?
+	// ST - 1/3/2019 5:34PM
+	//Zap();
 }
 
 
@@ -182,8 +186,11 @@ MixFileClass::MixFileClass(char const *filename)
 	Filename = strdup(file.File_Name());
 
 	if (!Force_CD_Available(RequiredCD)) {
-		Prog_End();
+		Prog_End("MixFileClass::MixFileClass CD not found", true);
+		if (!RunningAsDLL) {
 		exit(EXIT_FAILURE);
+		}
+		return;
 	}
 
 	if (file.Is_Available(true)) {
@@ -472,7 +479,10 @@ bool MixFileClass::Offset(char const *filename, void ** realptr, MixFileClass **
 	/*
 	**	Create the key block that will be used to binary search for the file.
 	*/
-	long crc = Calculate_CRC(strupr((char *)filename), strlen(filename));
+	char file_name_copy[_MAX_PATH];
+	strcpy(file_name_copy, filename);
+	strupr(file_name_copy);
+	long crc = Calculate_CRC(file_name_copy, strlen(file_name_copy));
 	SubBlock key;
 	key.CRC = crc;
 
@@ -513,4 +523,3 @@ bool MixFileClass::Offset(char const *filename, void ** realptr, MixFileClass **
 	*/
 	return(false);
 }
-

@@ -40,6 +40,13 @@
 
 //#include	<stdio.h>
 
+
+#ifndef _READ
+#define READ 1
+#define WRITE 2
+#endif
+
+
 #ifndef READ
 #define	READ	_READ
 #endif

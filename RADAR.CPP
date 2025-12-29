@@ -238,7 +238,7 @@ bool RadarClass::Radar_Activate(int control)
 		case 0:
 			if (Map.IsSidebarActive) {
 				if (IsRadarActive && !IsRadarDeactivating) {
-					Sound_Effect(VOC_RADAR_OFF);
+					// Sound_Effect(VOC_RADAR_OFF); // MBL 07.20.2020: These are never being sent to the client, so handled there; Disabling here for good measure.
 					IsRadarDeactivating = true;
 					IsRadarActive = false;
 					if (IsRadarActivating == true) {
@@ -255,7 +255,7 @@ bool RadarClass::Radar_Activate(int control)
 		case 1:
 			if (Map.IsSidebarActive) {
 				if (!IsRadarActivating && !IsRadarActive) {
-					Sound_Effect(VOC_RADAR_ON);
+					// Sound_Effect(VOC_RADAR_ON); // MBL 07.20.2020: These are never being sent to the client, so handled there; Disabling here for good measure.
 					IsRadarActivating = true;
 					if (IsRadarDeactivating == true) {
 						IsRadarDeactivating = false;
@@ -331,6 +331,8 @@ void RadarClass::Draw_It(bool forced)
 	DisplayClass::Draw_It(forced);
 //	if (!In_Debugger)	while (!HidPage.Lock()) {}
 
+#if (0)	                               // Legacy radar rendering not used. ST - 2/26/2020 3:53PM
+
 	/*
 	**	Don't perform any rendering if none is requested.
 	*/
@@ -382,7 +384,7 @@ void RadarClass::Draw_It(bool forced)
 					/*
 					**	Render all pixels in the "to redraw" stack.
 					*/
-					for (int index = 0; index < PixelPtr; index++) {
+					for (unsigned int index = 0; index < PixelPtr; index++) {
 						CELL cell = PixelStack[index];
 					  	if (Cell_On_Radar(cell)) {
 							(*this)[cell].IsPlot = false;
@@ -477,6 +479,7 @@ void RadarClass::Draw_It(bool forced)
 		//HidPage.Unlock();
 //		Map.Activator.Draw_Me(true);
 	}
+#endif
 }
 
 /***************************************************************************
@@ -918,7 +921,7 @@ int RadarClass::Click_In_Radar(int &ptr_x, int &ptr_y, bool change)
 
 	x -= (RadX + RadOffX);
 	y -= (RadY + RadOffY);
-	if ((unsigned)x < RadIWidth && (unsigned)y < RadIHeight) {
+	if (x < RadIWidth && y < RadIHeight) {
 		x -= BaseX;
 		y -= BaseY;
 
@@ -984,9 +987,9 @@ CELL RadarClass::Click_Cell_Calc(int x, int y)
  * HISTORY:                                                                                    *
  *   12/22/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool RadarClass::Map_Cell(CELL cell, HouseClass * house)
+bool RadarClass::Map_Cell(CELL cell, HouseClass * house, bool and_for_allies)
 {
-	if (DisplayClass::Map_Cell(cell, house)) {
+	if (DisplayClass::Map_Cell(cell, house, and_for_allies)) {
 		Radar_Pixel(cell);
 		return(true);
 	}
@@ -1111,11 +1114,11 @@ void RadarClass::Cell_XY_To_Radar_Pixel(int cellx, int celly, int &x, int &y)
  *   05/22/1991 JLB : Created.                                                                 *
  *   11/17/1995 PWG : Created.                                                                 *
  *=============================================================================================*/
-#pragma argsused
+//#pragma argsused
 void RadarClass::Radar_Cursor(int forced)
 {
-	static 					_last_pos = -1;
-	static 					_last_frame = -1;
+	static int 					_last_pos = -1;
+	static int 					_last_frame = -1;
 	GraphicViewPortClass 	*oldpage;
 	int						x1, y1, x2, y2;
 	/*
@@ -1408,7 +1411,8 @@ int RadarClass::TacticalClass::Action(unsigned flags, KeyNumType & key)
 	if (result == 1) {
 		cell = Map.RadarClass::Click_Cell_Calc(x, y);
 		if (cell != -1) {
-			shadow	= (!Map[cell].IsVisible && !Debug_Unshroud);
+			//using function for IsVisible so we have different results for different players - JAS 2019/09/30
+			shadow	= (!Map[cell].Is_Visible(PlayerPtr) && !Debug_Unshroud);
 			cellx	   = 12;
 			celly	   = 12;
 
@@ -1455,7 +1459,7 @@ int RadarClass::TacticalClass::Action(unsigned flags, KeyNumType & key)
 				** we can't move there.
 				**/
 				if (action == ACTION_NONE) {
-					if (object && object->IsSelected) {
+					if (object && object->Is_Selected_By_Player()) {
 						object = NULL;
 					} else {
 						action = ACTION_NOMOVE;
@@ -1501,7 +1505,7 @@ int RadarClass::TacticalClass::Action(unsigned flags, KeyNumType & key)
 						celly -= Lepton_To_Cell(Map.TacLeptonHeight) / 2;
 						celly = MAX(celly, Map.MapCellY);
 						cell = XY_Cell(cellx, celly);
-						shadow = (!Map[cell].IsVisible && !Debug_Unshroud);
+						shadow = (!Map[cell].Is_Visible(PlayerPtr) && !Debug_Unshroud);
 						Map.Set_Tactical_Position(Cell_Coord(cell));
 						cell = Coord_Cell(Map.DesiredTacticalCoord);
 						Map.DisplayClass::IsToRedraw = true;
@@ -1667,7 +1671,7 @@ void RadarClass::Set_Radar_Position(CELL cell)
 						max = radx;
 					}
 					for (int x = min; x < max; x++ ) {
-						for (int y = 0; y < RadarCellHeight; y++ ) {
+						for (unsigned int y = 0; y < RadarCellHeight; y++ ) {
 							Radar_Pixel(XY_Cell(newx + x, newy + y));
 						}
 					}
@@ -1683,7 +1687,7 @@ void RadarClass::Set_Radar_Position(CELL cell)
 						max = rady;
 					}
 					for (int y = min; y < max; y++ ) {
-						for ( int x = 0; x < RadarCellWidth; x++ ) {
+						for ( unsigned int x = 0; x < RadarCellWidth; x++ ) {
 							Radar_Pixel(XY_Cell(newx + x, newy + y));
 						}
 					}

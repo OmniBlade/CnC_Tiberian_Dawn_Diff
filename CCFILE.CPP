@@ -85,15 +85,19 @@ void CCFileClass::Error(int , int , char const * )
 	if (strstr(File_Name(), "\\")) {
 		if (!Force_CD_Available(-1)) {
 			Prog_End();
+			if (!RunningAsDLL) {
 			exit(EXIT_FAILURE);
+			}
 		}
 	}
 
 #else
 
 	if (!Force_CD_Available(RequiredCD)) {
-		Prog_End();
+		Prog_End("CCFileClass::Error CD not found", true);
+		if (!RunningAsDLL) {
 		exit(EXIT_FAILURE);
+		}
 	}
 
 #endif
@@ -623,4 +627,3 @@ int __cdecl Find_Disk_Number(char const *)
 void Unfragment_File_Cache(void)
 {
 }
-

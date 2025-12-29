@@ -346,7 +346,7 @@ int LoadOptionsClass::Process(void)
 			}else{
 				HiddenPage.Clear();
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 			}
 
 
@@ -555,7 +555,8 @@ void LoadOptionsClass::Clear_List(ListClass *list)
 	** For every item in the list, free its buffer & remove it from the list.
 	*/
 	int j = list->Count();
-	for (int i = 0; i < j; i++) {
+	int i;
+	for (i = 0; i < j; i++) {
 		list->Remove_Item(list->Get_Item(0));
 	}
 
@@ -587,6 +588,8 @@ void LoadOptionsClass::Clear_List(ListClass *list)
  *=============================================================================================*/
 void LoadOptionsClass::Fill_List(ListClass *list)
 {
+//PG_TO_FIX
+#if (0)
 	FileEntryClass *fdata;	// for adding entries to 'Files'
 	char descr[DESCRIP_MAX];
 	unsigned scenario;			// scenario #
@@ -678,6 +681,7 @@ void LoadOptionsClass::Fill_List(ListClass *list)
 	for (int i = 0; i < Files.Count(); i++) {
 		list->Add_Item(Files[i]->Descr);
 	}
+#endif
 }
 
 

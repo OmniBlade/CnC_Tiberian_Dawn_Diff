@@ -174,7 +174,7 @@ void * AircraftClass::operator new(size_t)
 {
 	void * ptr = Aircraft.Allocate();
 	if (ptr) {
-		((AircraftClass *)ptr)->IsActive = true;
+		((AircraftClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -200,6 +200,8 @@ void AircraftClass::operator delete(void *ptr)
 		((AircraftClass *)ptr)->IsActive = false;
 	}
 	Aircraft.Free((AircraftClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -246,6 +248,7 @@ AircraftClass::AircraftClass(AircraftType classid, HousesType house) :
 	NavCom = TARGET_NONE;
 	SecondaryFacing = PrimaryFacing;
 	Jitter = 0;
+	ReinforcementStart = -1;
 
 	/*
 	** Keep count of the number of units created. Dont track cargo planes as they are created
@@ -254,6 +257,13 @@ AircraftClass::AircraftClass(AircraftType classid, HousesType house) :
 	if (classid != AIRCRAFT_CARGO && GameToPlay == GAME_INTERNET){
 		House->AircraftTotals->Increment_Unit_Total((int)classid);
 	}
+
+#ifdef USE_RA_AI
+	//
+	// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+	//
+	House->Tracking_Add(this);
+#endif
 }
 
 
@@ -340,6 +350,14 @@ void AircraftClass::Draw_It(int x, int y, WindowNumberType window)
 	int shapenum = 0;
 	int facing = Facing_To_32(SecondaryFacing);
 
+	/*
+	**	Don't draw Cargo aircraft that are delayed.
+	*/
+	if (Special.ModernBalance) {
+		if (*this == AIRCRAFT_CARGO && !Map.In_Radar(Coord_Cell(Coord)) && ReinforcementStart > Frame) {
+			return;
+		}
+	}
 
 	/*
 	**	Verify the legality of the unit class.
@@ -375,18 +393,32 @@ void AircraftClass::Draw_It(int x, int y, WindowNumberType window)
 		jitter = _jitter[Jitter % 16];
 	}
 
+	// Virtual window needs to draw the body first so it's considered the primary object and the shadow is a sub-object
+	if (window == WINDOW_VIRTUAL) {
+		/*
+		**	Draw the root body of the unit.
+		*/
+		Techno_Draw_Object(shapefile, shapenum, x, (y - Altitude) + jitter, window);
+
 	/*
 	**	Special manual shadow draw code.
 	*/
 	if (Visual_Character() <= VISUAL_DARKEN) {
-		CC_Draw_Shape(shapefile, shapenum, x+1, y+2, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING, Map.FadingShade, NULL);
+			CC_Draw_Shape(this, shapefile, shapenum, x + 1, y + 2, window, SHAPE_PREDATOR | SHAPE_CENTER | SHAPE_WIN_REL | SHAPE_FADING, Map.FadingShade, NULL);
 	}
-
+	} else {
 	/*
-	**	Actually draw the root body of the unit.
+		**	Special manual shadow draw code.
+		*/
+		if (Visual_Character() <= VISUAL_DARKEN) {
+			CC_Draw_Shape(this, shapefile, shapenum, x+1, y+2, window, SHAPE_PREDATOR|SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_FADING, Map.FadingShade, NULL);
+		}
+
+		/*
+		**	Draw the root body of the unit.
 	*/
 	Techno_Draw_Object(shapefile, shapenum, x, (y-Altitude)+jitter, window);
-//	CC_Draw_Shape(shapefile, shapenum, x, (y-Altitude)+jitter, window, SHAPE_FADING|SHAPE_CENTER|SHAPE_WIN_REL|SHAPE_GHOST, House->Remap_Table(IsBlushing, true), Map.UnitShadow);
+	}
 
 	/*
 	**	Draw rotor effects. The rotor art can be either generic or custom. Custom rotor
@@ -418,17 +450,20 @@ void AircraftClass::Draw_It(int x, int y, WindowNumberType window)
 			short yy = y-Altitude;
 			FacingType face = Dir_Facing(SecondaryFacing);
 			Move_Point(xx, yy, SecondaryFacing.Current(), _stretch[face]);
-			CC_Draw_Shape(Class->RRotorData, shapenum, xx, yy-2, window, flags, NULL, Map.UnitShadow);
+			//CC_Draw_Shape(Class->RRotorData, shapenum, xx, yy-2, window, flags, NULL, Map.UnitShadow);		// 6/18/2019 - ST
+			CC_Draw_Shape(this, "RROTOR", Class->RRotorData, shapenum, xx, yy - 2, window, flags, NULL, Map.UnitShadow);
 
 			Move_Point(xx, yy, SecondaryFacing.Current()+DIR_S, _stretch[face]*2);
-			CC_Draw_Shape(Class->LRotorData, shapenum, xx, yy-2, window, flags, NULL, Map.UnitShadow);
+			//CC_Draw_Shape(this, Class->LRotorData, shapenum, xx, yy-2, window, flags, NULL, Map.UnitShadow);			// 6/18/2019 - ST
+			CC_Draw_Shape(this, "LROTOR", Class->LRotorData, shapenum, xx, yy - 2, window, flags, NULL, Map.UnitShadow);
 
 		} else {
 
 			/*
 			**	Single rotor centered about shape.
 			*/
-			CC_Draw_Shape(Class->RRotorData, shapenum, x, (y-Altitude)-2, window, flags, NULL, Map.UnitShadow);
+			//CC_Draw_Shape(this, Class->RRotorData, shapenum, x, (y-Altitude)-2, window, flags, NULL, Map.UnitShadow);	// 6/18/2019 - ST
+			CC_Draw_Shape(this, "RROTOR", Class->RRotorData, shapenum, x, (y - Altitude) - 2, window, flags, NULL, Map.UnitShadow);
 		}
 	}
 
@@ -474,6 +509,7 @@ void AircraftClass::Read_INI(char *buffer)
 
 			if (classid != AIRCRAFT_NONE) {
 
+				if (HouseClass::As_Pointer(inhouse) != NULL) {
 				air = new AircraftClass(classid, inhouse);
 				if (air) {
 					COORDINATE	coord;
@@ -496,6 +532,7 @@ void AircraftClass::Read_INI(char *buffer)
 							air->Assign_Mission(AircraftClass::Mission_From_Name(strtok(NULL, ",\n\r")));
 						} else {
 							delete air;
+							}
 						}
 					}
 				}
@@ -582,6 +619,10 @@ int AircraftClass::Mission_Hunt(void)
 {
 	Validate();
 	if (Class->IsFixedWing) {
+		if (Class->Primary == WEAPON_NONE && Class->Secondary == WEAPON_NONE) {
+			Assign_Mission(MISSION_RETREAT);
+			return(1);
+		}
 		enum {
 			LOOK_FOR_TARGET,
 			FLY_TO_TARGET,
@@ -714,15 +755,26 @@ void AircraftClass::AI(void)
 			Mark();
 		}
 	}
-	if (Physics(Coord, PrimaryFacing) != RESULT_NONE) {
+
+	/*
+	**	Handle reinforcement delay.
+	*/
+	bool do_physics = true;
+	if (Special.ModernBalance) {
+		if (*this == AIRCRAFT_CARGO && !Map.In_Radar(Coord_Cell(Coord)) && ReinforcementStart > Frame) {
+			do_physics = false;
+		}
+	}
+	if (do_physics && Physics(Coord, PrimaryFacing) != RESULT_NONE) {
 		Mark();
 	}
 
 	/*
 	**	Perform sighting every so often as controlled by the sight timer.
 	*/
-	if (IsOwnedByPlayer && Class->SightRange && SightTimer.Expired()) {
-		Map.Sight_From(Coord_Cell(Coord), Class->SightRange, false);
+	//if (IsOwnedByPlayer && Class->SightRange && SightTimer.Expired()) {		// Changed for multiple player mapping
+	if (House->IsHuman && Class->SightRange && SightTimer.Expired()) {
+		Map.Sight_From(House, Coord_Cell(Coord), Class->SightRange, false);
 		SightTimer = TICKS_PER_SECOND;
 	}
 
@@ -793,8 +845,9 @@ void AircraftClass::AI(void)
 					Assign_Destination(TARGET_NONE);		// Clear the navcom.
 					Transmit_Message(RADIO_TETHER);
 					Map.Place_Down(Coord_Cell(Coord), this);
-					if (IsOwnedByPlayer) {
-						Map.Sight_From(Coord_Cell(Coord), 1, false);
+					//if (IsOwnedByPlayer) {				// Changed for multiple player mapping. ST - 3/6/2019 1:31PM
+					if (House->IsHuman) {
+						Map.Sight_From(House, Coord_Cell(Coord), 1, false);
 					}
 				} else  {
 					Transmit_Message(RADIO_UNTETHER);
@@ -851,7 +904,7 @@ void AircraftClass::AI(void)
 				delete obj;
 			}
 			Stun();
-			delete this;
+			Delete_This();
 			return;
 		}
 	} else {
@@ -1009,7 +1062,8 @@ int AircraftClass::Mission_Unload(void)
 			case PICK_AIRSTRIP:
 				if (!Target_Legal(NavCom) || !In_Radio_Contact()) {
 
-					BuildingClass * building = Find_Docking_Bay(STRUCT_AIRSTRIP, false);
+					BuildingClass * target_building = As_Building(NavCom);
+					BuildingClass * building = (target_building != NULL && *target_building == STRUCT_AIRSTRIP) ? target_building : Find_Docking_Bay(STRUCT_AIRSTRIP, false);
 					if (building) {
 						if (Transmit_Message(RADIO_HELLO, building) == RADIO_ROGER) {
 							Set_Speed(0xFF);
@@ -1090,7 +1144,7 @@ int AircraftClass::Mission_Unload(void)
 									**	their cargo.
 									*/
 									if (*this == AIRCRAFT_CARGO && House == PlayerPtr) {
-										Speak(VOX_REINFORCEMENTS);
+										Speak(VOX_REINFORCEMENTS, NULL, Cell_Coord(cell));
 									}
 									unit->IsALoaner = false;
 									unit->IsLocked = true;
@@ -1367,9 +1421,13 @@ int AircraftClass::Mission_Retreat(void)
 {
 	Validate();
 	if (Class->IsFixedWing) {
-		if (Class->IsFixedWing && Altitude < FLIGHT_LEVEL) {
+		if (*this == AIRCRAFT_CARGO) {
+			PrimaryFacing.Set_Desired(DIR_W);
+			SecondaryFacing.Set_Desired(PrimaryFacing.Desired());
+		}
+		if (Altitude < FLIGHT_LEVEL) {
 			Altitude++;
-			return(3);
+			return(1);
 		}
 		return(TICKS_PER_SECOND*10);
 	}
@@ -1441,7 +1499,7 @@ int AircraftClass::Mission_Retreat(void)
  * HISTORY:                                                                                    *
  *   01/10/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool AircraftClass::Exit_Object(TechnoClass * unit)
+int AircraftClass::Exit_Object(TechnoClass * unit)
 {
 	Validate();
 	static FacingType _toface[FACING_COUNT] = {FACING_S, FACING_SW, FACING_SE, FACING_NW, FACING_NE, FACING_N, FACING_W, FACING_E};
@@ -1450,7 +1508,8 @@ bool AircraftClass::Exit_Object(TechnoClass * unit)
 	/*
 	**	Find a free cell to drop the unit off at.
 	*/
-	for (FacingType face = FACING_N; face < FACING_COUNT; face++) {
+	FacingType face;
+	for (face = FACING_N; face < FACING_COUNT; face++) {
 		cell = Adjacent_Cell(Coord_Cell(Coord), _toface[face]);
 		if (unit->Can_Enter_Cell(cell) == MOVE_OK) break;
 	}
@@ -1469,9 +1528,10 @@ bool AircraftClass::Exit_Object(TechnoClass * unit)
 		if (Transmit_Message(RADIO_HELLO, unit) == RADIO_ROGER) {
 			Transmit_Message(RADIO_UNLOAD);
 		}
-		return(true);
+		unit->Look(false);
+		return(1);
 	}
-	return(false);
+	return(0);
 }
 
 
@@ -1499,6 +1559,14 @@ BulletClass * AircraftClass::Fire_At(TARGET target, int which)
 	BulletClass * bullet = FootClass::Fire_At(target, which);
 
 	if (bullet) {
+
+		/*
+		**	Aircraft reveal when firing
+		*/
+		HouseClass *player = HouseClass::As_Pointer(Owner());
+		if (player != nullptr && player->IsHuman) {
+			Map.Sight_From(player, Coord_Cell(Center_Coord()), 1, false);
+		}
 
 		/*
 		**	Play the sound effect associated with this weapon.
@@ -1562,10 +1630,15 @@ ResultType AircraftClass::Take_Damage(int & damage, int distance, WarheadType wa
 
 	switch (res) {
 		case RESULT_DESTROYED:
+			{
 			Kill_Cargo(source);
 			Death_Announcement();
-			new AnimClass(ANIM_FBALL1, Target_Coord());
-			delete this;
+				COORDINATE coord = Target_Coord();
+				if (!(coord & 0xC000C000L)) {
+					new AnimClass(ANIM_FBALL1, coord);
+				}
+				Delete_This();
+			}
 			break;
 
 		default:
@@ -1829,6 +1902,12 @@ void AircraftClass::Enter_Idle_Mode(bool )
 				} else {
 
 					/*
+					**	Continue with the current helipad if there is one.
+					*/
+					if (!In_Radio_Contact() ||
+						Contact_With_Whom()->What_Am_I() != RTTI_BUILDING ||
+						*((BuildingClass*)Contact_With_Whom()) != STRUCT_HELIPAD) {
+					/*
 					**	Normal aircraft try to find a good landing spot to rest.
 					*/
 					BuildingClass * building = Find_Docking_Bay(STRUCT_HELIPAD, false);
@@ -1838,6 +1917,9 @@ void AircraftClass::Enter_Idle_Mode(bool )
 					} else {
 						Assign_Destination(Good_LZ());
 						mission = MISSION_MOVE;
+						}
+					} else {
+						mission = MISSION_ENTER;
 					}
 				}
 			} else {
@@ -1922,26 +2004,26 @@ void AircraftClass::Debug_Dump(MonoClass *mono) const
 	Validate();
 	mono->Set_Cursor(0, 0);
 	mono->Print(
-		"ÚName:ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂMission:ÄÄÄÂTarCom:ÂNavCom:ÂRadio:ÂCoord:ÄÄÂAltitudeÂSt:Ä¿\n"
-		"³                   ³           ³       ³       ³      ³        ³        ³    ³\n"
-		"ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂNÂYÂHealth:ÄÂFdir:ÂÄBdir:ÄÂSpeed:ÂÄÄÄÄÄÁÄÄÄÄÄÄÂCargo:ÄÄÄÄÁÄÄÄÄ´\n"
-		"³Active........³ ³ ³        ³     ³       ³      ³            ³               ³\n"
-		"³Limbo.........³ ³ ÃÄÄÄÄÄÄÄÄÁÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´\n"
-		"³Owned.........³ ³ ³Last Message:                                             ³\n"
-		"³Discovered....³ ³ ÃTimer:ÂArm:ÂÄÄÄÄÄÄÂÄÄÄÄÄÄÄÄÄÂFlash:ÂStage:ÂTeam:ÄÄÄÄÂArch:´\n"
-		"³Selected......³ ³ ³      ³    ³      ³         ³      ³      ³         ³     ³\n"
-		"³Teathered.....³ ³ ÃÄÄÄÄÄÄÁÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÙ\n"
-		"³Locked on Map.³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³Is A Loaner...³ ³ ³                                                           \n"
-		"³Is Landing....³ ³ ³                                                           \n"
-		"³Is Taking Off.³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³              ³ ³ ³                                                           \n"
-		"³Recoiling.....³ ³ ³                                                           \n"
-		"³To Display....³ ³ ³                                                           \n"
-		"ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÁÄÙ                                                           \n");
+		"ï¿½Name:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Mission:ï¿½ï¿½ï¿½ï¿½TarCom:ï¿½NavCom:ï¿½Radio:ï¿½Coord:ï¿½ï¿½ï¿½Altitudeï¿½St:Ä¿\n"
+		"ï¿½                   ï¿½           ï¿½       ï¿½       ï¿½      ï¿½        ï¿½        ï¿½    ï¿½\n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Nï¿½Yï¿½Health:ï¿½ï¿½Fdir:ï¿½ï¿½Bdir:ï¿½ï¿½Speed:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Cargo:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Active........ï¿½ ï¿½ ï¿½        ï¿½     ï¿½       ï¿½      ï¿½            ï¿½               ï¿½\n"
+		"ï¿½Limbo.........ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Owned.........ï¿½ ï¿½ ï¿½Last Message:                                             ï¿½\n"
+		"ï¿½Discovered....ï¿½ ï¿½ ï¿½Timer:ï¿½Arm:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Flash:ï¿½Stage:ï¿½Team:ï¿½ï¿½ï¿½ï¿½ï¿½Arch:ï¿½\n"
+		"ï¿½Selected......ï¿½ ï¿½ ï¿½      ï¿½    ï¿½      ï¿½         ï¿½      ï¿½      ï¿½         ï¿½     ï¿½\n"
+		"ï¿½Teathered.....ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n"
+		"ï¿½Locked on Map.ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is A Loaner...ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is Landing....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is Taking Off.ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½              ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Recoiling.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½To Display....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                                                           \n");
 	mono->Set_Cursor(1, 1);mono->Printf("%s:%s", House->Class->IniName, Class->IniName);
 	mono->Set_Cursor(36, 3);mono->Printf("%02X:%02X", SecondaryFacing.Current(), SecondaryFacing.Desired());
 	mono->Set_Cursor(42, 1);mono->Printf("%04X", NavCom);
@@ -2088,7 +2170,7 @@ ActionType AircraftClass::What_Action(ObjectClass * target) const
 	Validate();
 	ActionType action = FootClass::What_Action(target);
 
-	if (action == ACTION_SELF && !How_Many()) {
+	if (action == ACTION_SELF && (!How_Many() || (Altitude > 0) || IsTethered)) {
 		action = ACTION_NONE;
 	}
 
@@ -2096,7 +2178,9 @@ ActionType AircraftClass::What_Action(ObjectClass * target) const
 		action = ACTION_NONE;
 	}
 
-	if (IsOwnedByPlayer && House->Is_Ally(target) && target->What_Am_I() == RTTI_BUILDING && ((AircraftClass *)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)target) == RADIO_ROGER) {
+	//Changed for multiplayer ST - 3/13/2019 5:31PM
+	//if (IsOwnedByPlayer && House->Is_Ally(target) && target->What_Am_I() == RTTI_BUILDING && ((AircraftClass *)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)target) == RADIO_ROGER) {
+	if (Is_Owned_By_Player() && House->Is_Ally(target) && target->What_Am_I() == RTTI_BUILDING && ((AircraftClass *)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)target) == RADIO_ROGER) {
 		action = ACTION_ENTER;
 	}
 	return(action);
@@ -2125,7 +2209,8 @@ ActionType AircraftClass::What_Action(CELL cell) const
 	Validate();
 	ActionType action = FootClass::What_Action(cell);
 
-	if (action == ACTION_MOVE && GameToPlay == GAME_NORMAL && !Map[cell].IsVisible) {
+	//using function for IsVisible so we have different results for different players - JAS 2019/09/30
+	if ((action == ACTION_MOVE || action == ACTION_ATTACK) && !Map[cell].Is_Visible(PlayerPtr)) {
 		action = ACTION_NOMOVE;
 	}
 
@@ -2295,6 +2380,11 @@ int AircraftClass::Mission_Attack(void)
 				return(1);
 			}
 
+			/*
+			**	Clear second shot flag so fire burst works correctly.
+			*/
+			IsSecondShot = false;
+
 			PrimaryFacing.Set_Desired(Direction(TarCom));
 			SecondaryFacing.Set_Desired(Direction(TarCom));
 			switch (Can_Fire(TarCom, 0)) {
@@ -2388,7 +2478,7 @@ int AircraftClass::Mission_Attack(void)
  * HISTORY:                                                                                    *
  *   06/19/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-TARGET AircraftClass::New_LZ(TARGET oldlz) const
+TARGET AircraftClass::New_LZ(TARGET oldlz, bool stable) const
 {
 	Validate();
 	if (Target_Legal(oldlz) && (!Is_LZ_Clear(oldlz) || !Cell_Seems_Ok(As_Cell(oldlz)))) {
@@ -2399,7 +2489,7 @@ TARGET AircraftClass::New_LZ(TARGET oldlz) const
 		**	in cells.
 		*/
 		for (int radius = 0; radius < 16; radius++) {
-			FacingType modifier = Random_Pick(FACING_N, FACING_NW);
+			FacingType modifier = stable ? FACING_N : Random_Pick(FACING_N, FACING_NW);
 			CELL lastcell = -1;
 
 			/*
@@ -2595,7 +2685,7 @@ RadioMessageType AircraftClass::Receive_Message(RadioClass * from, RadioMessageT
 		**	Asks if the passenger can load on this transport.
 		*/
 		case RADIO_CAN_LOAD:
-			if (!In_Radio_Contact() && Class->IsTransporter && How_Many() < Class->Max_Passengers() && from && House->Class->House == from->Owner()) {
+			if (!In_Radio_Contact() && Class->IsTransporter && How_Many() < Class->Max_Passengers() && from && House->Class->House == from->Owner() && Altitude == 0) {
 				return(RADIO_ROGER);
 			}
 			return(RADIO_NEGATIVE);
@@ -2749,15 +2839,9 @@ MoveType AircraftClass::Can_Enter_Cell(CELL cell, FacingType ) const
 
 	CellClass * cellptr = &Map[cell];
 
-	if (!cellptr->Cell_Occupier() ||
-		!cellptr->Cell_Occupier()->Is_Techno() ||
-		((TechnoClass *)cellptr->Cell_Occupier())->House->Is_Ally(House) ||
-		((TechnoClass *)cellptr->Cell_Occupier())->Cloak != CLOAKED) {
+	if (!cellptr->Is_Generally_Clear(true)) return(MOVE_NO);
 
-		if (!cellptr->Is_Generally_Clear()) return(MOVE_NO);
-	}
-
-	if (GameToPlay == GAME_NORMAL && IsOwnedByPlayer && !cellptr->IsVisible) return(MOVE_NO);
+	if (GameToPlay == GAME_NORMAL && IsOwnedByPlayer && !cellptr->Is_Visible(PlayerPtr)) return(MOVE_NO);
 
 	return(MOVE_OK);
 }
@@ -2794,8 +2878,9 @@ TARGET AircraftClass::Good_Fire_Location(TARGET target) const
 			for (int face = 0; face < 255; face += 16) {
 				COORDINATE newcoord = Coord_Move(tcoord, (DirType)face, r);
 				CELL newcell = Coord_Cell(newcoord);
+				CELL actualcell = Coord_Cell(Coord_Sub(newcoord, XYPixel_Coord(0, FLIGHT_LEVEL)));
 
-				if (Map.In_Radar(newcell) && (GameToPlay != GAME_NORMAL || Map[newcell].IsVisible) && Cell_Seems_Ok(newcell, true)) {
+				if (Map.In_Radar(actualcell) && (GameToPlay != GAME_NORMAL || Map[newcell].Is_Visible(PlayerPtr)) && Cell_Seems_Ok(newcell, true)) {
 					int dist = Distance(newcoord);
 					if (bestval == -1 || dist < bestval) {
 						best2val = bestval;
@@ -3101,7 +3186,8 @@ TARGET AircraftClass::Good_LZ(void) const
 void AircraftClass::Set_Speed(int speed)
 {
 	Validate();
-	Fly_Speed(speed, Class->MaxSpeed);
+	MPHType sp = MPHType(min((unsigned)(Class->MaxSpeed * House->AirspeedBias), MPH_LIGHT_SPEED));
+	Fly_Speed(speed, sp);
 }
 
 
@@ -3145,6 +3231,14 @@ DirType AircraftClass::Fire_Direction(void) const
 AircraftClass::~AircraftClass(void)
 {
 	if (GameActive && Class) {
+		
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+		//
+		House->Tracking_Remove(this);
+#endif
+
 		/*
 		**	If there are any cargo members, delete them.
 		*/
@@ -3175,7 +3269,7 @@ AircraftClass::~AircraftClass(void)
  * HISTORY:                                                                                    *
  *   07/08/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void AircraftClass::Scatter(COORDINATE , bool )
+void AircraftClass::Scatter(COORDINATE , bool , bool )
 {
 	Validate();
 	if (IsLanding || Altitude == 0) {
@@ -3492,4 +3586,9 @@ void AircraftClass::Response_Select(void)
 	if (AllowVoice) {
 		Sound_Effect(response, 0, -(Aircraft.ID(this)+1));
 	}
+}
+
+void AircraftClass::Set_Reinforcement_Delay(long delay)
+{
+	ReinforcementStart = Frame + delay;
 }

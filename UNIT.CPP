@@ -307,26 +307,26 @@ void UnitClass::Debug_Dump(MonoClass *mono) const
 	Validate();
 	mono->Set_Cursor(0, 0);
 	mono->Print(
-		"ÚName:ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂMission:ÄÄÄÂTarCom:ÂNavCom:ÂRadio:ÂCoord:ÄÄÂHeadTo:ÄÂSt:Ä¿\n"
-		"³                   ³           ³       ³       ³      ³        ³        ³    ³\n"
-		"ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂNÂYÂHealth:ÄÂBody:ÂTurret:ÂSpeed:ÂPath:ÁÄÄÄÄÄÄÂCargo:ÄÄÄÄÁÄÄÄÄ´\n"
-		"³Active........³ ³ ³        ³     ³       ³      ³            ³               ³\n"
-		"³Limbo.........³ ³ ÃÄÄÄÄÄÄÄÄÁÄÄÄÄÄÁÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ´\n"
-		"³Owned.........³ ³ ³Last Message:                                             ³\n"
-		"³Discovered....³ ³ ÃTimer:ÂArm:ÂTrack:ÂTiberium:ÂFlash:ÂStage:ÂTeam:ÄÄÄÄÂArch:´\n"
-		"³Selected......³ ³ ³      ³    ³      ³         ³      ³      ³         ³     ³\n"
-		"³Teathered.....³ ³ ÃÄÄÄÄÄÄÁÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÁÄÄÄÄÄÄÄÄÄÁÄÄÄÄÄÙ\n"
-		"³Locked on Map.³ ³ ³                                                           \n"
-		"³Turret Locked.³ ³ ³                                                           \n"
-		"³Is A Loaner...³ ³ ³                                                           \n"
-		"³Deploying.....³ ³ ³                                                           \n"
-		"³Rotating......³ ³ ³                                                           \n"
-		"³Firing........³ ³ ³                                                           \n"
-		"³Driving.......³ ³ ³                                                           \n"
-		"³To Look.......³ ³ ³                                                           \n"
-		"³Recoiling.....³ ³ ³                                                           \n"
-		"³To Display....³ ³ ³                                                           \n"
-		"ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÁÄÙ                                                           \n");
+		"ï¿½Name:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Mission:ï¿½ï¿½ï¿½ï¿½TarCom:ï¿½NavCom:ï¿½Radio:ï¿½Coord:ï¿½ï¿½ï¿½HeadTo:ï¿½ï¿½St:Ä¿\n"
+		"ï¿½                   ï¿½           ï¿½       ï¿½       ï¿½      ï¿½        ï¿½        ï¿½    ï¿½\n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Nï¿½Yï¿½Health:ï¿½ï¿½Body:ï¿½Turret:ï¿½Speed:ï¿½Path:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Cargo:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Active........ï¿½ ï¿½ ï¿½        ï¿½     ï¿½       ï¿½      ï¿½            ï¿½               ï¿½\n"
+		"ï¿½Limbo.........ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´\n"
+		"ï¿½Owned.........ï¿½ ï¿½ ï¿½Last Message:                                             ï¿½\n"
+		"ï¿½Discovered....ï¿½ ï¿½ ï¿½Timer:ï¿½Arm:ï¿½Track:ï¿½Tiberium:ï¿½Flash:ï¿½Stage:ï¿½Team:ï¿½ï¿½ï¿½ï¿½ï¿½Arch:ï¿½\n"
+		"ï¿½Selected......ï¿½ ï¿½ ï¿½      ï¿½    ï¿½      ï¿½         ï¿½      ï¿½      ï¿½         ï¿½     ï¿½\n"
+		"ï¿½Teathered.....ï¿½ ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n"
+		"ï¿½Locked on Map.ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Turret Locked.ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Is A Loaner...ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Deploying.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Rotating......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Firing........ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Driving.......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½To Look.......ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½Recoiling.....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½To Display....ï¿½ ï¿½ ï¿½                                                           \n"
+		"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                                                           \n");
 	mono->Set_Cursor(1, 1);mono->Printf("%s:%s", House->Class->IniName, Class->IniName);
 	CargoClass::Debug_Dump(mono);
 	MissionClass::Debug_Dump(mono);
@@ -393,9 +393,9 @@ void UnitClass::AI(void)
 	**	Delete this unit if it finds itself off the edge of the map and it is in
 	**	guard or other static mission mode.
 	*/
-	if (!Team && Mission == MISSION_GUARD && !Map.In_Radar(Coord_Cell(Coord))) {
+	if (!Team && Mission == MISSION_GUARD && MissionQueue == MISSION_NONE && !Map.In_Radar(Coord_Cell(Coord))) {
 		Stun();
-		delete this;
+		Delete_This();
 		return;
 	}
 
@@ -485,7 +485,8 @@ void UnitClass::AI(void)
 	/*
 	** for Jurassic objects, animate them if they're walking
 	*/
-	if (Class->IsPieceOfEight && Special.IsJurassic && AreThingiesEnabled) {
+	// Assume funpark mode might be required. ST - 10/14/2019 11:53AM
+	if (Class->IsPieceOfEight) {		// && Special.IsJurassic && AreThingiesEnabled) {
 		// Only animate if they're walking
 		if (IsDriving || IsFiring) {
 			if (!Fetch_Rate()) {
@@ -501,6 +502,13 @@ void UnitClass::AI(void)
 				}
 			}
 		}
+	}
+
+	/*
+	**	Scatter units off buildings in guard modes.
+	*/
+	if (!IsTethered && !IsFiring && !IsDriving && !IsRotating && (Mission == MISSION_GUARD || Mission == MISSION_GUARD_AREA) && MissionQueue == MISSION_NONE && Map[Coord_Cell(Coord)].Cell_Building() != NULL) {
+		Scatter(0, true, true);
 	}
 
 	/*
@@ -547,7 +555,8 @@ FireErrorType UnitClass::Can_Fire(TARGET target, int which) const
 				nonconst = (UnitClass *)this;
 				nonconst->Set_Rate(Options.Normalize_Delay(2));
 				nonconst->Set_Stage(0);
-				IsFiring = true;
+// Cast out the const. ST - 12/18/2018 1:03PM
+((UnitClass*)this)->IsFiring = true;
 				cf = FIRE_BUSY;
 			} else {
 				if (Fetch_Stage() < 4) cf = FIRE_BUSY;
@@ -583,6 +592,13 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 {
 	Validate();
 	switch (message) {
+
+		/*
+		**	Checks to see if this object is in need of service depot processing.
+		*/
+		case RADIO_NEED_REPAIR:
+			if (!IsDriving && !Target_Legal(NavCom) && Health_Ratio() >= 0x100) return(RADIO_NEGATIVE);
+			break;
 
 		/*
 		**	Asks if the passenger can load on this transport.
@@ -624,10 +640,47 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 		**	to the impatient unit.
 		*/
 		case RADIO_DOCKING:
+
+			/*
+			**	Check for the case of a docking message arriving from a unit that does not
+			**	have formal radio contact established. This might be a unit that is standing
+			**	by. If this transport is free to proceed with normal docking operation, then
+			**	establish formal contact now. If the transport is completely full, then break
+			**	off contact. In all other cases, just tell the pending unit to stand by.
+			*/
+			if (Contact_With_Whom() != from) {
+
+				/*
+				**	Can't ever load up so tell the passenger to bug off.
+				*/
+				if (How_Many() >= Class->Max_Passengers()) {
+					return(RADIO_NEGATIVE);
+				}
+
+				/*
+				**	Establish contact and let the loading process proceed normally.
+				*/
+				if (!In_Radio_Contact()) {
+					Transmit_Message(RADIO_HELLO, from);
+				} else {
+
+					/*
+					**	This causes the potential passenger to think that all is ok and to
+					**	hold on for a bit.
+					*/
+					return(RADIO_ROGER);
+				}
+			}
+
 			if (Class->IsTransporter && *this == UNIT_APC && How_Many() < Class->Max_Passengers()) {
 				TarComClass::Receive_Message(from, message, param);
 
-				if (!IsDriving && !IsRotating && !IsTethered) {
+				/*
+				**	Check if the APC is busy with an order
+				*/
+				bool is_busy = Mission == MISSION_MOVE;
+
+				if ((!IsRotating || Target_Legal(TarCom)) && !IsTethered) {
 
 					/*
 					**	If the potential passenger needs someplace to go, then figure out a good
@@ -635,8 +688,18 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 					*/
 					if (Transmit_Message(RADIO_NEED_TO_MOVE, from) == RADIO_ROGER) {
 
+						/*
+						**	If the unit has a target, don't bother with turning logic
+						*/
 						CELL cell;
-						DirType dir = Desired_Load_Dir(from, cell);
+						DirType dir;
+						if (Target_Legal(TarCom)) {
+							dir = PrimaryFacing.Current();
+							cell = Adjacent_Cell(Coord_Cell(Coord), Direction(from));
+						}
+						else {
+							dir = Desired_Load_Dir(from, cell);
+						}
 
 						/*
 						**	If no adjacent free cells are detected, then passenger loading
@@ -646,6 +709,8 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 							Transmit_Message(RADIO_OVER_OUT, from);
 						} else {
 							param = (long)::As_Target(cell);
+
+							if (!is_busy && !IsDriving) {
 							Do_Turn(dir);
 
 							/*
@@ -660,6 +725,7 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 							} else {
 								if (!Is_Door_Open()) {
 									APC_Open_Door();
+									}
 								}
 							}
 
@@ -669,7 +735,7 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 							**	directly.
 							*/
 							if (Transmit_Message(RADIO_MOVE_HERE, param, from) == RADIO_YEA_NOW_WHAT) {
-								if (Is_Door_Open()) {
+								if (Is_Door_Open() || Target_Legal(TarCom)) {
 									param = (long)As_Target();
 									Transmit_Message(RADIO_TETHER);
 									if (Transmit_Message(RADIO_MOVE_HERE, param, from) != RADIO_ROGER) {
@@ -685,6 +751,22 @@ RadioMessageType UnitClass::Receive_Message(RadioClass * from, RadioMessageType 
 				return(RADIO_ROGER);
 			}
 			break;
+
+		/*
+		**	Something bad has happened to the object in contact with. Abort any coordinated
+		**	activity with this object. Basically, ... run away! Run away!
+		*/
+		case RADIO_RUN_AWAY:
+			if (Class->IsToHarvest && In_Radio_Contact() && Mission == MISSION_ENTER) {
+				TechnoClass * contact = Contact_With_Whom();
+				if (contact->What_Am_I() == RTTI_BUILDING && *((BuildingClass*)contact) == STRUCT_REFINERY) {
+					// Slight hack; set a target so the harvest mission knows to skip to finding home state
+					Assign_Mission(MISSION_HARVEST);
+					TarCom = As_Target();
+					return(RADIO_ROGER);
+				}
+			}
+			return(DriveClass::Receive_Message(from, message, param));
 
 		/*
 		**	When this message is received, it means that the other object
@@ -820,7 +902,7 @@ ResultType UnitClass::Take_Damage(int & damage, int distance, WarheadType warhea
 	**	Remember if this object was selected. If it was and it gets destroyed and it has
 	**	passengers that pop out, then the passengers will inherit the select state.
 	*/
-	bool select = (IsSelected && IsOwnedByPlayer);
+	bool select = (Is_Selected_By_Player() && Is_Owned_By_Player());			// Fox for GlyphX multiplayer. ST - 4/16/2019 9:46AM
 
 	/*
 	**	In order for a this to be damaged, it must either be a unit
@@ -860,7 +942,10 @@ ResultType UnitClass::Take_Damage(int & damage, int distance, WarheadType warhea
 			**	screen when they are destroyed.
 			*/
 			if (Class->MaxStrength > 400) {
-				Shake_Screen(3);
+				Shake_The_Screen(3, Owner());
+				if (source && Owner() != source->Owner()) {
+					Shake_The_Screen(3, source->Owner());
+				}
 			}
 		}
 
@@ -905,6 +990,7 @@ ResultType UnitClass::Take_Damage(int & damage, int distance, WarheadType warhea
 					*/
 					if (object->Is_Infantry() && object->Unlimbo(Coord, DIR_N)) {
 	//					object->Strength = Random_Pick(5, (int)((InfantryClass*)object)->Class->MaxStrength/2);
+						object->Look(false);
 						object->Scatter(0, true);
 						if (select) object->Select();
 					} else {
@@ -924,10 +1010,16 @@ ResultType UnitClass::Take_Damage(int & damage, int distance, WarheadType warhea
 			House->Flag_To_Die();
 		}
 
+		if (*this == UNIT_MCV) {
+			if (House) {
+				House->Check_Pertinent_Structures();
+			}
+		}
+
 		/*
 		**	Finally, delete the vehicle.
 		*/
-		delete this;
+		Delete_This();
 
 	} else {
 
@@ -967,8 +1059,8 @@ ResultType UnitClass::Take_Damage(int & damage, int distance, WarheadType warhea
 						(GameToPlay != GAME_NORMAL ||
 						*this != UNIT_HARVESTER ||
 						BuildLevel > 8 ||
-						Special.IsDifficult) &&
-						!Special.IsEasy &&
+						PlayerPtr->Difficulty == DIFF_HARD) &&
+						!(GameToPlay == GAME_NORMAL && PlayerPtr->Difficulty == DIFF_EASY) &&
 						Class->IsCrusher &&  source->Is_Techno() && ((TechnoTypeClass const &)source->Class_Of()).IsCrushable) {
 
 				Assign_Destination(source->As_Target());
@@ -1028,7 +1120,7 @@ void * UnitClass::operator new(size_t)
 {
 	void * ptr = (UnitClass *)Units.Allocate();
 	if (ptr) {
-		((UnitClass *)ptr)->IsActive = true;
+		((UnitClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -1056,6 +1148,8 @@ void UnitClass::operator delete(void *ptr)
 		((UnitClass *)ptr)->IsActive = false;
 	}
 	Units.Free((UnitClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -1077,6 +1171,13 @@ void UnitClass::operator delete(void *ptr)
 UnitClass::~UnitClass(void)
 {
 	if (GameActive && Class) {
+
+#ifdef USE_RA_AI
+		//
+		// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+		//
+		House->Tracking_Remove(this);
+#endif // USE_RA_AI
 
 		/*
 		**	If there are any cargo members, delete them.
@@ -1116,6 +1217,7 @@ UnitClass::UnitClass(UnitType classid, HousesType house) :
 	Reload = 0;
 	Ammo = Class->MaxAmmo;
 	IsCloakable = Class->IsCloakable;
+	TiberiumUnloadRefinery = NULL;
 	if (Class->IsAnimating) Set_Rate(Options.Normalize_Delay(3));
 
 	/*
@@ -1124,6 +1226,13 @@ UnitClass::UnitClass(UnitType classid, HousesType house) :
 	if (GameToPlay == GAME_INTERNET){
 		House->UnitTotals->Increment_Unit_Total((int)classid);
 	}
+
+#ifdef USE_RA_AI
+	//
+	// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+	//
+	House->Tracking_Add(this);
+#endif // USE_RA_AI
 }
 
 
@@ -1170,6 +1279,21 @@ void UnitClass::Active_Click_With(ActionType action, ObjectClass * object)
 
 
 void UnitClass::Active_Click_With(ActionType action, CELL cell) {TarComClass::Active_Click_With(action, cell);};
+
+
+void UnitClass::Player_Assign_Mission(MissionType mission, TARGET target, TARGET destination)
+{
+	Validate();
+	if (mission == MISSION_HARVEST) {
+		ArchiveTarget = TARGET_NONE;
+	} else if (mission == MISSION_ENTER) {
+		BuildingClass* building = As_Building(destination);
+		if (building != NULL && *building == STRUCT_REFINERY && building->In_Radio_Contact()) {
+			building->Transmit_Message(RADIO_OVER_OUT);
+		}
+	}
+	TarComClass::Player_Assign_Mission(mission, target, destination);
+}
 
 
 /***********************************************************************************************
@@ -1237,11 +1361,34 @@ void UnitClass::Enter_Idle_Mode(bool initial)
 				if (GameToPlay == GAME_NORMAL || House->IsHuman) {
 					order = MISSION_GUARD;
 				} else {
-					if (GameToPlay != GAME_NORMAL) {
+					//if (GameToPlay != GAME_NORMAL) {
+#ifndef USE_RA_AI
+						// Don't use MISSION_TIMED_HUNT since this can trigger the Blitz behavior
 						order = MISSION_TIMED_HUNT;
-					} else {
-						order = MISSION_HUNT;
-					}
+#else
+						//
+						// Added for RA AI in TD. ST - 7/26/2019 9:12AM
+						//
+						// This applies only to non-human houses in a non-normal game type
+						//
+						order = MISSION_GUARD;
+
+						if (Mission == MISSION_GUARD || Mission == MISSION_GUARD_AREA) {
+							return;
+						}
+
+						if (!Team) {
+							if (House->IQ >= Rule.IQGuardArea) {
+								if (Is_Weapon_Equipped()) {
+									order = MISSION_GUARD_AREA;
+								}
+							}
+						}
+
+#endif
+					//} else {
+					//	order = MISSION_HUNT;
+					//}
 				}
 			}
 		}
@@ -1355,7 +1502,7 @@ bool UnitClass::Unload_Hovercraft_Process(void)
 							u->Path[1] = FACING_NONE;
 							u->Set_Speed(0x80);
 							u->IsUnloading = true;
-
+							u->Look(false);
 						} else {
 
 							/*
@@ -1425,12 +1572,14 @@ bool UnitClass::Goto_Clear_Spot(void)
 {
 	Validate();
 	Mark(MARK_UP);
-	if (!Target_Legal(NavCom) && BuildingTypeClass::As_Reference(STRUCT_CONST).Legal_Placement(Coord_Cell(Coord))) {
+	if (!Target_Legal(NavCom) && BuildingTypeClass::As_Reference(STRUCT_CONST).Legal_Placement(Coord_Cell(Adjacent_Cell(Center_Coord(), FACING_NW)))) {
 		Mark(MARK_DOWN);
 		return(true);
 	}
 
 	if (!Target_Legal(NavCom)) {
+		
+#ifndef USE_RA_AI
 		/*
 		**	This scan table is skewed to north scanning only. This should
 		**	probably be converted to a more flexible method.
@@ -1463,6 +1612,66 @@ bool UnitClass::Goto_Clear_Spot(void)
 				break;
 			}
 		}
+
+#else //USE_RA_AI
+
+		//
+		// Pulled in the extra offsets from RA, and started at a random position in the array. ST - 7/26/2019 2:07PM
+		//
+		static int _offset_count = 36;
+		static int _offsets[] = {
+			-MAP_CELL_W*1,
+			-MAP_CELL_W*2,
+			-(MAP_CELL_W*2)+1,
+			-(MAP_CELL_W*2)-1,
+			-MAP_CELL_W*3,
+			-(MAP_CELL_W*3)+1,
+			-(MAP_CELL_W*3)-1,
+			-(MAP_CELL_W*3)+2,
+			-(MAP_CELL_W*3)-2,
+			-MAP_CELL_W*4,
+			-(MAP_CELL_W*4)+1,
+			-(MAP_CELL_W*4)-1,
+			-(MAP_CELL_W*4)+2,
+			-(MAP_CELL_W*4)-2,
+//BG: Added south scanning
+			MAP_CELL_W*1,
+			MAP_CELL_W*2,
+			(MAP_CELL_W*2)+1,
+			(MAP_CELL_W*2)-1,
+			MAP_CELL_W*3,
+			(MAP_CELL_W*3)+1,
+			(MAP_CELL_W*3)-1,
+			(MAP_CELL_W*3)+2,
+			(MAP_CELL_W*3)-2,
+			MAP_CELL_W*4,
+			(MAP_CELL_W*4)+1,
+			(MAP_CELL_W*4)-1,
+			(MAP_CELL_W*4)+2,
+			(MAP_CELL_W*4)-2,
+
+//BG: Added some token east/west scanning
+			-1,-2,-3,-4,
+
+			 1, 2, 3, 4,
+			0
+		};
+
+		int offset_index = Random_Pick(0, _offset_count);
+
+		for (int i=0 ; i<_offset_count ; i++) {
+			CELL	cell = Coord_Cell(Coord) + _offsets[offset_index++];
+			if (offset_index >= _offset_count || _offsets[offset_index] == 0) {
+				offset_index = 0;
+			}
+
+			if (BuildingTypeClass::As_Reference(STRUCT_CONST).Legal_Placement(cell)) {
+				Assign_Destination(::As_Target(cell));
+				break;
+			}
+		}
+
+#endif //USE_RA_AI
 	}
 	Mark(MARK_DOWN);
 
@@ -1550,7 +1759,7 @@ bool UnitClass::Try_To_Deploy(void)
 					** presumably 0 at this point).
 					*/
 					Stun();
-					delete this;
+					Delete_This();
 					return(true);
 				} else {
 
@@ -1616,7 +1825,7 @@ void UnitClass::Per_Cell_Process(bool center)
 						return;
 
 					default:
-						Scatter(true);
+						Scatter(0, true);
 						break;
 				}
 			}
@@ -1627,9 +1836,22 @@ void UnitClass::Per_Cell_Process(bool center)
 	**	When breaking away from a transport object or building, possibly
 	**	scatter or otherwise begin normal unit operations.
 	*/
-	if (IsTethered && center && Mission != MISSION_ENTER) {
+	if (IsTethered && center &&
+		(Mission != MISSION_ENTER || (As_Techno(NavCom) != NULL && Contact_With_Whom() != As_Techno(NavCom))) &&
+		Mission != MISSION_UNLOAD) {
+		/*
+		**	Special hack check to make sure that even though it has moved one
+		**	cell, if it is still on the building (e.g., service depot), have
+		**	it scatter again.
+		*/
+		if (Map[cell].Cell_Building() != NULL && !Target_Legal(NavCom)) {
+			Scatter(0, true, true);
+		} else {
+			TechnoClass * contact = Contact_With_Whom();
 		if (Transmit_Message(RADIO_UNLOADED) == RADIO_RUN_AWAY) {
-			if (!Target_Legal(NavCom)) {
+				if (*this == UNIT_HARVESTER && contact && contact->What_Am_I() == RTTI_BUILDING && *((BuildingClass*)contact) != STRUCT_REPAIR) {
+					Assign_Mission(MISSION_HARVEST);
+				} else if (!Target_Legal(NavCom)) {
 				Scatter(0, true);
 			}
 		} else {
@@ -1646,6 +1868,7 @@ void UnitClass::Per_Cell_Process(bool center)
 					*/
 					if (!Target_Legal(NavCom)) {
 						Scatter(0, true);
+						}
 					}
 				}
 			}
@@ -1727,7 +1950,7 @@ void UnitClass::Per_Cell_Process(bool center)
 			} else {
 				Mark(MARK_DOWN);
 				Stun();
-				delete this;
+				Delete_This();
 				return;
 			}
 		}
@@ -1791,7 +2014,7 @@ void UnitClass::Per_Cell_Process(bool center)
 	*/
 	if (center && Flagged == HOUSE_NONE) {
 
-		if (Map[cell].IsFlagged && Map[cell].Owner != House->Class->House) {
+		if (Map[cell].IsFlagged && !House->Is_Ally(Map[cell].Owner)) {
 			HouseClass::As_Pointer(Map[cell].Owner)->Flag_Attach(this);
 		}
 	}
@@ -1808,7 +2031,7 @@ void UnitClass::Per_Cell_Process(bool center)
 		**	attack the unit.
 		*/
 		if (!IsOwnedByPlayer && Flagged == PlayerPtr->Class->House) {
-			Map.Sight_From(Coord_Cell(Coord), Class->SightRange, true);
+			Map.Sight_From(House, Coord_Cell(Coord), Class->SightRange, true);		// Passed our house into Map.Sight_From since it now needs to know who it is performing the action on behalf of. ST - 3/28/2019 2:55PM
 		}
 
 		/*
@@ -1824,6 +2047,7 @@ void UnitClass::Per_Cell_Process(bool center)
 
 	TarComClass::Per_Cell_Process(center);
 }
+
 
 
 /***********************************************************************************************
@@ -1854,6 +2078,8 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 	void const	*shapefile;		// Working shape file pointer.
 	int			facing = Facing_To_32(PrimaryFacing.Current());
 	int			tfacing = Facing_To_32(SecondaryFacing.Current());
+	int			shapestart;
+	int			xx, yy;
 
 	/*
 	**	Verify the legality of the unit class.
@@ -1865,7 +2091,8 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 	**	If drawing of this unit is not explicitly prohibited, then proceed
 	**	with the render process.
 	*/
-	if (Visual_Character() != VISUAL_HIDDEN) {
+	const bool is_hidden = (Visual_Character() == VISUAL_HIDDEN) && (window != WINDOW_VIRTUAL);
+	if (!is_hidden) {
 
 		/*
 		**	For eight facing units, adjust the facing number accordingly.
@@ -1875,25 +2102,15 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 		}
 
 		/*
-		**	Some units have only four facings, but are equipped with a turret
-		**	that has 32 facings.
-		*/
-		if (Class->IsChunkyShape) {
-
-			/*
-			**	Special wake drawing occurs here.
+		**	Calculations for special wake drawing.
 			*/
-			if (*this == UNIT_GUNBOAT) {
-				int	shapestart;
-				int	xx,yy;
-
 				xx = x;
 				yy = y;
 				switch (Dir_Facing(PrimaryFacing.Current())) {
 					case FACING_NE:
 					case FACING_E:
 					case FACING_SE:
-						shapenum = UnitClass::BodyShape[tfacing]+96;
+				shapenum = UnitClass::BodyShape[tfacing] + 96;
 						shapestart = 0;
 						//xx -= 4;
 						break;
@@ -1906,7 +2123,21 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 						break;
 				}
 
-				CC_Draw_Shape(UnitTypeClass::WakeShapes, shapestart + (Fetch_Stage() % 6), xx-1, yy+3, window, SHAPE_CENTER|SHAPE_WIN_REL);
+		/*
+		**	Some units have only four facings, but are equipped with a turret
+		**	that has 32 facings.
+		*/
+		if (Class->IsChunkyShape) {
+
+			/*
+			**	Special wake drawing occurs here for non-virtual rendering
+			*/
+			if (*this == UNIT_GUNBOAT) {
+
+				if (window != WINDOW_VIRTUAL) {
+					//Added this and wake name parameters. ST - 8/20/2019 10:54AM
+					CC_Draw_Shape(this, "WAKE", UnitTypeClass::WakeShapes, shapestart + (Fetch_Stage() % 6), xx-1, yy+3, window, SHAPE_CENTER|SHAPE_WIN_REL);
+				}
 
 				if (Health_Ratio() < 0x0080) shapenum += 32;
 				if (Health_Ratio() < 0x0040) shapenum += 32;
@@ -1938,9 +2169,10 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 				}
 				if (Class->IsPieceOfEight) {
 					shapenum = 0;
+					int numshapes = (IsDriving || (*this == UNIT_TREX) || (*this == UNIT_RAPT)) ? 8 : 12;
 					if (facing)    shapenum = UnitClass::BodyShape[24+facing];
-					if (IsDriving) shapenum = Fetch_Stage() + 16 + shapenum*8;
-					if (IsFiring)  shapenum = Fetch_Stage() + 80 + shapenum*( ((*this == UNIT_TREX) || (*this == UNIT_RAPT)) ? 8 : 12);
+					if (IsDriving) shapenum = (Fetch_Stage()%numshapes) + 16 + (shapenum*numshapes);
+					else if (IsFiring)  shapenum = (Fetch_Stage()%numshapes) + 80 + (shapenum*numshapes);
 				} else {
 
 					/*
@@ -1975,6 +2207,14 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 //	Mono_Printf("Display hover %p %d.\n", shapefile, shapenum);
 //}
 		Techno_Draw_Object(shapefile, shapenum, x, y, window);
+
+		/*
+		**	Special wake drawing occurs here for virtual rendering
+		*/
+		if (Class->IsChunkyShape && (*this == UNIT_GUNBOAT) && (window == WINDOW_VIRTUAL)) {
+			//Added this and wake name parameters. ST - 8/20/2019 10:54AM
+			CC_Draw_Shape(this, "WAKE", UnitTypeClass::WakeShapes, shapestart + (Fetch_Stage() % 6), xx-1, yy+3, window, SHAPE_CENTER|SHAPE_WIN_REL);
+		}
 
 		/*
 		**	If there is a rotating radar dish, draw it now.
@@ -2042,7 +2282,9 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 				int x1,y1;
 
 				if (Map.Coord_To_Pixel(Coord_Add(Coord_Add(Coord, 0xFF80FF80L), StoppingCoordAbs[counter++]), x1, y1)) {
-					u->Draw_It(x1, y1, WINDOW_TACTICAL);
+					// Pass the window through, so that the virtual window will also work. ST - 6/18/2019 12:00PM
+					//u->Draw_It(x1, y1, WINDOW_TACTICAL);
+					u->Draw_It(x1, y1, window);
 				}
 				if (!u->Next) break;
 				u = (TechnoClass *)u->Next;
@@ -2054,7 +2296,10 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
 	**	If this unit is carrying the flag, then draw that on top of everything else.
 	*/
 	if (Flagged != HOUSE_NONE) {
-		CC_Draw_Shape(MixFileClass::Retrieve("FLAGFLY.SHP"), Frame % 14, x, y, window, SHAPE_CENTER|SHAPE_FADING|SHAPE_GHOST, HouseClass::As_Pointer(Flagged)->Remap_Table(false, false), Map.UnitShadow);
+		shapefile = MixFileClass::Retrieve("FLAGFLY.SHP");
+		int flag_x = x + (ICON_PIXEL_W / 2) - 2;
+		int flag_y = y + (3 * ICON_PIXEL_H / 4) - Get_Build_Frame_Height(shapefile);
+		CC_Draw_Shape(this, "FLAGFLY", shapefile, Frame % 14, flag_x, flag_y, window, SHAPE_CENTER|SHAPE_FADING|SHAPE_GHOST, HouseClass::As_Pointer(Flagged)->Remap_Table(false, false), Map.UnitShadow, Flagged);
 	}
 
 	TarComClass::Draw_It(x, y, window);
@@ -2071,33 +2316,34 @@ void UnitClass::Draw_It(int x, int y, WindowNumberType window)
  *                                                                                             *
  * INPUT:   none                                                                               *
  *                                                                                             *
- * OUTPUT:  bool; Is it located directly over a Tiberium patch?                                *
+ * OUTPUT:  int; Amount of Tiberium at this location.                                          *
  *                                                                                             *
  * WARNINGS:   none                                                                            *
  *                                                                                             *
  * HISTORY:                                                                                    *
  *   07/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool UnitClass::Tiberium_Check(CELL &center, int x, int y)
+int UnitClass::Tiberium_Check(CELL &center, int x, int y)
 {
 	Validate();
 	/*
 	**	If the specified offset from the origin will cause it
 	**	to spill past the map edge, then abort this cell check.
 	*/
-	if (Cell_X(center)+x < Map.MapCellX) return(false);
-	if (Cell_X(center)+x >= Map.MapCellX+Map.MapCellWidth) return(false);
-	if (Cell_Y(center)+y < Map.MapCellY) return(false);
-	if (Cell_Y(center)+y >= Map.MapCellY+Map.MapCellHeight) return(false);
+	if (Cell_X(center)+x < Map.MapCellX) return(0);
+	if (Cell_X(center)+x >= Map.MapCellX+Map.MapCellWidth) return(0);
+	if (Cell_Y(center)+y < Map.MapCellY) return(0);
+	if (Cell_Y(center)+y >= Map.MapCellY+Map.MapCellHeight) return(0);
 
 	center = XY_Cell(Cell_X(center)+x, Cell_Y(center)+y);
 
-	if ((GameToPlay != GAME_NORMAL || (!IsOwnedByPlayer || Map[center].IsVisible))) {
+	//using function for IsVisible so we have different results for different players - JAS 2019/09/30
+	if ((GameToPlay != GAME_NORMAL || (!IsOwnedByPlayer || Map[center].Is_Visible(PlayerPtr)))) {
 		if (!Map[center].Cell_Techno() && Map[center].Land_Type() == LAND_TIBERIUM) {
-			return(true);
+			return(Map[center].OverlayData+1);
 		}
 	}
-	return(false);
+	return(0);
 }
 
 
@@ -2113,38 +2359,90 @@ bool UnitClass::Goto_Tiberium(void)
 			/*
 			**	Perform a ring search outward from the center.
 			*/
-			for (int radius = 1; radius < 32; radius++) {
-				for (int x = -radius; x <= radius; x++) {
+			for (int radius = 1; radius < 64; radius++) {
 					CELL cell = center;
-					if (Tiberium_Check(cell, x, -radius)) {
-						Assign_Destination(::As_Target(cell));
-						return(false);
+				CELL bestcell = 0;
+				int tiberium = 0;
+				int besttiberium = 0;
+				for (int x = -radius; x <= radius; x++) {
+
+					/*
+					**	Randomize the corners.
+					*/
+					int corner[2];
+					int corners[4][2] = {
+						{x, -radius},
+						{x, +radius},
+						{-radius, x},
+						{+radius, x}
+					};
+					for (int i = 0; i < 3; i++) {
+						int j = i + rand() / (RAND_MAX / (4 - i) + 1);
+						memcpy(&corner, &corners[j], sizeof(corner));
+						memcpy(&corners[j], &corners[i], sizeof(corner));
+						memcpy(&corners[i], corner, sizeof(corner));
 					}
 
 					cell = center;
-					if (Tiberium_Check(cell, x, +radius)) {
-						Assign_Destination(::As_Target(cell));
-						return(false);
+					tiberium = Tiberium_Check(cell, corners[0][0], corners[0][1]);
+					if (tiberium > besttiberium) {
+						bestcell = cell;
+						besttiberium = tiberium;
 					}
 
 					cell = center;
-					if (Tiberium_Check(cell, -radius, x)) {
-						Assign_Destination(::As_Target(cell));
-						return(false);
+					tiberium = Tiberium_Check(cell, corners[1][0], corners[1][1]);
+					if (tiberium > besttiberium) {
+						bestcell = cell;
+						besttiberium = tiberium;
 					}
 
+					cell = center;
+					tiberium = Tiberium_Check(cell, corners[2][0], corners[2][1]);
+					if (tiberium > besttiberium) {
+						bestcell = cell;
+						besttiberium = tiberium;
+					}
 
 					cell = center;
-					if (Tiberium_Check(cell, +radius, x)) {
-						Assign_Destination(::As_Target(cell));
-						return(false);
+					tiberium = Tiberium_Check(cell, corners[3][0], corners[3][1]);
+					if (tiberium > besttiberium) {
+						bestcell = cell;
+						besttiberium = tiberium;
 					}
 				}
+				if (bestcell) {
+					Assign_Destination(::As_Target(bestcell));
+						return(false);
+					}
 			}
 		}
 	}
 
 	return(false);
+}
+
+
+BuildingClass* UnitClass::Find_Best_Refinery(void) const
+{
+	/*
+	**	Remember our last refinery and prefer that one, if still available and valid.
+	*/
+	if (TiberiumUnloadRefinery != NULL) {
+		if (TiberiumUnloadRefinery->House == House &&
+			!TiberiumUnloadRefinery->IsInLimbo &&
+			TiberiumUnloadRefinery->Mission != MISSION_DECONSTRUCTION &&
+			*TiberiumUnloadRefinery == STRUCT_REFINERY) {
+			return TiberiumUnloadRefinery;
+		} else {
+			TiberiumUnloadRefinery = NULL;
+		}
+	}
+
+	/*
+	**	Find nearby refinery and head to it?
+	*/
+	return Find_Docking_Bay(STRUCT_REFINERY, false);
 }
 
 
@@ -2170,9 +2468,9 @@ bool UnitClass::Harvesting(void)
 	CellClass * ptr = &Map[cell];
 
 	/*
-	**	Keep waiting if still heading toward a spot to harvest.
+	**	Keep waiting if still heading toward a spot to harvest or the harvest timer hasn't expired yet.
 	*/
-	if (Target_Legal(NavCom)) return(true);
+	if (Target_Legal(NavCom) || !HarvestTimer.Expired() || IsDriving || IsRotating) return(true);
 
 	if (Tiberium_Load() < 0x0100 && ptr->Land_Type() == LAND_TIBERIUM) {
 
@@ -2187,6 +2485,8 @@ bool UnitClass::Harvesting(void)
 		Tiberium += reducer;
 		Set_Stage(0);
 		Set_Rate(2);
+
+		HarvestTimer = TICKS_PER_SECOND;
 
 	} else {
 
@@ -2298,6 +2598,9 @@ int UnitClass::Mission_Unload(void)
 								Attach(passenger);
 								Status = CLOSING_DOOR;
 							}
+							else {
+								passenger->Look(false);
+							}
 						}
 					} else {
 						Status = CLOSING_DOOR;
@@ -2331,12 +2634,33 @@ int UnitClass::Mission_Unload(void)
 						if (IsDeploying) {
 							Status = 2;
 						} else {
+							/*
+							** Functionality from Red Alert for AI. ST - 7/25/2019 3:09PM
+							*/			  
+#ifndef USE_RA_AI
 							Assign_Mission(MISSION_GUARD);
+#else //USE_RA_AI
+							if (!House->IsHuman && GameToPlay != GAME_NORMAL) {
+								Assign_Mission(MISSION_HUNT);
+						} else {
+							Assign_Mission(MISSION_GUARD);
+							}
+#endif //USE_RA_AI
 						}
 					}
 					break;
 
 				case 2:
+#ifdef USE_RA_AI
+					/*
+					** Functionality from Red Alert for AI. ST - 7/25/2019 3:09PM
+					*/			  
+					if (GameToPlay != GAME_NORMAL) {
+						if (!IsDeploying) {
+							Assign_Mission(MISSION_GUARD);
+						}
+					}
+#endif // USE_RA_AI
 					break;
 			}
 			return(1);
@@ -2407,11 +2731,19 @@ int UnitClass::Mission_Harvest(void)
 		*/
 		case LOOKING:
 			IsHarvesting = false;
-			if (Goto_Tiberium()) {
+			/*
+			**	Slightly hacky; if TarCom is set then skip to finding home state.
+			*/
+			if (Target_Legal(TarCom)) {
+				Assign_Target(TARGET_NONE);
+				Status = FINDHOME;
+				return(1);
+			} else if (Goto_Tiberium()) {
 				IsHarvesting = true;
 				Set_Rate(2);
 				Set_Stage(0);
 				Status = HARVESTING;
+				ArchiveTarget = ::As_Target(Coord_Cell(Coord));
 				return(1);
 			} else {
 
@@ -2421,8 +2753,19 @@ int UnitClass::Mission_Harvest(void)
 				**	searching for Tiberium.
 				*/
 				if (!Target_Legal(NavCom)) {
+
+					/*
+					**	If the archive target is legal, then head there since it is presumed
+					**	that the archive target points to the last place it harvested at. This might
+					**	solve the case where the harvester gets stuck and can't find Tiberium just because
+					**	it is greater than 32 squares away.
+					*/
+					if (Target_Legal(ArchiveTarget)) {
+						Assign_Destination(ArchiveTarget);
+					} else {
 					Status = GOINGTOIDLE;
 					return(TICKS_PER_SECOND*15);
+					}
 				}
 			}
 			break;
@@ -2435,7 +2778,6 @@ int UnitClass::Mission_Harvest(void)
 				IsHarvesting = false;
 				if (Tiberium_Load() == 0x0100) {
 					Status = FINDHOME;
-				  	ArchiveTarget = ::As_Target(Coord_Cell(Coord));
 				} else {
 					if (!Goto_Tiberium() && !Target_Legal(NavCom))	{
 					  	ArchiveTarget = TARGET_NONE;
@@ -2446,6 +2788,8 @@ int UnitClass::Mission_Harvest(void)
 					}
 				}
 				return(1);
+			} else if (!Target_Legal(NavCom) && ArchiveTarget == TARGET_NONE) {
+				ArchiveTarget = ::As_Target(Coord_Cell(Coord));
 			}
 			break;
 
@@ -2456,9 +2800,9 @@ int UnitClass::Mission_Harvest(void)
 			if (!Target_Legal(NavCom)) {
 
 				/*
-				**	Find nearby refinery and head to it?
+				**	Find best refinery.
 				*/
-				BuildingClass * nearest = Find_Docking_Bay(STRUCT_REFINERY, false);
+				BuildingClass * nearest = Find_Best_Refinery();
 
 				/*
 				**	Since the refinery said it was ok to load, establish radio
@@ -2468,7 +2812,7 @@ int UnitClass::Mission_Harvest(void)
 					Status = HEADINGHOME;
 				} else {
 					ScenarioInit++;
-					nearest = Find_Docking_Bay(STRUCT_REFINERY, false);
+					nearest = Find_Best_Refinery();
 					ScenarioInit--;
 					if (nearest) {
 						Assign_Destination(::As_Target(nearest->Nearby_Location(this)));
@@ -2565,6 +2909,28 @@ int UnitClass::Mission_Hunt(void)
 }
 
 
+int UnitClass::Mission_Enter(void)
+{
+	Validate();
+	if (Class->IsToHarvest) {
+		TechnoClass * contact = Contact_With_Whom();
+		if (contact == NULL) {
+			contact = As_Techno(ArchiveTarget);
+		}
+		if (contact == NULL) {
+			contact = As_Techno(NavCom);
+		}
+		if (contact != NULL &&
+			contact->What_Am_I() == RTTI_BUILDING &&
+			*((BuildingClass*)contact) == STRUCT_REFINERY) {
+			TiberiumUnloadRefinery = (BuildingClass*)contact;
+		}
+	}
+
+	return(TarComClass::Mission_Enter());
+}
+
+
 /***********************************************************************************************
  * UnitClass::Look -- Perform map revelation from a unit's position.                           *
  *                                                                                             *
@@ -2589,11 +2955,12 @@ int UnitClass::Mission_Hunt(void)
 void UnitClass::Look(bool incremental)
 {
 	Validate();
-	if (!IsInLimbo && IsOwnedByPlayer) {
+	//if (!IsInLimbo && IsOwnedByPlayer) {				// Changed for mapping of multiple players
+	if (!IsInLimbo && House && (House->IsHuman || GameToPlay != GAME_NORMAL)) {
 		int sight = Class->SightRange;
 
 		if (sight) {
-			Map.Sight_From(Coord_Cell(Coord), sight, (*this == UNIT_GUNBOAT) ? false : incremental);
+			Map.Sight_From(House, Coord_Cell(Coord), sight, (*this == UNIT_GUNBOAT) ? false : incremental);		// Passed our house into Map.Sight_From since it now needs to know who it is performing the action on behalf of. ST - 3/28/2019 2:55PM
 		}
 	}
 }
@@ -2631,10 +2998,10 @@ short const * UnitClass::Overlap_List(void) const
 	}
 
 	size = ICON_PIXEL_W;
-	if (IsSelected || IsFiring) {
+	if (Is_Selected_By_Player() || IsFiring) {
 		size += 24;
 	}
-	if (IsSelected || Class->IsGigundo || IsAnimAttached) {
+	if (Is_Selected_By_Player() || Class->IsGigundo || IsAnimAttached || Flagged != HOUSE_NONE) {
 		size = ICON_PIXEL_W*2;
 	}
 	return(Coord_Spillage_List(Coord, size)+1);
@@ -3052,11 +3419,15 @@ COORDINATE UnitClass::Target_Coord(void) const
  * HISTORY:                                                                                    *
  *   09/25/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-void UnitClass::Scatter(COORDINATE threat, bool forced)
+void UnitClass::Scatter(COORDINATE threat, bool forced, bool nokidding)
 {
 	Validate();
 	if (*this != UNIT_GUNBOAT && *this != UNIT_HOVER) {
-		if ((!Target_Legal(TarCom) && !Target_Legal(NavCom)) || forced || Random_Pick(1, 4) == 1) {
+		if (PrimaryFacing.Is_Rotating()) return;
+		if (Target_Legal(NavCom) && !nokidding) return;
+		if (threat == 0) {
+			Assign_Destination(::As_Target(Map.Nearby_Location(Coord_Cell(Coord))));
+		} else if (((!Target_Legal(TarCom) && !Target_Legal(NavCom)) || forced || nokidding || Random_Pick(1, 4) == 1)) {
 			FacingType	toface;
 			FacingType	newface;
 			CELL			newcell;
@@ -3186,7 +3557,13 @@ bool UnitClass::Limbo(void)
 	if (!IsInLimbo) {
 		Stop_Driver();
 	}
-	return(TarComClass::Limbo());
+	if (TarComClass::Limbo()) {
+		if (Flagged != HOUSE_NONE) {
+			HouseClass::As_Pointer(Flagged)->Flag_Attach(Coord_Cell(Coord));
+		}
+		return(true);
+	}
+	return(false);
 }
 
 
@@ -3345,7 +3722,7 @@ ActionType UnitClass::What_Action(ObjectClass * object) const
 		} else {
 			((ObjectClass &)(*this)).Mark(MARK_UP);
 			if (!BuildingTypeClass::As_Reference(STRUCT_CONST).Legal_Placement(Coord_Cell(Adjacent_Cell(Center_Coord(), FACING_NW)))) {
-				action = ACTION_NONE;
+				action = ACTION_NO_DEPLOY;
 			}
 			((ObjectClass &)(*this)).Mark(MARK_DOWN);
 		}
@@ -3354,16 +3731,14 @@ ActionType UnitClass::What_Action(ObjectClass * object) const
 	/*
 	**	Special return to friendly refinery action.
 	*/
-	if (IsOwnedByPlayer && object->Is_Techno() && ((TechnoClass const *)object)->House->Is_Ally(this)) {
-		if (object->What_Am_I() == RTTI_BUILDING && ((UnitClass *)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)object) == RADIO_ROGER) {
+	if (Is_Owned_By_Player() && House->Class->House == object->Owner() && object->What_Am_I() == RTTI_BUILDING && ((UnitClass *)this)->Transmit_Message(RADIO_CAN_LOAD, (TechnoClass*)object) == RADIO_ROGER) {
 			action = ACTION_ENTER;
-		}
 	}
 
 	/*
 	**	Special return to friendly repair factory action.
 	*/
-	if (IsOwnedByPlayer && action == ACTION_SELECT && object->What_Am_I() == RTTI_BUILDING) {
+	if (Is_Owned_By_Player() && House->Class->House == object->Owner() && action == ACTION_SELECT && object->What_Am_I() == RTTI_BUILDING) {
 		BuildingClass * building = (BuildingClass *)object;
 		if (building->Class->Type == STRUCT_REPAIR && !building->In_Radio_Contact() && !building->Is_Something_Attached()) {
 			action = ACTION_MOVE;
@@ -3449,6 +3824,7 @@ void UnitClass::Read_INI(char *buffer)
 
 			if (classid != UNIT_NONE) {
 
+				if (HouseClass::As_Pointer(inhouse) != NULL) {
 				unit = new UnitClass(classid, inhouse);
 				if (unit) {
 
@@ -3493,6 +3869,7 @@ void UnitClass::Read_INI(char *buffer)
 						**	condition. Delete the unit.
 						*/
 						delete unit;
+						}
 					}
 				}
 			}
@@ -3650,6 +4027,19 @@ int UnitClass::Mission_Guard(void)
 		Assign_Mission(MISSION_HARVEST);
 		return(TICKS_PER_SECOND);
 	}
+
+#ifdef USE_RA_AI
+	/*
+	** Copied functionality from RA for AI. ST - 7/25/2019 3:11PM
+	*/
+	if (GameToPlay != GAME_NORMAL) {
+		if (*this == UNIT_MCV && House->IsBaseBuilding && House->IsHuman == false) {
+			Assign_Mission(MISSION_UNLOAD);
+			return(TICKS_PER_SECOND + Random_Pick(0, 2));
+		}
+	}
+#endif // USE_RA_AI
+
 	return(TarComClass::Mission_Guard());
 }
 

@@ -109,6 +109,10 @@
 #include "ccdde.h"
 #define SHOW_MONO		0
 
+// ST = 12/17/2018 5:44PM
+#ifndef TickCount
+extern TimerClass					TickCount;
+#endif
 
 #ifndef DEMO
 
@@ -700,34 +704,34 @@ bool Client_Remote_Connect(void)
  *                                                                         						  *
  * Any game running in Stealth mode won't show up on this dialog.										  *
  *                                                                         						  *
- *    ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿                     					  *
- *    ³                 Network Games                     ³                     					  *
- *    ³                                                   ³                     					  *
- *    ³              Your Name: ____________              ³                     					  *
- *    ³                  House: [GDI] [NOD]               ³                     					  *
- *    ³          Desired Color: [ ][ ][ ][ ]              ³                     					  *
- *    ³                                                   ³                     					  *
- *    ³            Games                 Players          ³                     					  *
- *    ³ ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄ¿ ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄ¿ ³                     					  *
- *    ³ ³(Bill's Game         )³³ ³ Peter Parker GDI ³³ ³                     					  *
- *    ³ ³ Peter Parker's Game  ÃÄ´ ³ Mary Jane    GDI ÃÄ´ ³                     					  *
- *    ³ ³(Magnum PI's Game    )³ ³ ³ JJ Jameson   NOD ³ ³ ³                     					  *
- *    ³ ³                      ÃÄ´ ³                  ÃÄ´ ³                     					  *
- *    ³ ³                      ³³ ³                  ³³ ³                     					  *
- *    ³ ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÙ ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÙ ³                     					  *
- *    ³           Scenario: Big Long Description          ³                     					  *
- *    ³                Starting Credits: xxxx             ³                     					  *
- *    ³          Count: ---          Level: ---           ³                     					  *
- *    ³          Bases: ON          Crates: ON            ³                          					  *
- *    ³       Tiberium: ON      AI Players: ON            ³                           					  *
- *    ³                                                   ³                     					  *
- *    ³            [Join]  [Cancel]    [New]              ³                     					  *
- *    ³  ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿  ³                     					  *
- *    ³  ³                                             ³  ³                     					  *
- *    ³  ³                                             ³  ³                     					  *
- *    ³  ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ  ³                     					  *
- *    ³                  [Send Message]                   ³                     					  *
- *    ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ                     					  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿                     					  *
+ *    ï¿½                 Network Games                     ï¿½                     					  *
+ *    ï¿½                                                   ï¿½                     					  *
+ *    ï¿½              Your Name: ____________              ï¿½                     					  *
+ *    ï¿½                  House: [GDI] [NOD]               ï¿½                     					  *
+ *    ï¿½          Desired Color: [ ][ ][ ][ ]              ï¿½                     					  *
+ *    ï¿½                                                   ï¿½                     					  *
+ *    ï¿½            Games                 Players          ï¿½                     					  *
+ *    ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿ ï¿½                     					  *
+ *    ï¿½ ï¿½(Bill's Game         )ï¿½ï¿½ ï¿½ Peter Parker GDI ï¿½ï¿½ ï¿½                     					  *
+ *    ï¿½ ï¿½ Peter Parker's Game  ï¿½Ä´ ï¿½ Mary Jane    GDI ï¿½Ä´ ï¿½                     					  *
+ *    ï¿½ ï¿½(Magnum PI's Game    )ï¿½ ï¿½ ï¿½ JJ Jameson   NOD ï¿½ ï¿½ ï¿½                     					  *
+ *    ï¿½ ï¿½                      ï¿½Ä´ ï¿½                  ï¿½Ä´ ï¿½                     					  *
+ *    ï¿½ ï¿½                      ï¿½ï¿½ ï¿½                  ï¿½ï¿½ ï¿½                     					  *
+ *    ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½                     					  *
+ *    ï¿½           Scenario: Big Long Description          ï¿½                     					  *
+ *    ï¿½                Starting Credits: xxxx             ï¿½                     					  *
+ *    ï¿½          Count: ---          Level: ---           ï¿½                     					  *
+ *    ï¿½          Bases: ON          Crates: ON            ï¿½                          					  *
+ *    ï¿½       Tiberium: ON      AI Players: ON            ï¿½                           					  *
+ *    ï¿½                                                   ï¿½                     					  *
+ *    ï¿½            [Join]  [Cancel]    [New]              ï¿½                     					  *
+ *    ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿  ï¿½                     					  *
+ *    ï¿½  ï¿½                                             ï¿½  ï¿½                     					  *
+ *    ï¿½  ï¿½                                             ï¿½  ï¿½                     					  *
+ *    ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½  ï¿½                     					  *
+ *    ï¿½                  [Send Message]                   ï¿½                     					  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                     					  *
  *                                                                         						  *
  * INPUT:                                                                  						  *
  *		none.																												  *
@@ -988,7 +992,7 @@ static int Net_Join_Dialog(void)
 	Send_Join_Queries (game_index, 1, 0);
 
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Set_Palette(Palette);
 
 	/*
@@ -1028,7 +1032,7 @@ static int Net_Join_Dialog(void)
 			*/
 			if (display >= REDRAW_BACKGROUND) {
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -1572,7 +1576,7 @@ static int Net_Join_Dialog(void)
 
 									/* Now delete the extra characters after the space (they musnt print) */
 									for ( int i=0 ; i< (COMPAT_MESSAGE_LENGTH-5) - actual_message_size; i++ ){
-										the_string[i + actual_message_size] = 0xff;
+										the_string[i + actual_message_size] = 0;	//0xff; ST - 12/18/2018 11:36AM
 									}
 								}else{
 									actual_message_size = COMPAT_MESSAGE_LENGTH - 5;
@@ -1902,9 +1906,9 @@ static int Net_Join_Dialog(void)
 		a chance to get to the other system.  If he doesn't get our ACK, he'll
 		be waiting the whole time we load MIX files.
 		---------------------------------------------------------------------*/
-		i = MAX(Ipx.Global_Response_Time() * 2, 60);
+		i = MAX(Ipx.Global_Response_Time() * 2, (unsigned long)60);
 		starttime = TickCount.Time();
-		while (TickCount.Time() - starttime < i) {
+		while (TickCount.Time() - starttime < (unsigned)i) {
 			Ipx.Service();
 		}
 	}
@@ -1927,7 +1931,7 @@ static int Net_Join_Dialog(void)
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	return(rc);
@@ -2621,31 +2625,31 @@ CCDebugString ("C&C95 - Received the 'GO' packet\n");
  * This dialog shows a list of who's requesting to join this game, and lets						  *
  * the game initiator selectively approve each user.														  *
  *                                                                         						  *
- *    ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿                       						  *
- *    ³              New Network Game              ³                       						  *
- *    ³                                            ³                       						  *
- *    ³     Players               Scenario         ³   													  *
- *    ³ ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄ¿   ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÂÄ¿ ³ 														  *
- *    ³ ³ Boffo       ³³   ³ Hell's Kitchen   ³³ ³ 														  *
- *    ³ ³ Bozo        ÃÄ´   ³ Heaven's Gate    ÃÄ´ ³														  *
- *    ³ ³ Bonzo       ³ ³   ³      ...         ³ ³ ³														  *
- *    ³ ³             ÃÄ´   ³                  ÃÄ´ ³ 														  *
- *    ³ ³             ³³   ³                  ³³ ³ 														  *
- *    ³ ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÙ   ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÁÄÙ ³ 														  *
- *    ³     [Reject]             Count:--- ##      ³														  *
- *    ³                          Level:--- ##      ³                       						  *
- *    ³                                            ³                       						  *
- *    ³               Credits: _____               ³                             				  *
- *    ³       [  Bases   ]   [   Crates   ]        ³                          					  *
- *    ³       [ Tiberium ]   [ AI Players ]        ³                           					  *
- *    ³                                            ³                       						  *
- *    ³              [OK]    [Cancel]              ³                       						  *
- *    ³  ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿   ³                       						  *
- *    ³  ³                                     ³   ³                       						  *
- *    ³  ³                                     ³   ³                       						  *
- *    ³  ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ   ³                       						  *
- *    ³               [Send Message]               ³                       						  *
- *    ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ                       						  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿                       						  *
+ *    ï¿½              New Network Game              ï¿½                       						  *
+ *    ï¿½                                            ï¿½                       						  *
+ *    ï¿½     Players               Scenario         ï¿½   													  *
+ *    ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿ ï¿½ 														  *
+ *    ï¿½ ï¿½ Boffo       ï¿½ï¿½   ï¿½ Hell's Kitchen   ï¿½ï¿½ ï¿½ 														  *
+ *    ï¿½ ï¿½ Bozo        ï¿½Ä´   ï¿½ Heaven's Gate    ï¿½Ä´ ï¿½														  *
+ *    ï¿½ ï¿½ Bonzo       ï¿½ ï¿½   ï¿½      ...         ï¿½ ï¿½ ï¿½														  *
+ *    ï¿½ ï¿½             ï¿½Ä´   ï¿½                  ï¿½Ä´ ï¿½ 														  *
+ *    ï¿½ ï¿½             ï¿½ï¿½   ï¿½                  ï¿½ï¿½ ï¿½ 														  *
+ *    ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ 														  *
+ *    ï¿½     [Reject]             Count:--- ##      ï¿½														  *
+ *    ï¿½                          Level:--- ##      ï¿½                       						  *
+ *    ï¿½                                            ï¿½                       						  *
+ *    ï¿½               Credits: _____               ï¿½                             				  *
+ *    ï¿½       [  Bases   ]   [   Crates   ]        ï¿½                          					  *
+ *    ï¿½       [ Tiberium ]   [ AI Players ]        ï¿½                           					  *
+ *    ï¿½                                            ï¿½                       						  *
+ *    ï¿½              [OK]    [Cancel]              ï¿½                       						  *
+ *    ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿   ï¿½                       						  *
+ *    ï¿½  ï¿½                                     ï¿½   ï¿½                       						  *
+ *    ï¿½  ï¿½                                     ï¿½   ï¿½                       						  *
+ *    ï¿½  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   ï¿½                       						  *
+ *    ï¿½               [Send Message]               ï¿½                       						  *
+ *    ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½                       						  *
  *                                                                         						  *
  * INPUT:                                                                  						  *
  *		none.																												  *
@@ -3020,8 +3024,9 @@ static int Net_New_Dialog(void)
 	Init random-number generator, & create a seed to be used for all random
 	numbers from here on out
 	........................................................................*/
-	randomize();
-	Seed = rand();
+	//ST - 12/18/2018 11:37AM
+	//randomize();
+	//Seed = rand();
 
 	/*........................................................................
 	Init the message display system
@@ -3042,7 +3047,7 @@ static int Net_New_Dialog(void)
 	playerlist.Add_Item(item, MPlayerTColors[MPlayerColorIdx]);
 
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Set_Palette(Palette);
 	while (Get_Mouse_State() > 0) Show_Mouse();
 
@@ -3094,7 +3099,7 @@ static int Net_New_Dialog(void)
 				** Reload and draw the title page
 				*/
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -3372,7 +3377,7 @@ static int Net_New_Dialog(void)
 				an OK; force a wait longer than 1 second (to give all players
 				a chance to know about this new guy)
 				...............................................................*/
-				i = MAX(Ipx.Global_Response_Time() * 2, 60);
+				i = MAX(Ipx.Global_Response_Time() * 2, (unsigned long)60);
 				while (TickCount.Time() - ok_timer < i)
 					Ipx.Service();
 
@@ -3537,7 +3542,7 @@ static int Net_New_Dialog(void)
 
 							/* Now delete the extra characters after the space (they musnt print) */
 							for ( int i=0 ; i< (COMPAT_MESSAGE_LENGTH-5) - actual_message_size; i++ ){
-								the_string[i + actual_message_size] = 0xff;
+								the_string[i + actual_message_size] = 0;	//0xff; ST - 12/18/2018 11:37AM
 							}
 						}else{
 							actual_message_size = COMPAT_MESSAGE_LENGTH - 5;
@@ -3670,7 +3675,7 @@ static int Net_New_Dialog(void)
 		- Divide global channel's response time by 8 (2 to convert to 1-way
 		  value, 4 more to convert from ticks to frames)
 		.....................................................................*/
-		MPlayerMaxAhead = MAX( (Ipx.Global_Response_Time() / 8), 2);
+		MPlayerMaxAhead = MAX( (Ipx.Global_Response_Time() / 8), (unsigned long)2);
 
 		/*.....................................................................
 		Send all players the NET_GO packet.  Wait until all ACK's have been
@@ -3754,7 +3759,7 @@ static int Net_New_Dialog(void)
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	return(rc);
@@ -3983,7 +3988,7 @@ unsigned long Compute_Name_CRC(char *name)
 	strcpy (buf, name);
 	strupr (buf);
 
-	for (i = 0; i < strlen(buf); i++) {
+	for (i = 0; i < (int)strlen(buf); i++) {
 		Add_CRC (&crc, (unsigned long)buf[i]);
 	}
 
@@ -4041,7 +4046,7 @@ void Net_Reconnect_Dialog(int reconn, int fresh, int oldest_index,
 		buf3 = Text_String(TXT_PRESS_ESC);
 
 		w = MAX(String_Pixel_Width(buf1),String_Pixel_Width(buf2));
-		w = MAX(String_Pixel_Width(buf3), w);
+		w = MAX(String_Pixel_Width(buf3), (unsigned)w);
 		w += (d_margin * 4);
 		h = (d_txt6_h * 3) + (d_margin * 6);
 		x = 160*factor - (w / 2);
@@ -4311,8 +4316,9 @@ static int Net_Fake_New_Dialog(void)
 	Init random-number generator, & create a seed to be used for all random
 	numbers from here on out
 	........................................................................*/
-	randomize();
-	Seed = rand();
+	//ST - 12/18/2018 11:37AM
+	//randomize();
+	//Seed = rand();
 
 	/*------------------------------------------------------------------------
 	Add myself to the list.  Note that since I'm not in the Players Vector,
@@ -4330,7 +4336,7 @@ static int Net_Fake_New_Dialog(void)
 
 	CCDebugString ("C&C95 - About to uncompress title page.\n");
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	CCDebugString ("C&C95 - About to set the palette.\n");
 	Set_Palette(Palette);
 	CCDebugString ("C&C95 - Palette was set OK.\n");
@@ -4386,7 +4392,7 @@ static int Net_Fake_New_Dialog(void)
 			if (display >= REDRAW_BACKGROUND) {
 
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -4502,7 +4508,7 @@ CCDebugString ("C&C95 - Join timer expired\n");
 					an OK; force a wait longer than 2 seconds (to give all players
 					a chance to know about this new guy)
 					...............................................................*/
-					i = MAX(Ipx.Global_Response_Time() * 2, 120);
+					i = MAX(Ipx.Global_Response_Time() * 2, (unsigned long)120);
 					while (TickCount.Time() - ok_timer < i)
 						Ipx.Service();
 
@@ -4609,7 +4615,7 @@ CCDebugString ("C&C95 - Exited process loop\n");
 		- Divide global channel's response time by 8 (2 to convert to 1-way
 		  value, 4 more to convert from ticks to frames)
 		.....................................................................*/
-		MPlayerMaxAhead = MAX( (Ipx.Global_Response_Time() / 8), 2);
+		MPlayerMaxAhead = MAX( (Ipx.Global_Response_Time() / 8), (unsigned long)2);
 
 		/*.....................................................................
 		Send all players the NET_GO packet.  Wait until all ACK's have been
@@ -4712,7 +4718,7 @@ CCDebugString ("C&C95 - Creating connection to the VSS\n");
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	if (rc){
@@ -4902,7 +4908,7 @@ static int Net_Fake_Join_Dialog(void)
 
 	CCDebugString ("C&C95 - About to uncompress title page.\n");
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	CCDebugString ("C&C95 - About to set the palette.\n");
 	Set_Palette(Palette);
 	CCDebugString ("C&C95 - Palette was set OK.\n");
@@ -4948,7 +4954,7 @@ static int Net_Fake_Join_Dialog(void)
 			*/
 			if (display >= REDRAW_BACKGROUND) {
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 
 				Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -5391,9 +5397,9 @@ CCDebugString ("C&C95 - Received 'GO' packet\n");
 		a chance to get to the other system.  If he doesn't get our ACK, he'll
 		be waiting the whole time we load MIX files.
 		---------------------------------------------------------------------*/
-		i = MAX(Ipx.Global_Response_Time() * 2, 120);
+		i = MAX(Ipx.Global_Response_Time() * 2, (unsigned long)120);
 		starttime = TickCount.Time();
-		while (TickCount.Time() - starttime < i) {
+		while (TickCount.Time() - starttime < (unsigned)i) {
 			Ipx.Service();
 		}
 	}
@@ -5416,7 +5422,7 @@ CCDebugString ("C&C95 - Received 'GO' packet\n");
 	------------------------------------------------------------------------*/
 	Hide_Mouse();
 	Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Show_Mouse();
 
 	if (rc != -1){

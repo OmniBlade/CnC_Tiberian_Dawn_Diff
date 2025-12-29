@@ -77,6 +77,11 @@
 
 #include	"function.h"
 
+/*
+** New sidebar for GlyphX multiplayer. ST - 3/26/2019 12:24PM
+*/
+#include "SidebarGlyphx.h"
+
 #define	FIXUP		0
 
 
@@ -131,12 +136,12 @@ int CellClass::Validate(void) const
 CellClass::CellClass(void)
 {
 	memset(this, 0, sizeof(CellClass));
-	Smudge	= SMUDGE_NONE;
-	Overlay	= OVERLAY_NONE;
-	Smudge	= SMUDGE_NONE;
-	TType		= TEMPLATE_NONE;
-	Owner		= HOUSE_NONE;
-	InfType	= HOUSE_NONE;
+	Overlay = OVERLAY_NONE;
+	Smudge = SMUDGE_NONE;
+	TType = TEMPLATE_NONE;
+	Owner = HOUSE_NONE;
+	InfType = HOUSE_NONE;
+	OverrideLand = LAND_COUNT;
 }
 
 
@@ -209,7 +214,7 @@ TechnoClass * CellClass::Cell_Techno(int x, int y) const
 
 	if (Cell_Occupier()) {
 		object = Cell_Occupier();
-		while (object) {
+		while (object && object->IsActive) {
 			if (object->Is_Techno()) {
 				COORDINATE		coord;		// Coordinate relative to cell corner.
 				long		dist;
@@ -246,7 +251,7 @@ ObjectClass * CellClass::Cell_Find_Object(RTTIType rtti) const
 	Validate();
 	ObjectClass * object = Cell_Occupier();
 
-	while (object) {
+	while (object && object->IsActive) {
 		if (object->What_Am_I() == rtti) {
 			return(object);
 		}
@@ -387,7 +392,9 @@ void CellClass::Redraw_Objects(bool forced)
 		if (Cell_Occupier()) {
 			ObjectClass * optr = Cell_Occupier();
 			while (optr) {
+				if (optr->IsActive) {
 				optr->Mark(MARK_CHANGE);
+				}
 				optr = optr->Next;
 			}
 		}
@@ -397,7 +404,11 @@ void CellClass::Redraw_Objects(bool forced)
 		*/
 		for (int index = 0; index < sizeof(Overlapper)/sizeof(Overlapper[0]); index++) {
 			if (Overlapper[index]) {
+				if (!Overlapper[index]->IsActive) {
+					Overlapper[index] = 0;
+				} else {
 				Overlapper[index]->Mark(MARK_CHANGE);
+				}
 			}
 		}
 	}
@@ -419,17 +430,19 @@ void CellClass::Redraw_Objects(bool forced)
  * HISTORY:                                                                                    *
  *   05/18/1994 JLB : Created.                                                                 *
  *=============================================================================================*/
-bool CellClass::Is_Generally_Clear(void) const
+bool CellClass::Is_Generally_Clear(bool ignore_cloaked) const
 {
 	Validate();
 	if (ScenarioInit) return(true);
 	if (Flag.Composite || IsFlagged || Cell_Occupier()) {
+		if (!ignore_cloaked || (Cell_Occupier() && Cell_Occupier()->Is_Techno() && ((TechnoClass *)Cell_Occupier())->Cloak != CLOAKED)) {
 		return(false);
+		}
 	}
 	if (Smudge != SMUDGE_NONE && SmudgeTypeClass::As_Reference(Smudge).IsBib && Owner != HOUSE_NONE) {
 		return(false);
 	}
-	if (Overlay != OVERLAY_NONE && OverlayTypeClass::As_Reference(Overlay).IsWall) {
+	if (Overlay != OVERLAY_NONE && (Overlay == OVERLAY_FLAG_SPOT || OverlayTypeClass::As_Reference(Overlay).IsWall)) {
 		return(false);
 	}
 
@@ -570,8 +583,23 @@ void CellClass::Occupy_Down(ObjectClass * object)
 	**	If being placed down on a visible square, then flag this
 	**	techno object as being revealed to the player.
 	*/
+	// Changes for GlyphX multiplayer. ST - 4/17/2019 3:02PM
+	//if (IsVisible || GameToPlay != GAME_NORMAL) {
+	//	object->Revealed(PlayerPtr);
+	//}
+	if (GameToPlay != GAME_GLYPHX_MULTIPLAYER) {
 	if (IsVisible || GameToPlay != GAME_NORMAL) {
 		object->Revealed(PlayerPtr);
+		}
+	} else {
+		
+		for (int i = 0; i < MPlayerCount; i++) {
+			HousesType house_type = MPlayerHouses[i];
+			if (Is_Visible(house_type)) {
+				HouseClass *house = HouseClass::As_Pointer(house_type);
+				object->Revealed(house);
+			}
+		}
 	}
 
 	/*
@@ -691,7 +719,8 @@ void CellClass::Overlap_Down(ObjectClass * object)
 	ObjectClass **ptr = 0;
 
 	if (!object) return;
-	for (int index = 0; index < sizeof(Overlapper)/sizeof(Overlapper[0]); index++) {
+	int index;
+	for (index = 0; index < sizeof(Overlapper)/sizeof(Overlapper[0]); index++) {
 		if (Overlapper[index] == object) return;
 		if (!Overlapper[index]) ptr = &Overlapper[index];
 	}
@@ -720,8 +749,27 @@ void CellClass::Overlap_Down(ObjectClass * object)
 	**	If being placed down on a visible square, then flag this
 	**	techno object as being revealed to the player.
 	*/
+	// Changes for GlyphX multiplayer. ST - 4/18/2019 9:50AM
+	//if (IsVisible) {
+	//	object->Revealed(PlayerPtr);
+	//}
+	if (GameToPlay != GAME_GLYPHX_MULTIPLAYER) {
 	if (IsVisible) {
 		object->Revealed(PlayerPtr);
+		}
+	} else {
+		
+		if (object->Is_Techno()) {
+			TechnoClass *tech = static_cast<TechnoClass*>(object);
+			object->Revealed(tech->House);
+		} else {
+		
+			for (int i = 0; i < MPlayerCount; i++) {
+				HousesType house_type = MPlayerHouses[i];
+				HouseClass *house = HouseClass::As_Pointer(house_type);
+				object->Revealed(house);
+			}
+		}	
 	}
 }
 
@@ -750,6 +798,8 @@ void CellClass::Overlap_Up(ObjectClass *object)
 			break;
 		}
 	}
+
+	//Map.Validate();
 }
 
 
@@ -796,6 +846,49 @@ InfantryClass * CellClass::Cell_Infantry(void) const
 	Validate();
 	return((InfantryClass*)Cell_Find_Object(RTTI_INFANTRY));
 }
+
+
+
+/***********************************************************************************************
+ * CellClass::Get_Template_Info -- Get some info about a template for external use             *
+ *                                                                                             *
+ *                                                                                             *
+ *                                                                                             *
+ *                                                                                             *
+ * INPUT:   Ref to info required                                                               *
+ *                                                                                             *
+ * OUTPUT:  True if image info available                                                       *
+ *                                                                                             *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   1/10/2019 5:57PM ST : Created.                                                            *
+ *=============================================================================================*/
+bool CellClass::Get_Template_Info(char *template_name, int &icon, void *&image_data)
+{
+	TemplateTypeClass const *ttype = NULL;
+	
+	if (TType != TEMPLATE_NONE) {
+		ttype = &TemplateTypeClass::As_Reference(TType);
+		icon = TIcon;
+	} else {
+		ttype = &TemplateTypeClass::As_Reference(TEMPLATE_CLEAR1);
+		icon = Clear_Icon();
+	}
+			  
+	if (ttype) {
+
+		strcpy(template_name, ttype->IniName);
+		image_data = (void*) ttype->ImageData;
+
+		return true;
+	}
+
+	return false;
+}
+
+
 
 
 /***********************************************************************************************
@@ -1044,14 +1137,6 @@ void CellClass::Draw_It(int x, int y, int draw_type) const
 				}
 	#endif
 			}
-
-			/*
-			**	Draw the flag if there is one located at this cell.
-			*/
-			if (IsFlagged) {
-				void const * remap = HouseClass::As_Pointer(Owner)->Remap_Table(false, false);
-				CC_Draw_Shape(MixFileClass::Retrieve("FLAGFLY.SHP"), Frame % 14, x+(ICON_PIXEL_W/2), y+(ICON_PIXEL_H/2), WINDOW_TACTICAL, SHAPE_CENTER|SHAPE_GHOST|SHAPE_FADING, remap, Map.UnitShadow);
-			}
 		}
 	}
 }
@@ -1114,13 +1199,13 @@ void CellClass::Concrete_Calc(void)
 	*/
 	index = 0;
 	for (int i = 0; i < (sizeof(_even)/sizeof(_even[0])); i++) {
-		CellClass & cellptr = Adjacent_Cell(*ptr++);
+		CellClass * cellptr = Adjacent_Cell(*ptr++);
 
 //		if ((cellptr->IsConcrete) ||
 //					cellptr->Concrete == C_UPDOWN_RIGHT ||
 //					cellptr->Concrete == C_UPDOWN_LEFT) {
 
-		if (cellptr.Overlay == OVERLAY_CONCRETE) {
+		if (cellptr && cellptr->Overlay == OVERLAY_CONCRETE) {
 			index |= (1<<i);
 		}
 	}
@@ -1301,10 +1386,19 @@ void CellClass::Wall_Update(void)
 	Validate();
 	static FacingType _offsets[5] = {FACING_N, FACING_E, FACING_S, FACING_W, FACING_NONE};
 
-	for (unsigned index = 0; index < (sizeof(_offsets)/sizeof(_offsets[0])); index++) {
-		CellClass & newcell = Adjacent_Cell(_offsets[index]);
+	if (Overlay == OVERLAY_NONE) {
+		return;
+	}
 
-		if (newcell.Overlay != OVERLAY_NONE && OverlayTypeClass::As_Reference(newcell.Overlay).IsWall) {
+	OverlayTypeClass const & wall = OverlayTypeClass::As_Reference(Overlay);
+	if (!wall.IsWall) {
+		return;
+	}
+
+	for (unsigned index = 0; index < (sizeof(_offsets)/sizeof(_offsets[0])); index++) {
+		CellClass * newcell = Adjacent_Cell(_offsets[index]);
+
+		if (newcell && newcell->Overlay != OVERLAY_NONE && OverlayTypeClass::As_Reference(newcell->Overlay).IsWall) {
 			int	icon = 0;
 
 			/*
@@ -1312,41 +1406,42 @@ void CellClass::Wall_Update(void)
 			**	cells.
 			*/
 			for (unsigned i = 0; i < 4; i++) {
-				if (newcell.Adjacent_Cell(_offsets[i]).Overlay == newcell.Overlay) {
+				CellClass * adjcell = newcell->Adjacent_Cell(_offsets[i]);
+				if (adjcell && adjcell->Overlay == newcell->Overlay) {
 					icon |= 1 << i;
 				}
 			}
-			newcell.OverlayData = (newcell.OverlayData & 0xFFF0) | icon;
-//			newcell.OverlayData = icon;
+			newcell->OverlayData = (newcell->OverlayData & 0xFFF0) | icon;
+//			newcell->OverlayData = icon;
 
 			/*
 			**	Handle special cases for the incomplete damaged wall sets. If a damage stage
 			**	is calculated, but there is no artwork for it, then consider the wall to be
 			**	completely destroyed.
 			*/
-			if (newcell.Overlay == OVERLAY_BRICK_WALL && newcell.OverlayData == 48) {
-				newcell.Overlay = OVERLAY_NONE;
-				newcell.OverlayData = 0;
-				ObjectClass::Detach_This_From_All(::As_Target(newcell.Cell_Number()), true);
+			if (newcell->Overlay == OVERLAY_BRICK_WALL && newcell->OverlayData == 48) {
+				newcell->Overlay = OVERLAY_NONE;
+				newcell->OverlayData = 0;
+				ObjectClass::Detach_This_From_All(::As_Target(newcell->Cell_Number()), true);
 			}
-			if (newcell.Overlay == OVERLAY_SANDBAG_WALL && newcell.OverlayData == 16) {
-				newcell.Overlay = OVERLAY_NONE;
-				newcell.OverlayData = 0;
-				ObjectClass::Detach_This_From_All(::As_Target(newcell.Cell_Number()), true);
+			if (newcell->Overlay == OVERLAY_SANDBAG_WALL && newcell->OverlayData == 16) {
+				newcell->Overlay = OVERLAY_NONE;
+				newcell->OverlayData = 0;
+				ObjectClass::Detach_This_From_All(::As_Target(newcell->Cell_Number()), true);
 			}
-			if (newcell.Overlay == OVERLAY_CYCLONE_WALL && newcell.OverlayData == 32) {
-				newcell.Overlay = OVERLAY_NONE;
-				newcell.OverlayData = 0;
-				ObjectClass::Detach_This_From_All(::As_Target(newcell.Cell_Number()), true);
+			if (newcell->Overlay == OVERLAY_CYCLONE_WALL && newcell->OverlayData == 32) {
+				newcell->Overlay = OVERLAY_NONE;
+				newcell->OverlayData = 0;
+				ObjectClass::Detach_This_From_All(::As_Target(newcell->Cell_Number()), true);
 			}
-			if (newcell.Overlay == OVERLAY_BARBWIRE_WALL && newcell.OverlayData == 16) {
-				newcell.Overlay = OVERLAY_NONE;
-				newcell.OverlayData = 0;
-				ObjectClass::Detach_This_From_All(::As_Target(newcell.Cell_Number()), true);
+			if (newcell->Overlay == OVERLAY_BARBWIRE_WALL && newcell->OverlayData == 16) {
+				newcell->Overlay = OVERLAY_NONE;
+				newcell->OverlayData = 0;
+				ObjectClass::Detach_This_From_All(::As_Target(newcell->Cell_Number()), true);
 			}
 
-			newcell.Recalc_Attributes();
-			newcell.Redraw_Objects();
+			newcell->Recalc_Attributes();
+			newcell->Redraw_Objects();
 		}
 	}
 }
@@ -1453,10 +1548,14 @@ int CellClass::Reduce_Wall(int damage)
 					OverlayData = 0;
 					Recalc_Attributes();
 					Redraw_Objects();
-					Adjacent_Cell(FACING_N).Wall_Update();
-					Adjacent_Cell(FACING_W).Wall_Update();
-					Adjacent_Cell(FACING_S).Wall_Update();
-					Adjacent_Cell(FACING_E).Wall_Update();
+					CellClass * ncell = Adjacent_Cell(FACING_N);
+					if (ncell) ncell->Wall_Update();
+					CellClass * wcell = Adjacent_Cell(FACING_W);
+					if (wcell) wcell->Wall_Update();
+					CellClass * scell = Adjacent_Cell(FACING_S);
+					if (scell) scell->Wall_Update();
+					CellClass * ecell = Adjacent_Cell(FACING_E);
+					if (ecell) ecell->Wall_Update();
 					return(true);
 				}
 			}
@@ -1669,6 +1768,8 @@ int CellClass::Clear_Icon(void) const
  *          forced      -- If this threat is so major that the occupants should stop what      *
  *                         they are doing, then this parameter should be set to true.          *
  *                                                                                             *
+ *          nokidding   -- Override the scatter to also affect human controlled objects.       *
+ *                                                                                             *
  * OUTPUT:  none                                                                               *
  *                                                                                             *
  * WARNINGS:   none                                                                            *
@@ -1676,7 +1777,7 @@ int CellClass::Clear_Icon(void) const
  * HISTORY:                                                                                    *
  *   01/10/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void CellClass::Incoming(COORDINATE threat, bool forced)
+void CellClass::Incoming(COORDINATE threat, bool forced, bool nokidding)
 {
 	Validate();
 	ObjectClass * object = NULL;
@@ -1687,11 +1788,11 @@ void CellClass::Incoming(COORDINATE threat, bool forced)
 		/*
 		**	Special check to make sure that friendly units never scatter.
 		*/
-		if (Special.IsScatter || (object->Is_Techno() && !((TechnoClass *)object)->House->IsHuman)) {
+		if (nokidding || Special.IsScatter || (object->Is_Techno() && !((TechnoClass *)object)->House->IsHuman)) {
 			if (object->What_Am_I() == RTTI_INFANTRY) {
-				object->Scatter(threat, forced);
+				object->Scatter(threat, forced, nokidding);
 			} else {
-				object->Scatter(threat, forced);
+				object->Scatter(threat, forced, nokidding);
 //				object->Scatter(threat, false);
 			}
 		}
@@ -1714,17 +1815,23 @@ void CellClass::Incoming(COORDINATE threat, bool forced)
  * HISTORY:                                                                                    *
  *   03/19/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-CellClass const & CellClass::Adjacent_Cell(FacingType face) const
+CellClass const * CellClass::Adjacent_Cell(FacingType face) const
 {
 	Validate();
-	if ((unsigned)face >= FACING_COUNT) {
-		return(*this);
+	if (face == FACING_NONE) {
+		return(this);
 	}
 
-	CellClass const * ptr = this + AdjacentCell[face];
-	if (ptr->Cell_Number() & 0xF000) return(*this);
-	return(*ptr);
-//	return(*(this + AdjacentCell[face]));
+	if ((unsigned)face >= FACING_COUNT) {
+		return(NULL);
+	}
+
+	CELL newcell = ::Adjacent_Cell(Cell_Number(), face);
+	if ((unsigned)newcell >= MAP_CELL_TOTAL) {
+		return(NULL);
+	}
+
+	return &Map[newcell];
 }
 
 
@@ -1799,11 +1906,12 @@ long CellClass::Tiberium_Adjust(bool pregame)
 			*/
 			for (FacingType face = FACING_FIRST; face < FACING_COUNT; face++) {
 				CELL cell = Cell_Number() + AdjacentCell[face];
+				if ((unsigned)cell >= MAP_CELL_TOTAL) continue;
 
-				CellClass & adj = Adjacent_Cell(face);
+				CellClass * adj = Adjacent_Cell(face);
 
-				if (adj.Overlay != OVERLAY_NONE &&
-					OverlayTypeClass::As_Reference(adj.Overlay).Land == LAND_TIBERIUM) {
+				if (adj && adj->Overlay != OVERLAY_NONE &&
+					OverlayTypeClass::As_Reference(adj->Overlay).Land == LAND_TIBERIUM) {
 					count++;
 				}
 			}
@@ -1833,7 +1941,7 @@ long CellClass::Tiberium_Adjust(bool pregame)
  *   05/22/1995 JLB : Created.                                                                 *
  *   07/08/1995 JLB : Added a bunch of goodies to the crates.                                  *
  *=============================================================================================*/
-bool CellClass::Goodie_Check(FootClass * object)
+bool CellClass::Goodie_Check(FootClass * object, bool check_steel)
 {
 	Validate();
 	enum {
@@ -1887,6 +1995,8 @@ bool CellClass::Goodie_Check(FootClass * object)
 		bool steel = (Overlay == OVERLAY_STEEL_CRATE);
 		COORDINATE coord;			// Temporary working coordinate value.
 
+		if (check_steel && steel) {
+
 		/*
 		**	A triggered crate is automatically destroyed regardless of who or how
 		**	it was triggered.
@@ -1895,13 +2005,20 @@ bool CellClass::Goodie_Check(FootClass * object)
 		Overlay = OVERLAY_NONE;
 		OverlayData = 0;
 
-		if (steel) {
 			if (object->Owner() == HOUSE_BAD) {
 				object->House->Add_Nuke_Piece();
 				new AnimClass(ANIM_CRATE_EMPULSE, Cell_Coord());
 			}
 
-		} else {
+		} else if(!check_steel && !steel) {
+
+			/*
+			**	A triggered crate is automatically destroyed regardless of who or how
+			**	it was triggered.
+			*/
+			Redraw_Objects();
+			Overlay = OVERLAY_NONE;
+			OverlayData = 0;
 
 			int index;
 			UnitClass * unit = 0;
@@ -1928,18 +2045,23 @@ bool CellClass::Goodie_Check(FootClass * object)
 					MPlayerBases &&
 					!(object->House->UScan & UNITF_MCV) &&
 					object->House->BScan == 0 &&
-					object->House->Available_Money() > (BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost + BuildingTypeClass::As_Reference(STRUCT_POWER).Cost)) {
+					object->House->Available_Money() > ((BuildingTypeClass::As_Reference(STRUCT_REFINERY).Cost + BuildingTypeClass::As_Reference(STRUCT_POWER).Cost) * object->House->CostBias)) {
 
 					what = UNIT;
+				}
+
+				bool allow_super = true;
+				if (GameToPlay == GAME_GLYPHX_MULTIPLAYER && !Rule.AllowSuperWeapons) {
+					allow_super = false;
 				}
 
 				while (what == -1) {
 					what = _what[Random_Pick((unsigned)0, sizeof(_what)/sizeof(_what[0])-1)];
 
 					if (what == REVEAL && object->House->IsVisionary) what = -1;
-					if (what == AIR_STRIKE && object->House->AirStrike.Is_Present()) what = -1;
-					if (what == NUKE_MISSILE && object->House->NukeStrike.Is_Present()) what = -1;
-					if (what == ION_BLAST && object->House->IonCannon.Is_Present()) what = -1;
+					if (what == AIR_STRIKE && (!allow_super || object->House->AirStrike.Is_Present())) what = -1;
+					if (what == NUKE_MISSILE && (!allow_super || object->House->NukeStrike.Is_Present())) what = -1;
+					if (what == ION_BLAST && (!allow_super || object->House->IonCannon.Is_Present())) what = -1;
 					if (what == CLOAK && object->IsCloakable) what = -1;
 				}
 			}
@@ -1983,39 +2105,63 @@ bool CellClass::Goodie_Check(FootClass * object)
 				**	Shroud the world in blackness.
 				*/
 				case DARKNESS:
+				{	
 					new AnimClass(ANIM_CRATE_EMPULSE, Cell_Coord());
+					bool shroud = false;
+					if (GameToPlay != GAME_GLYPHX_MULTIPLAYER) {
 					if (object->House == PlayerPtr) {
+							shroud = true;
+						}
+					} else {
+						if (object->House->IsHuman) {
+							shroud = true;
+						}
+					}	
+					if (shroud) {
 						for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
 							CellClass * cellptr = &Map[cell];
-							if (cellptr->IsMapped || cellptr->IsVisible) {
+							if (cellptr->Is_Mapped(object->House) || cellptr->Is_Visible(object->House)) {
 								cellptr->Redraw_Objects();
-								cellptr->IsMapped = false;
-								cellptr->IsVisible = false;
+								cellptr->Set_Mapped(object->House, false);
+								cellptr->Set_Visible(object->House, false);
 							}
 						}
+						HouseClass *find_house = object->House;
 						for (int index = 0; index < Map.Layer[LAYER_GROUND].Count(); index++) {
 							ObjectClass * object = Map.Layer[LAYER_GROUND][index];
-							if (object && object->Is_Techno() && ((TechnoClass *)object)->House == PlayerPtr) {
+							if (object && object->Is_Techno() && ((TechnoClass *)object)->House == find_house) {
 								object->Look();
 							}
 						}
 						Map.Flag_To_Redraw(true);
 					}
 					break;
-
+				}
 				/*
 				**	Reveal the entire map.
 				*/
 				case REVEAL:
+				{	
+					bool reveal = false;
+					if (GameToPlay != GAME_GLYPHX_MULTIPLAYER) {
+						if (object->House == PlayerPtr) {
+							reveal = true;
+						}
+					} else {
+						if (object->House->IsHuman) {
+							reveal = true;
+						}
+					}	
+					
 					new AnimClass(ANIM_CRATE_EMPULSE, Cell_Coord());
 					object->House->IsVisionary = true;
-					if (object->House == PlayerPtr) {
+					if (reveal) {
 						for (CELL cell = 0; cell < MAP_CELL_TOTAL; cell++) {
-							Map.Map_Cell(cell, PlayerPtr);
+							Map.Map_Cell(cell, object->House, true);
 						}
 					}
 					break;
-
+				}
 				/*
 				**	Try to create a unit where the crate was.
 				*/
@@ -2100,9 +2246,16 @@ bool CellClass::Goodie_Check(FootClass * object)
 				case NUKE_MISSILE:
 					new AnimClass(ANIM_CRATE_MISSILE, Cell_Coord());
 					if (object->House->NukeStrike.Enable(true)) {
+						// Add to Glyphx multiplayer sidebar. ST - 3/22/2019 1:50PM
+						if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+							if (object->House->IsHuman) {
+								Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB, object->House);
+							}
+						} else {
 						if (object->IsOwnedByPlayer) {
 							Map.Add(RTTI_SPECIAL, SPC_NUCLEAR_BOMB);
 							Map.Column[1].Flag_To_Redraw();
+							}
 						}
 					}
 					break;
@@ -2113,9 +2266,16 @@ bool CellClass::Goodie_Check(FootClass * object)
 				case ION_BLAST:
 					new AnimClass(ANIM_CRATE_EARTH, Cell_Coord());
 					if (object->House->IonCannon.Enable(true)) {
+						// Add to Glyphx multiplayer sidebar. ST - 3/22/2019 1:50PM
+						if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+							if (object->House->IsHuman) {
+								Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_ION_CANNON, object->House);
+							}
+						} else {
 						if (object->IsOwnedByPlayer) {
 							Map.Add(RTTI_SPECIAL, SPC_ION_CANNON);
 							Map.Column[1].Flag_To_Redraw();
+							}
 						}
 					}
 					break;
@@ -2126,9 +2286,16 @@ bool CellClass::Goodie_Check(FootClass * object)
 				case AIR_STRIKE:
 					new AnimClass(ANIM_CRATE_DEVIATOR, Cell_Coord());
 					if (object->House->AirStrike.Enable(true)) {
+						// Add to Glyphx multiplayer sidebar. ST - 3/22/2019 1:50PM
+						if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+							if (object->House->IsHuman) {
+								Sidebar_Glyphx_Add(RTTI_SPECIAL, SPC_AIR_STRIKE, object->House);
+							}
+						} else {
 						if (object->IsOwnedByPlayer) {
 							Map.Add(RTTI_SPECIAL, SPC_AIR_STRIKE);
 							Map.Column[1].Flag_To_Redraw();
+							}
 						}
 					}
 					break;
@@ -2225,6 +2392,7 @@ bool CellClass::Flag_Place(HousesType house)
 	if (!IsFlagged && Is_Generally_Clear()) {
 		IsFlagged = true;
 		Owner = house;
+		Flag_Update();
 		Redraw_Objects();
 		return(true);
 	}
@@ -2252,10 +2420,48 @@ bool CellClass::Flag_Remove(void)
 	if (IsFlagged) {
 		IsFlagged = false;
 		Owner = HOUSE_NONE;
+		Flag_Update();
 		Redraw_Objects();
 		return(true);
 	}
 	return(false);
+}
+
+
+void CellClass::Flag_Update(void)
+{
+	if (IsFlagged && !CTFFlag) {
+		Flag_Create();
+	} else if (!IsFlagged && CTFFlag) {
+		Flag_Destroy();
+	}
+}
+
+
+void CellClass::Flag_Create(void)
+{
+	if (!CTFFlag) {
+		CTFFlag = new AnimClass(ANIM_FLAG, Cell_Coord(), 0, 1, true);
+		if (CTFFlag == NULL) {
+			for (int i = 0; i < Anims.Count(); ++i) {
+				AnimClass* anim = Anims.Ptr(i);
+				if (*anim != ANIM_FLAG) {
+					anim->Delete_This();
+					break;
+				}
+			}
+			CTFFlag = new AnimClass(ANIM_FLAG, Cell_Coord(), 0, 1, true);
+		}
+		assert(CTFFlag != NULL);
+		CTFFlag->Set_Owner(Owner);
+	}
+}
+
+
+void CellClass::Flag_Destroy(void)
+{
+	delete CTFFlag;
+	CTFFlag = NULL;
 }
 
 
@@ -2314,3 +2520,261 @@ ObjectClass * CellClass::Cell_Occupier(void) const
 
 	return(ptr);
 }
+
+
+
+
+
+
+
+
+
+/*
+**  Additions to CellClass to track visibility per-player. ST - 3/5/2019 3:08PM
+** 
+** 
+** 
+** 
+** 
+*/
+
+/***********************************************************************************************
+ * CellClass::Set_Mapped -- Set the cell mapped for the given player                           *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:09PM - ST                                                                      *
+ *=============================================================================================*/
+void CellClass::Set_Mapped(HousesType house, bool set)
+{
+	int shift = (int) house;
+	if (set) {
+		IsMappedByPlayerMask |= (1 << shift);
+	} else {
+		IsMappedByPlayerMask &= ~(1 << shift);
+	}	
+}			  
+	
+
+/***********************************************************************************************
+ * CellClass::Set_Mapped -- Set the cell mapped for the given player                           *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:09PM - ST                                                                      *
+ *=============================================================================================*/
+void CellClass::Set_Mapped(HouseClass *player, bool set)
+{
+	if (player && player->Class) {
+		Set_Mapped(player->Class->House, set);
+		if (GameToPlay == GAME_NORMAL && player->IsHuman) {
+			IsMapped = set;			// Also set the regular flag in single player
+		}
+	}
+}			  
+
+/***********************************************************************************************
+ * CellClass::Is_Mapped -- Is the cell mapped for the given player                             *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:13PM - ST                                                                      *
+ *=============================================================================================*/
+bool CellClass::Is_Mapped(HousesType house) const
+{
+	int shift = (int) house;
+	return (IsMappedByPlayerMask & (1 << shift)) ? true : false;
+}			  
+
+/***********************************************************************************************
+ * CellClass::Is_Mapped -- Is the cell mapped for the given player                             *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:13PM - ST                                                                      *
+ *=============================================================================================*/
+bool CellClass::Is_Mapped(HouseClass *player) const
+{
+	if (player && player->Class) {
+		return Is_Mapped(player->Class->House);
+	}
+	return false;
+}			  
+
+/***********************************************************************************************
+ * CellClass::Set_Visible -- Set the cell visible for the given player                         *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:16PM - ST                                                                      *
+ *=============================================================================================*/
+void CellClass::Set_Visible(HousesType house, bool set)
+{
+	int shift = (int) house;
+	if (set) {
+		IsVisibleByPlayerMask |= (1 << shift);
+	} else {
+		IsVisibleByPlayerMask &= ~(1 << shift);
+	}	
+}			  
+
+
+/***********************************************************************************************
+ * CellClass::Set_Visible -- Set the cell visible for the given player                         *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:16PM - ST                                                                      *
+ *=============================================================================================*/
+void CellClass::Set_Visible(HouseClass *player, bool set)
+{
+	if (player && player->Class) {
+		Set_Visible(player->Class->House, set);
+		if (GameToPlay == GAME_NORMAL && player->IsHuman) {
+			IsVisible = set;			// Also set the regular flag in single player. This is needed for rendering
+		}
+	}
+}			  
+
+/***********************************************************************************************
+ * CellClass::Is_Visible -- Is the cell visible for the given player                           *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:16PM - ST                                                                      *
+ *=============================================================================================*/
+bool CellClass::Is_Visible(HousesType house) const
+{
+	int shift = (int) house;
+	return (IsVisibleByPlayerMask & (1 << shift)) ? true : false;
+}			  
+
+/***********************************************************************************************
+ * CellClass::Is_Visible -- Is the cell visible for the given player                           *
+ *                                                                                             *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   3/5/2019 3:16PM - ST                                                                      *
+ *=============================================================================================*/
+bool CellClass::Is_Visible(HouseClass *player) const
+{
+	if (player && player->Class) {
+		return Is_Visible(player->Class->House);
+	}
+	return false;
+}			  
+
+void CellClass::Override_Land_Type(LandType type)
+{
+	OverrideLand = type;
+}
+
+#ifdef USE_RA_AI
+
+/*
+** Addition from Red Alert for AI. ST - 7/24/2019 5:33PM
+*/
+/***********************************************************************************************
+ * CellClass::Is_Clear_To_Move -- Determines if the cell is generally clear for travel         *
+ *                                                                                             *
+ *    This routine is called when determining general passability for purposes of zone         *
+ *    calculation. Only blockages that cannot be circumvented are considered to make a cell    *
+ *    impassable. All other obstructions can either be destroyed or are temporary.             *
+ *                                                                                             *
+ * INPUT:   loco     -- The locomotion type to use when determining passablility.              *
+ *                                                                                             *
+ *          ignoreinfantry -- Should infantry in the cell be ignored for movement purposes?    *
+ *                                                                                             *
+ *          ignorevehicles -- If vehicles should be ignored, then this flag will be true.      *
+ *                                                                                             *
+ *          zone     -- If specified, the zone must match this value or else movement is       *
+ *                      presumed disallowed.                                                   *
+ *                                                                                             *
+ *          check    -- This specifies the zone type that this check applies to.               *
+ *                                                                                             *
+ * OUTPUT:  Is the cell generally passable to ground targeting?                                *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   09/25/1995 JLB : Created.                                                                 *
+ *   06/25/1996 JLB : Uses tracked vehicles as a basis for zone check.                         *
+ *   10/05/1996 JLB : Allows checking for crushable blockages.                                 *
+ *=============================================================================================*/
+bool CellClass::Is_Clear_To_Move(bool ignoreinfantry, bool ignorevehicles) const
+{
+	//assert((unsigned)Cell_Number() <= MAP_CELL_TOTAL);
+
+	/*
+	**	Flying objects always consider every cell passable since they can fly over everything.
+	*/
+	//if (loco == SPEED_WINGED) {
+	//	return(true);
+	//}
+
+	/*
+	**	If a zone was specified, then see if the cell is in a legal
+	**	zone to allow movement.
+	*/
+	//if (zone != -1) {
+	//	if (zone != Zones[check]) {
+	//		return(false);
+	//	}
+	//}
+
+	/*
+	**	Check the occupy bits for passable legality. If ignore infantry is true, then
+	**	don't consider infnatry.
+	*/
+	int composite = Flag.Composite;
+	if (ignoreinfantry) {
+		composite &= 0xE0;			// Drop the infantry occupation bits.
+	}
+	if (ignorevehicles) {
+		composite &= 0x5F;			// Drop the vehicle/building bit.
+	}
+	if (composite != 0) {
+		return(false);
+	}
+
+	/*
+	**	Fetch the land type of the cell -- to be modified and used later.
+	*/
+	//LandType land = Land_Type();
+
+	/*
+	**	Walls are always considered to block the terrain for general passability
+	**	purposes unless this is a wall crushing check or if the checking object
+	**	can destroy walls.
+	*/
+	OverlayTypeClass const * overlay = NULL;
+	if (Overlay != OVERLAY_NONE) {
+	 	overlay = &OverlayTypeClass::As_Reference(Overlay);
+	}
+	if (overlay != NULL && overlay->IsWall) {
+		//if (check != MZONE_DESTROYER && (check != MZONE_CRUSHER || !overlay->IsCrushable)) {
+			return(false);
+		//}
+
+		/*
+		**	Crushing objects consider crushable walls as clear rather than the
+		**	typical LAND_WALL setting.
+		*/
+		//land = LAND_CLEAR;
+	}
+
+	/*
+	**	See if the ground type is impassable to this locomotion type and if
+	**	so, return the error condition.
+	*/
+	//if (::Ground[land].Cost[loco] == 0) {
+	//	return(false);
+	//}
+
+	/*
+	**	All checks passed, so this cell must be passable.
+	*/
+	return(true);
+}
+
+#endif //USE_RA_AI

@@ -135,7 +135,7 @@ void * OverlayClass::operator new(size_t )
 {
 	void * ptr = Overlays.Allocate();
 	if (ptr) {
-		((OverlayClass *)ptr)->IsActive = true;
+		((OverlayClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }
@@ -162,6 +162,8 @@ void OverlayClass::operator delete(void *ptr)
 		((OverlayClass *)ptr)->IsActive = false;
 	}
 	Overlays.Free((OverlayClass *)ptr);
+
+	//Map.Validate();
 }
 
 
@@ -255,7 +257,7 @@ bool OverlayClass::Mark(MarkType mark)
 						}
 
 					} else {
-						delete this;
+						Delete_This();
 						return(false);
 					}
 				} else {
@@ -310,7 +312,8 @@ bool OverlayClass::Mark(MarkType mark)
 								static FacingType _face[4] = {FACING_N, FACING_E, FACING_S, FACING_W};
 
 								for (int index = 0; index < (sizeof(_face)/sizeof(_face[0])); index++) {
-									cellptr->Adjacent_Cell(_face[index]).Concrete_Calc();
+									CellClass * adjcell = cellptr->Adjacent_Cell(_face[index]);
+									if (adjcell) adjcell->Concrete_Calc();
 								}
 							}
 						}
@@ -322,7 +325,7 @@ bool OverlayClass::Mark(MarkType mark)
 				*/
 				cellptr->Recalc_Attributes();
 			}
-			delete this;
+			Delete_This();
 			return(true);
 		}
 	}

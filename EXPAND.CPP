@@ -116,7 +116,8 @@ bool Expansion_Dialog(void)
 	**	Add in all the expansion scenarios.
 	*/
 	char * sbuffer = (char*)_ShapeBuffer;
-	for (int index = 20; index < 60; index++) {
+	int index;
+	for (index = 20; index < 60; index++) {
 		char buffer[128];
 		CCFileClass file;
 
@@ -187,7 +188,7 @@ bool Expansion_Dialog(void)
 			**	Load the background picture.
 			*/
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 
 			Dialog_Box(option_x, option_y, option_width, option_height);
 			Draw_Caption(TXT_MISSION_DESCRIPTION, option_x, option_y, option_width);
@@ -307,8 +308,8 @@ bool Bonus_Dialog(void)
 		TXT_BONUS_MISSION_5
 	};
 
-
-	for (int index = 60; index < 63; index++) {
+	int index;
+	for (index = 60; index < 63; index++) {
 		char buffer[128];
 		CCFileClass file;
 
@@ -369,7 +370,7 @@ bool Bonus_Dialog(void)
 			**	Load the background picture.
 			*/
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 
 			Dialog_Box(option_x, option_y, option_width, option_height);
 			Draw_Caption(TXT_BONUS_MISSIONS, option_x, option_y, option_width);

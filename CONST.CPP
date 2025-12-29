@@ -99,6 +99,9 @@ WeaponTypeClass const Weapons[WEAPON_COUNT] = {
 	{BULLET_HONEST_JOHN,	100,	200,	0x0A00,	VOC_ROCKET1,ANIM_NONE},				//	WEAPON_HONEST_JOHN
 	{BULLET_HEADBUTT,		100,	30,	0x0180,	VOC_DINOATK1,ANIM_NONE},				// WEAPON_STEG
 	{BULLET_TREXBITE,		155,	30,	0x0180,	VOC_DINOATK1,ANIM_NONE},				// WEAPON_TREX
+#ifdef PETROGLYPH_EXAMPLE_MOD
+	{BULLET_NUKE_LOB,		150,	130,	0x0B00,	VOC_NUKE_LOB,	ANIM_MUZZLE_FLASH},	//	WEAPON_NUKE_LOB
+#endif //PETROGLYPH_EXAMPLE_MOD
 };
 
 
@@ -109,18 +112,18 @@ WeaponTypeClass const Weapons[WEAPON_COUNT] = {
 **           -vs- {none, wood, aluminum, steel, concrete}
 */
 WarheadTypeClass const Warheads[WARHEAD_COUNT] = {
-	{  2,false,false,false,{0xFF, 0x80, 0x90, 0x40, 0x40}},	//	WARHEAD_SA					Small arms -- good against infantry.
-	{  6,true,true,true,{0xE0, 0xC0, 0x90, 0x40, 0xFF}},		//	WARHEAD_HE					High explosive -- good against buildings & infantry.
-	{  6,true,true,false,{0x40, 0xC0, 0xC0, 0xFF, 0x80}},		//	WARHEAD_AP					Armor piercing -- good against armor.
-	{  8,false,true,true,{0xE0, 0xFF, 0xB0, 0x40, 0x80}},		//	WARHEAD_FIRE				Incendiary -- Good against flammables.
-	{  4,false,false,false,{0xFF, 0xFF, 0xFF, 0xFF, 0xFF}},	//	WARHEAD_LASER				Light Amplification of Stimulated Emission by Radiation.
-	{  7,true,true,true,{0xFF, 0xFF, 0xC0, 0xC0, 0xC0}},		//	WARHEAD_PB					Particle beam (neutron beam).
-	{  4,false,false,false,{0xFF, 0x20, 0x20, 0x10, 0x10}},	//	WARHEAD_FIST				Punching in hand-to-hand combat.
-	{  4,false,false,false,{0xFF, 0x20, 0x20, 0x10, 0x10}},	//	WARHEAD_FOOT				Kicking in hand-to-hand combat.
-	{  4,false,false,false,{0xFF, 0x08, 0x08, 0x08, 0x08}},	//	WARHEAD_HOLLOW_POINT		Sniper bullet type.
-	{255,false,false,false,{0xFF, 0x01, 0x01, 0x01, 0x01}},	//	WARHEAD_SPORE
-	{  1, true,true,false,{0xFF, 0xC0, 0x80, 0x20, 0x08}},	//	WARHEAD_HEADBUTT
-	{  1, true,true,false,{0xFF, 0xC0, 0x80, 0x20, 0x08}},	//	WARHEAD_FEEDME
+	{  2,false,false,false,{0x100, 0x80, 0x90, 0x40, 0x40}},	//	WARHEAD_SA					Small arms -- good against infantry.
+	{  6,true,true,true,{0xE0, 0xC0, 0x90, 0x40, 0x100}},		//	WARHEAD_HE					High explosive -- good against buildings & infantry.
+	{  6,true,true,false,{0x40, 0xC0, 0xC0, 0x100, 0x80}},		//	WARHEAD_AP					Armor piercing -- good against armor.
+	{  8,false,true,true,{0xE0, 0x100, 0xB0, 0x40, 0x80}},		//	WARHEAD_FIRE				Incendiary -- Good against flammables.
+	{  4,false,false,false,{0x100, 0x100, 0x100, 0x100, 0x100}},//	WARHEAD_LASER				Light Amplification of Stimulated Emission by Radiation.
+	{  7,true,true,true,{0x100, 0x100, 0xC0, 0xC0, 0xC0}},		//	WARHEAD_PB					Particle beam (neutron beam).
+	{  4,false,false,false,{0x100, 0x20, 0x20, 0x10, 0x10}},	//	WARHEAD_FIST				Punching in hand-to-hand combat.
+	{  4,false,false,false,{0x100, 0x20, 0x20, 0x10, 0x10}},	//	WARHEAD_FOOT				Kicking in hand-to-hand combat.
+	{  4,false,false,false,{0x100, 0x08, 0x08, 0x08, 0x08}},	//	WARHEAD_HOLLOW_POINT		Sniper bullet type.
+	{255,false,false,false,{0x100, 0x01, 0x01, 0x01, 0x01}},	//	WARHEAD_SPORE
+	{  1, true,true,false,{0x100, 0xC0, 0x80, 0x20, 0x08}},		//	WARHEAD_HEADBUTT
+	{  1, true,true,false,{0x100, 0xC0, 0x80, 0x20, 0x08}},		//	WARHEAD_FEEDME
 };
 
 
@@ -291,7 +294,7 @@ TheaterDataType const Theaters[THEATER_COUNT] = {
 ** These are the remap tables that are used to convert the units/buildings
 **	into the other color schemes.
 */
-unsigned char const RemapYellow[256] = {
+unsigned char const RemapGold[256] = {
 	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,										// 0..15
 	16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,						// 16..31
 	32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,						// 32..47
@@ -329,7 +332,7 @@ unsigned char const RemapRed[256] = {
 	240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255	// 240..255
 };
 
-unsigned char const RemapBlueGreen[256] = {
+unsigned char const RemapBlue[256] = {
 	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,										// 0..15
 	16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,						// 16..31
 	32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,						// 32..47
@@ -386,7 +389,7 @@ unsigned char const RemapGreen[256] = {
 	240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255	// 240..255
 };
 
-unsigned char const RemapBlue[256] = {
+unsigned char const RemapLtBlue[256] = {
 	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,										// 0..15
 	16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,						// 16..31
 	32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,						// 32..47

@@ -42,6 +42,7 @@
 #include "function.h"
 
 #ifdef WWLIB32_H
+#include "TIMER.H"
 #else
 #include <sys\timeb.h>
 #endif
@@ -49,7 +50,7 @@
 /*
 ********************************* Globals ***********************************
 */
-static char *ConnectionClass::Commands[PACKET_COUNT] = {
+char *ConnectionClass::Commands[PACKET_COUNT] = {
 	"ADATA",
 	"NDATA",
 	"ACK"
@@ -189,6 +190,10 @@ int ConnectionClass::Service (void)
 
 }	/* end of Service */
 
+// ST = 12/17/2018 5:44PM
+#ifndef TickCount
+extern TimerClass					TickCount;
+#endif
 
 /***************************************************************************
  * ConnectionClass::Time -- gets current time										*
@@ -243,5 +248,4 @@ char *ConnectionClass::Command_Name(int command)
 		return(NULL);
 	}
 }
-
 

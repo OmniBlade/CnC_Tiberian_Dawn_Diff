@@ -116,6 +116,13 @@ BooleanVectorClass DisplayClass::CellRedraw;
 */
 DisplayClass::TacticalClass DisplayClass::TacButton;
 
+//
+// We need a way to bypass visible view checks when we are running in the context of GlyphX without using the
+// internal C&C renderer. We shouldn't know or care what the user is actually looking at
+// ST - 4/17/2019 9:01AM
+//
+bool DisplayClass::IgnoreViewConstraints = false;
+
 /*
 **	Define "_RETRIEVE" if the palette morphing tables are part of the loaded data. If this
 **	is undefined, then the files will be created.
@@ -128,6 +135,12 @@ static int const TEX_Y = 6;
 static int const TEX_W = 14;
 
 extern MixFileClass *TheaterIcons;
+
+
+//Added for getting the input for special character keys from the client 
+// - 6/26/2019 JAS 
+extern bool DLL_Export_Get_Input_Key_State(KeyNumType key);
+
 
 /***********************************************************************************************
  * DisplayClass::DisplayClass -- Default constructor for display class.                        *
@@ -626,6 +639,54 @@ short const * DisplayClass::Text_Overlap_List(char const * text, int x, int y, i
  *=============================================================================================*/
 void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
 {
+#if (1)	// This code pulled in from RA1. ST - 1/9/2019 10:53AM
+	if (width == -1) {
+		TacLeptonWidth = Pixel_To_Lepton(SeenBuff.Get_Width()-x);
+	} else {
+		TacLeptonWidth = width * CELL_LEPTON_W;
+	}
+
+	// ST - 3/1/2019 12:05PM
+	// Made the below code more consistent with the width calculation. This is needed if we aren't going to draw the tabs at the top of the screen
+	//
+	if (height == -1) {
+		TacLeptonHeight = Pixel_To_Lepton(SeenBuff.Get_Height()-y);
+		//height = (SeenBuff.Get_Height()-y) / CELL_PIXEL_H;
+	} else {
+		TacLeptonHeight = height * CELL_LEPTON_H;
+	}
+	//TacLeptonHeight = height * CELL_LEPTON_H;
+
+	/*
+	**	Adjust the tactical cell if it is now in an invalid position
+	**	because of the changed dimensions.
+	*/
+	int xx = 0;// Coord_X(TacticalCoord) - (MapCellX * CELL_LEPTON_W);
+	int yy = 0;// Coord_Y(TacticalCoord) - (MapCellY * CELL_LEPTON_H);
+
+	Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, MapCellWidth * CELL_LEPTON_W, MapCellHeight * CELL_LEPTON_H);
+
+	Set_Tactical_Position(XY_Coord(xx + (MapCellX * CELL_LEPTON_W), yy + (MapCellY * CELL_LEPTON_H)));
+
+	TacPixelX = x;
+	TacPixelY = y;
+	WindowList[WINDOW_TACTICAL][WINDOWX] = x;
+	WindowList[WINDOW_TACTICAL][WINDOWY] = y;
+	WindowList[WINDOW_TACTICAL][WINDOWWIDTH] = Lepton_To_Pixel(TacLeptonWidth);
+	WindowList[WINDOW_TACTICAL][WINDOWHEIGHT] = Lepton_To_Pixel(TacLeptonHeight);
+	if (Window == WINDOW_TACTICAL) {
+		Change_Window(0);
+		Change_Window(Window);
+	}
+	IsToRedraw = true;
+	Flag_To_Redraw(false);
+
+	TacButton.X = TacPixelX;
+	TacButton.Y = TacPixelY;
+	TacButton.Width = Lepton_To_Pixel(TacLeptonWidth);
+	TacButton.Height = Lepton_To_Pixel(TacLeptonHeight);
+
+#else	//CNC code
 	if (width == -1) {
 		width = SeenBuff.Get_Width() - x;
 	}
@@ -664,6 +725,7 @@ void DisplayClass::Set_View_Dimensions(int x, int y, int width, int height)
 	TacButton.Y			= TacPixelY;
 	TacButton.Width	= Lepton_To_Pixel(TacLeptonWidth);
 	TacButton.Height	= Lepton_To_Pixel(TacLeptonHeight);
+#endif
 }
 
 
@@ -730,6 +792,12 @@ void DisplayClass::Set_Cursor_Shape(short const * list)
  *=============================================================================================*/
 bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const *object)
 {
+#ifdef USE_RA_AI
+	
+	return Passes_Proximity_Check(object, PendingHouse, CursorSize, ZoneCell + ZoneOffset);
+
+#else //USE_RA_AI		                            // Replaced by more generic function from RA, for RA AI. ST - 7/24/2019 5:46PM
+
 	short const *ptr;
 
 	/*
@@ -774,7 +842,100 @@ bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const *object)
 		}
 	}
 	return(false);
+#endif
 }
+
+
+
+
+#ifdef USE_RA_AI
+/*
+** Additional version of Passes_Proximity_Check, inspired by RA implementation. Needed for RA AI. ST - 7/24/2019 5:42PM
+*/
+
+/***********************************************************************************************
+ * DisplayClass::Passes_Proximity_Check -- Determines if building placement is near friendly sq*
+ *                                                                                             *
+ *    This routine is used by the building placement cursor logic to determine whether the     *
+ *    at the current cursor position if the building would be adjacent to another friendly     *
+ *    building. In cases where this is not true, then the building cannot be placed at all.    *
+ *    This determination is returned by the function.                                          *
+ *                                                                                             *
+ * INPUT:   object   -- The building object that the current placement system is examining.    *
+ *                                                                                             *
+ *          house    -- The house to base the proximity check upon. Typically this is the      *
+ *                      player's house, but in multiplay, the computer needs to check for      *
+ *                      proximity as well.                                                     *
+ *                                                                                             *
+ *          list     -- Pointer to the building's offset list.                                 *
+ *                                                                                             *
+ *          trycell  -- The cell to base the offset list on.                                   *
+ *                                                                                             *
+ * OUTPUT:  bool; Can the pending building object be placed at the present cursor location     *
+ *                checking only for proximity to friendly buildings?  If this isn't for a      *
+ *                building type object, then this routine always returns true.                 *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   06/06/1994 JLB : Created.                                                                 *
+ *   06/07/1994 JLB : Handles concrete check.                                                  *
+ *   10/11/1994 BWG : Added IsProximate check for ore refineries                               *
+ *=============================================================================================*/
+bool DisplayClass::Passes_Proximity_Check(ObjectTypeClass const * object, HousesType house, short const * list, CELL trycell) const
+{
+	short const *ptr;
+
+	/*
+	** In editor mode, the proximity check always passes.
+	*/
+	if (Debug_Map) {
+		return(true);
+	}
+
+	if (!object || object->What_Am_I() != RTTI_BUILDINGTYPE) {
+		return(true);
+	}
+
+	/*
+	**	Scan through all cells that the building foundation would cover. If any adjacent
+	**	cells to these are of friendly persuasion, then consider the proximity check to
+	**	have been a success.
+	*/
+	ptr = list;
+	while (*ptr != REFRESH_EOL) {
+		CELL	cell = trycell + *ptr++;
+
+		for (FacingType facing = FACING_N; facing < FACING_COUNT; facing++) {
+			CELL	newcell = Adjacent_Cell(cell, facing);
+
+			if (!In_Radar(cell)) return(false);
+
+			TechnoClass * base = (*this)[newcell].Cell_Techno();
+
+			/*
+			**	The special cell ownership flag allows building adjacent
+			**	to friendly walls and bibs even though there is no official
+			**	building located there.
+			*/
+			if ((*this)[newcell].Owner == house) {
+				return(true);
+			}
+
+			if (base && base->What_Am_I() == RTTI_BUILDING && base->House->Class->House == house) {
+				return(true);
+			}
+		}
+	}
+	return(false);
+}
+
+#endif //USE_RA_AI
+
+
+
+
+
 
 
 /***********************************************************************************************
@@ -949,7 +1110,7 @@ void DisplayClass::Cursor_Mark(CELL pos, bool on)
 	CELL const *ptr;
 	CellClass *cellptr;
 
-	if (pos == -1) return;
+	if ((unsigned)pos >= MAP_CELL_TOTAL) return;
 
 	/*
 	**	For every cell in the CursorSize list, invoke its Redraw_Objects and
@@ -1106,8 +1267,9 @@ CELL DisplayClass::Click_Cell_Calc(int x, int y)
 	y -= TacPixelY;
 	y = Pixel_To_Lepton(y);
 
-	if ((unsigned)x < TacLeptonWidth &&
-		(unsigned)y < TacLeptonHeight) {
+	// Possibly ignore the view constraints if we aren't using the internal renderer. ST - 4/17/2019 9:06AM
+	//if (x < TacLeptonWidth && y < TacLeptonHeight) {
+	if (IgnoreViewConstraints || (x < TacLeptonWidth && y < TacLeptonHeight)) {
 
 		COORDINATE tcoord = XY_Coord(Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(TacticalCoord))), Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(TacticalCoord))));
 
@@ -1157,6 +1319,9 @@ void DisplayClass::Read_INI(char *buffer)
 	*/
 	WWGetPrivateProfileString("MAP", "Theater", Theaters[THEATER_DESERT].Name, name, 13, buffer);
 	Theater = Theater_From_Name(name);
+	if (Theater == THEATER_NONE) {
+		Theater = THEATER_DESERT;
+	}
 
 	/*
 	** Remove any old theater specific uncompressed shapes
@@ -1468,6 +1633,88 @@ void DisplayClass::Refresh_Cells(CELL cell, short const *list)
  *   03/01/1994 JLB : Created.                                                                 *
  *   04/04/1994 JLB : Revamped for new shadow icon method.                                     *
  *   04/30/1994 JLB : Converted to member function.                                            *
+ *   03/06/2019  ST : Added house parameter so we can do this per player                       *
+ *=============================================================================================*/
+int DisplayClass::Cell_Shadow(CELL cell, HouseClass *house)
+{
+	if (house == NULL) {
+		return -1;
+	}
+	int	index;
+	int	value = -1;
+	CellClass	*cellptr;
+	static char const CardShadow[16] = {-2,0,1,2,3,-1,4,-1,5,6,-1,-1,7,-1,-1,-1};
+	static char const DiagShadow[16] = {-2,8,9,-1,10,-1,-1,-1,11,-1,-1,-1,-1,-1,-1,-1};
+
+	/*
+	**	Don't map cells that are at the edges. This solves
+	**	problem of accessing cells off the bounds of map and into
+	**	who-knows-what memory.
+	*/
+	if ((unsigned)(Cell_X(cell)-1) >= MAP_CELL_W-2) return(-2);
+	if ((unsigned)(Cell_Y(cell)-1) >= MAP_CELL_H-2) return(-2);		// Changed > to >= per Red Alert to fix out of bounds crash. ST - 3/25/2020 11:02PM
+
+	cellptr = &(*this)[cell];
+	if (!cellptr->Is_Mapped(house)) {
+
+		/*
+		**	Check the cardinal directions first. This will either result
+		**	in a solution or the flag to check the diagonals.
+		*/
+		index = 0;
+		cellptr--;
+		if (cellptr->Is_Mapped(house)) index |= 0x08;
+		cellptr += MAP_CELL_W+1;
+		if (cellptr->Is_Mapped(house)) index |= 0x04;
+		cellptr -= MAP_CELL_W-1;
+		if (cellptr->Is_Mapped(house)) index |= 0x02;
+		cellptr -= MAP_CELL_W+1;
+		if (cellptr->Is_Mapped(house)) index |= 0x01;
+		value = CardShadow[index];
+
+		/*
+		**	The diagonals must be checked, since the cardinal directions
+		**	did not yield a valid result.
+		*/
+		if (value == -2) {
+			index = 0;
+			cellptr--;
+			if (cellptr->Is_Mapped(house)) index |= 0x08;
+			cellptr += MAP_CELL_W*2;
+			if (cellptr->Is_Mapped(house)) index |= 0x04;
+			cellptr += 2;
+			if (cellptr->Is_Mapped(house)) index |= 0x02;
+			cellptr -= MAP_CELL_W*2;
+			if (cellptr->Is_Mapped(house)) index |= 0x01;
+			value = DiagShadow[index];
+		}
+
+		/*
+		**	Randomizer should go here. Add sets in multiples of 12.
+		*/
+
+	}
+	return(value);
+}
+
+#if (0)
+/***********************************************************************************************
+ * DisplayClass::Cell_Shadow   -- Determine what shadow icon to use for the cell.              *
+ *                                                                                             *
+ *    This routine will examine the specified cell and adjacent cells to                       *
+ *    determine what shadow icon to use.                                                       *
+ *                                                                                             *
+ * INPUT:   cell     -- The cell to examine.                                                   *
+ *                                                                                             *
+ * OUTPUT:  Returns with the shadow icon to use. -2= all black.                                *
+ *                                                -1= map cell.                                *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   03/01/1994 JLB : Created.                                                                 *
+ *   04/04/1994 JLB : Revamped for new shadow icon method.                                     *
+ *   04/30/1994 JLB : Converted to member function.                                            *
  *=============================================================================================*/
 int DisplayClass::Cell_Shadow(CELL cell)
 {
@@ -1526,6 +1773,8 @@ int DisplayClass::Cell_Shadow(CELL cell)
 	}
 	return(value);
 }
+#endif
+
 
 
 /***********************************************************************************************
@@ -1547,23 +1796,52 @@ int DisplayClass::Cell_Shadow(CELL cell)
  *   08/05/1992 JLB : Created.                                                                 *
  *   04/30/1994 JLB : Converted to member function.                                            *
  *   05/24/1994 JLB : Takes pointer to HouseClass.                                             *
+ *   03/06/2019  ST : Use per-player mapping so we can track the shroud for all players        *
  *=============================================================================================*/
-bool DisplayClass::Map_Cell(CELL cell, HouseClass * house)
+bool DisplayClass::Map_Cell(CELL cell, HouseClass * house, bool and_for_allies)
 {
-	if (house != PlayerPtr || cell >= (CELL)Size) return(false);
+	// It's OK to do this if the house isn't the local player. ST - 3/6/2019 11:06AM
+	//if (house != PlayerPtr || cell >= (CELL)Size) return(false);
+	if (house == NULL || cell >= (CELL)Size) return(false);
+
+	if (!house->IsHuman) {
+		if (!ShareAllyVisibility || !and_for_allies) {
+			return false;
+		}
+	}
+
+	/*
+	** Maybe also recurse to map for allies
+	*/
+	if (ShareAllyVisibility && and_for_allies) {
+		HousesType first_house = (GameToPlay == GAME_NORMAL) ? HOUSE_FIRST : HOUSE_MULTI1;
+		for (HousesType house_type = first_house; house_type < HOUSE_COUNT; house_type++) {
+			HouseClass *hptr = HouseClass::As_Pointer(house_type);
+			if (hptr && hptr->IsActive) {
+				if (hptr != house && house->Is_Ally(hptr)) {
+					Map_Cell(cell, hptr, false);
+				}
+			}
+		}
+	}
 
 	/*
 	**	Don't bother remapping this cell if it is already mapped.
 	*/
-	if ((*this)[cell].IsMapped) {
+	//if ((*this)[cell].IsMapped) {
+	if ((*this)[cell].Is_Mapped(house)) {		// Check by player. ST - 3/6/2019 10:28AM
 		return(false);
 	}
 
 	/*
 	** Mark the cell as being mapped.
 	*/
-	(*this)[cell].IsMapped = true;
-	(*this)[cell].IsVisible = true;
+	//(*this)[cell].IsMapped = true;
+	//(*this)[cell].IsVisible = true;
+	// Set by player. ST - 3/6/2019 10:29AM
+	(*this)[cell].Set_Mapped(house);
+	(*this)[cell].Set_Visible(house);
+
 	(*this)[cell].Redraw_Objects();
 
 	/*
@@ -1573,24 +1851,36 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass * house)
 	**	are not allowed, and to fix this, just map the cells until
 	**	all is ok.
 	*/
+	int xx = Cell_X(cell);
 	for (FacingType dir = FACING_FIRST; dir < FACING_COUNT; dir++) {
 		int	shadow;
 		CELL	c;
+		int xdiff;
 
 		c = Adjacent_Cell(cell, dir);
 
-		if (c != cell && !(*this)[c].IsMapped) {
-			shadow = Cell_Shadow(c);
+		/*
+		**	Determine if the map edge has been wrapped. If so,
+		**	then don't process the cell.
+		*/
+		if ((unsigned)c >= MAP_CELL_TOTAL) continue;
+		xdiff = Cell_X(c) - xx;
+		xdiff = ABS(xdiff);
+		if (xdiff > 1) continue;
+
+		if (c != cell && !(*this)[c].Is_Mapped(house)) {		// Check by player. ST - 3/6/2019 10:28AM
+			shadow = Cell_Shadow(c, house);
 
 			/*
 			**	Either map the cell or mark it to be refreshed. It
 			**	will probably change form if it isn't actually mapped.
 			*/
 			if (shadow == -1) {
-				Map_Cell(c, house);
+				Map_Cell(c, house, false);
 			} else {
 				if (shadow != -2) {
-					(*this)[c].IsVisible = true;
+					//(*this)[c].IsVisible = true;
+					(*this)[c].Set_Visible(house);  // Set by player. ST - 3/6/2019 11:07AM	
 					(*this)[c].Redraw_Objects();
 				}
 			}
@@ -1633,17 +1923,36 @@ bool DisplayClass::Map_Cell(CELL cell, HouseClass * house)
 #define	EDGE_ZONE	(CELL_LEPTON_W*2)
 bool DisplayClass::Coord_To_Pixel(COORDINATE coord, int &x, int &y)
 {
+	int xtac = Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(TacticalCoord)));
+	int xoff = Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(coord)));
+	xoff = (xoff + EDGE_ZONE) - xtac;
+
+	int ytac = Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(TacticalCoord)));
+	int yoff = Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(coord)));
+	yoff = (yoff + EDGE_ZONE) - ytac;
+
+	x = Lepton_To_Pixel(xoff) - CELL_PIXEL_W * 2;
+	y = Lepton_To_Pixel(yoff) - CELL_PIXEL_H * 2;
+
+	// Possibly ignore the view constraints if we aren't using the internal renderer. ST - 4/17/2019 9:06AM
+	return(coord && (IgnoreViewConstraints || ((xoff <= TacLeptonWidth + EDGE_ZONE * 2) && (yoff <= TacLeptonHeight + EDGE_ZONE * 2))));
+}
+
+
+#if (0)                                 // reference. ST - 4/17/2019 9:07AM
+bool DisplayClass::Coord_To_Pixel(COORDINATE coord, int &x, int &y)
+{
 	if (coord) {
 		int xtac = Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(TacticalCoord)));
 		int xoff = Pixel_To_Lepton(Lepton_To_Pixel(Coord_X(coord)));
 
 		xoff = (xoff+EDGE_ZONE) - xtac;
-		if ((unsigned)xoff <= TacLeptonWidth + EDGE_ZONE*2) {
+		if (xoff <= TacLeptonWidth + EDGE_ZONE*2) {
 			int ytac = Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(TacticalCoord)));
 			int yoff = Pixel_To_Lepton(Lepton_To_Pixel(Coord_Y(coord)));
 
 			yoff = (yoff+EDGE_ZONE) - ytac;
-			if ((unsigned)yoff <= TacLeptonHeight + EDGE_ZONE*2) {
+			if (yoff <= TacLeptonHeight + EDGE_ZONE*2) {
 				x = Lepton_To_Pixel(xoff)-CELL_PIXEL_W*2;
 				y = Lepton_To_Pixel(yoff)-CELL_PIXEL_H*2;
 				return(true);
@@ -1652,6 +1961,8 @@ bool DisplayClass::Coord_To_Pixel(COORDINATE coord, int &x, int &y)
 	}
 	return(false);
 }
+#endif
+
 
 
 /***********************************************************************************************
@@ -1784,7 +2095,8 @@ ObjectClass * DisplayClass::Cell_Object(CELL cell, int x, int y)
 		*/
 		int num = Messages.Num_Messages();
 		if (num) {
-			for (CELL cell = Coord_Cell(TacticalCoord); cell < Coord_Cell(TacticalCoord) + Lepton_To_Cell(TacLeptonWidth)+1; cell++) {
+			CELL cell;
+			for (cell = Coord_Cell(TacticalCoord); cell < Coord_Cell(TacticalCoord) + Lepton_To_Cell(TacLeptonWidth)+1; cell++) {
 				(*this)[cell].Redraw_Objects();
 			}
 			for (cell = Coord_Cell(TacticalCoord) + MAP_CELL_W;
@@ -2121,7 +2433,7 @@ void DisplayClass::Redraw_Icons(int draw_flags)
 					**	If there is a portion of the underlying icon that could be visible,
 					**	then draw it.  Also draw the cell if the shroud is off.
 					*/
-					if (cellptr->IsVisible || Debug_Unshroud) {
+					if (cellptr->Is_Visible(PlayerPtr) || Debug_Unshroud) {			// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
 						cellptr->Draw_It(xpixel, ypixel, draw_flags);
 					}
 
@@ -2129,7 +2441,7 @@ void DisplayClass::Redraw_Icons(int draw_flags)
 					**	If any cell is not fully mapped, then flag it so that the shadow drawing
 					**	process will occur.  Only draw the shadow if Debug_Unshroud is false.
 					*/
-					if (!cellptr->IsMapped && !Debug_Unshroud) {
+					if (!cellptr->Is_Mapped(PlayerPtr) && !Debug_Unshroud) {			// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
 						IsShadowPresent = true;
 					}
 				}
@@ -2174,9 +2486,9 @@ void DisplayClass::Redraw_Shadow(void)
 					if (Coord_To_Pixel(coord, xpixel, ypixel)) {
 						CellClass * cellptr = &(*this)[Coord_Cell(coord)];
 
-						if (!cellptr->IsMapped) {
-							if (cellptr->IsVisible) {
-								int shadow = Cell_Shadow(cell);
+						if (!cellptr->Is_Mapped(PlayerPtr)) {						// Pass player pointer since we will only be rendering in single player mode. ST - 3/6/2019 1:36PM
+							if (cellptr->Is_Visible(PlayerPtr)) {					// Pass player pointer since we will only be rendering in single player mode. ST - 3/6/2019 1:36PM
+								int shadow = Cell_Shadow(cell, PlayerPtr);		// Pass player pointer since we will only be rendering in single player mode. ST - 3/6/2019 1:36PM
 								if (shadow >= 0) {
 									CC_Draw_Shape(ShadowShapes, shadow, xpixel, ypixel, WINDOW_TACTICAL, SHAPE_GHOST, NULL, ShadowTrans);
 								}
@@ -2224,8 +2536,8 @@ void DisplayClass::Redraw_Shadow_Rects(void)
 					if (Coord_To_Pixel(coord, xpixel, ypixel)) {
 						CellClass * cellptr = &(*this)[Coord_Cell(coord)];
 
-						if (!cellptr->IsMapped) {
-							if (!cellptr->IsVisible) {
+						if (!cellptr->Is_Mapped(PlayerPtr)) {							// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
+							if (!cellptr->Is_Visible(PlayerPtr)) {						// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
 								int ww = CELL_PIXEL_W;
 								int hh = CELL_PIXEL_H;
 
@@ -2265,13 +2577,13 @@ ObjectClass * DisplayClass::Next_Object(ObjectClass * object)
 	if (!object) {
 		foundmatch = true;
 	}
-	for (unsigned uindex = 0; uindex < Layer[LAYER_GROUND].Count(); uindex++) {
+	for (unsigned uindex = 0; uindex < (unsigned)Layer[LAYER_GROUND].Count(); uindex++) {
 		ObjectClass * obj = Layer[LAYER_GROUND][uindex];
 
 		/*
 		**	Verify that the object can be selected by and is owned by the player.
 		*/
-		if (obj && obj->Is_Techno() && ((TechnoClass *)obj)->IsDiscoveredByPlayer && obj->Class_Of().IsSelectable && obj->Owner() == PlayerPtr->Class->House) {
+		if (obj && obj->Is_Techno() && ((TechnoClass *)obj)->Is_Discovered_By_Player() && obj->Class_Of().IsSelectable && obj->Owner() == PlayerPtr->Class->House) {
 			if (!firstobj) firstobj = obj;
 			if (foundmatch) return(obj);
 			if (object == obj) foundmatch = true;
@@ -2311,7 +2623,7 @@ ObjectClass * DisplayClass::Prev_Object(ObjectClass * object)
 		/*
 		**	Verify that the object can be selected by and is owned by the player.
 		*/
-		if (obj && obj->Is_Techno() && ((TechnoClass *)obj)->IsDiscoveredByPlayer && obj->Class_Of().IsSelectable && obj->Owner() == PlayerPtr->Class->House) {
+		if (obj && obj->Is_Techno() && ((TechnoClass *)obj)->Is_Discovered_By_Player() && obj->Class_Of().IsSelectable && obj->Owner() == PlayerPtr->Class->House) {
 			if (!firstobj) firstobj = obj;
 			if (foundmatch) return(obj);
 			if (object == obj) foundmatch = true;
@@ -2353,7 +2665,9 @@ COORDINATE DisplayClass::Pixel_To_Coord(int x, int y)
 	**	If pixel coordinate is over the tactical map, then translate it into a coordinate
 	**	value. If not, then just return with NULL.
 	*/
-	if ((unsigned)x < TacLeptonWidth && (unsigned)y < TacLeptonHeight) {
+	// Possibly ignore the view constraints if we aren't using the internal renderer. ST - 4/17/2019 9:06AM
+	//if (x < TacLeptonWidth && y < TacLeptonHeight) {
+	if (IgnoreViewConstraints || (x < TacLeptonWidth && y < TacLeptonHeight)) {
 		return(Coord_Add(TacticalCoord, XY_Coord(x, y)));
 	}
 	return(0);
@@ -2530,7 +2844,7 @@ CELL DisplayClass::Calculated_Cell(SourceType dir, HousesType house)
 				**	units.
 				*/
 				int counter2 = 0;
-				for (int index = 1; index < counter-1; index++) {
+				for (int index = 1; index < (int)counter-1; index++) {
 					if (Cell_X(cells[index-1])+1 == Cell_X(cells[index]) && Cell_X(cells[index+1])-1 == Cell_X(cells[index])) {
 						alternate[counter2++] = cells[index];
 					}
@@ -2590,6 +2904,8 @@ CELL DisplayClass::Calculated_Cell(SourceType dir, HousesType house)
  * INPUT:   coord1   -- Coordinate of one corner of the selection region.                      *
  *                                                                                             *
  *          coord2   -- The opposite corner of the selection region.                           *
+  *                                                                                             *
+ *          additive -- Does this add to the existing selection or replace it.                 *
  *                                                                                             *
  * OUTPUT:  none                                                                               *
  *                                                                                             *
@@ -2599,7 +2915,14 @@ CELL DisplayClass::Calculated_Cell(SourceType dir, HousesType house)
  *   01/19/1995 JLB : Created.                                                                 *
  *   04/25/1995 JLB : Limited to non-building type.                                            *
  *=============================================================================================*/
-void DisplayClass::Select_These(COORDINATE coord1, COORDINATE coord2)
+static bool should_exclude_from_selection(ObjectClass* obj)
+{
+	return (obj->What_Am_I() == RTTI_UNIT) &&
+		(((UnitClass *)obj)->Class->IsToHarvest ||
+		*((UnitClass *)obj) == UNIT_MCV);
+}
+
+void DisplayClass::Select_These(COORDINATE coord1, COORDINATE coord2, bool additive)
 {
 	COORDINATE tcoord = TacticalCoord;	//Cell_Coord(TacticalCell) & 0xFF00FF00L;
 
@@ -2629,7 +2952,9 @@ void DisplayClass::Select_These(COORDINATE coord1, COORDINATE coord2)
 	**	Sweep through all ground layer objects and select the ones within the
 	**	bounding box.
 	*/
+	if (!additive) {
 	Unselect_All();
+	}
 	AllowVoice = true;
 	for (int index = 0; index < Layer[LAYER_GROUND].Count(); index++) {
 		ObjectClass * obj = Layer[LAYER_GROUND][index];
@@ -2641,16 +2966,104 @@ void DisplayClass::Select_These(COORDINATE coord1, COORDINATE coord2)
 		**	Only try to select objects that are owned by the player, are allowed to be
 		**	selected, and are within the bouding box.
 		*/
-		if (	obj->Owner() == PlayerPtr->Class->House &&
-				obj->Class_Of().IsSelectable &&
+		if (	obj->Class_Of().IsSelectable &&
 				obj->What_Am_I() != RTTI_BUILDING &&
+				(!obj->Is_Techno() || !((TechnoClass*)obj)->Is_Cloaked(PlayerPtr)) &&
 				x >= x1 && x <= x2 && y >= y1 && y <= y2) {
+			bool old_allow_voice = AllowVoice;
+			bool is_player_controlled = obj->Owner() == PlayerPtr->Class->House;
+			AllowVoice &= is_player_controlled;
+			if (obj->Select(true)) {
+				if (is_player_controlled) {
+					old_allow_voice = false;
+				}
+			}
+			AllowVoice = old_allow_voice;
+		}
+	}
 
-			if (obj->Select()) {
-				AllowVoice = false;
+	/*
+	**	Select any aircraft with the bounding box.
+	*/
+	for (int air_index = 0; air_index < Aircraft.Count(); air_index++) {
+		AircraftClass * aircraft = Aircraft.Ptr(air_index);
+		COORDINATE ocoord = Coord_Add(aircraft->Center_Coord(), XY_Coord(0, -Pixel_To_Lepton(aircraft->Altitude)));
+		int x = Coord_X(ocoord);
+		int y = Coord_Y(ocoord);
+
+		/*
+		**	Only try to select objects that are owned by the player, are allowed to be
+		**	selected, and are within the bounding box.
+		*/
+		if (	aircraft->Class_Of().IsSelectable &&
+				!aircraft->Is_Cloaked(PlayerPtr) &&
+				!aircraft->Is_Selected_By_Player() &&
+				x >= x1 && x <= x2 && y >= y1 && y <= y2) {
+			bool old_allow_voice = AllowVoice;
+			bool is_player_controlled = aircraft->Owner() == PlayerPtr->Class->House;
+			AllowVoice &= is_player_controlled;
+			if (aircraft->Select(true)) {
+				if (is_player_controlled) {
+					old_allow_voice = false;
+				}
+		}
+			AllowVoice = old_allow_voice;
+	}
+	}
+
+	/*
+	** If a mix of player and non-player controlled units were selected, make sure non-player controlled units are de-selected
+	*/
+	bool player_controlled_units = false, non_player_controlled_units = false;
+	for (int i = 0; (i < CurrentObject.Count()) && (!player_controlled_units || !non_player_controlled_units); ++i) {
+		HouseClass * hptr = HouseClass::As_Pointer(CurrentObject[i]->Owner());
+		if (CurrentObject[i]->Owner() == PlayerPtr->Class->House) {
+			player_controlled_units = true;
+		}
+		else {
+			non_player_controlled_units = true;
+		}
+	}
+	if (player_controlled_units && non_player_controlled_units) {
+		for (int i = 0; i < CurrentObject.Count(); ++i) {
+			HouseClass * hptr = HouseClass::As_Pointer(CurrentObject[i]->Owner());
+			if (CurrentObject[i]->Owner() != PlayerPtr->Class->House) {
+				int count_before = CurrentObject.Count();
+				CurrentObject[i]->Unselect();
+				if (count_before <= CurrentObject.Count()) {
+					GlyphX_Debug_Print("Select_These failed to remove an object");
+					CurrentObject.Delete(CurrentObject[i]);
+				}
+				--i;
 			}
 		}
 	}
+
+	/*
+	** If player-controlled units are non-additively selected, remove harvesters and MCVs if they aren't the only types of units selected
+	*/
+	if (!additive && player_controlled_units) {
+		bool any_to_exclude = false, all_to_exclude = true;
+		for (int i = 0; i < CurrentObject.Count(); ++i) {
+			bool exclude = should_exclude_from_selection(CurrentObject[i]);
+			any_to_exclude |= exclude;
+			all_to_exclude &= exclude;
+		}
+		if (any_to_exclude && !all_to_exclude) {
+			for (int i = 0; i < CurrentObject.Count(); ++i) {
+				if (should_exclude_from_selection(CurrentObject[i])) {
+					int count_before = CurrentObject.Count();
+					CurrentObject[i]->Unselect();
+					if (count_before <= CurrentObject.Count()) {
+						GlyphX_Debug_Print("Select_These failed to remove an object");
+						CurrentObject.Delete(CurrentObject[i]);
+					}
+					--i;
+				}
+			}
+		}
+	}
+
 	AllowVoice = true;
 }
 
@@ -2760,7 +3173,7 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType & key)
 	CELL cell = Coord_Cell(coord);
 //	CELL cell = Map.Click_Cell_Calc(x, y);
 	if (coord) {
-		shadow = (!Map[cell].IsVisible && !Debug_Unshroud);
+		shadow = (!Map[cell].Is_Visible(PlayerPtr) && !Debug_Unshroud);					// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
 		x -= Map.TacPixelX;
 		y -= Map.TacPixelY;
 
@@ -2794,9 +3207,9 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType & key)
 		*/
 		if (CurrentObject.Count()) {
 			if (object) {
-				action = CurrentObject[0]->What_Action(object);
+				action = Best_Object_Action(object);
 			} else {
-				action = CurrentObject[0]->What_Action(cell);
+				action = Best_Object_Action(cell);
 			}
 		} else {
 			if (object && object->Class_Of().IsSelectable) {
@@ -2914,6 +3327,158 @@ int DisplayClass::TacticalClass::Action(unsigned flags, KeyNumType & key)
 	return(GadgetClass::Action(0, key));
 }
 
+/***********************************************************************************************
+ * DisplayClass::TacticalClass::Selection_At_Mouse --  Object selection								  *
+ *																															  *
+ *     Selects any objects at the current mouse position.		                                *
+ *																													        *
+ *                                                                                             *
+ * INPUT:   flags -- The gadget event flags that triggered the call to this function.          *
+ *                                                                                             *
+ *          key   -- A reference to the keyboard event (if any).                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Should processing be aborted on any succeeding buttons in the chain?         *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   2019/09/17  JAS					                                                              *
+ *=============================================================================================*/
+int DisplayClass::TacticalClass::Selection_At_Mouse(unsigned flags, KeyNumType & key)
+{
+	int		x, y;					// Sub cell pixel coordinates.
+	bool edge = false;
+	if (flags & (LEFTPRESS | LEFTRELEASE | RIGHTPRESS | RIGHTRELEASE)) {
+		x = _Kbd->MouseQX;
+		y = _Kbd->MouseQY;
+	}
+	else {
+		x = Get_Mouse_X();
+		y = Get_Mouse_Y();
+
+		if (x == 0 || y == 199 || x == 319) edge = true;
+	}
+	COORDINATE coord = Map.Pixel_To_Coord(x, y);
+	CELL cell = Coord_Cell(coord);
+
+	if (coord) {
+		bool shadow = (!Map[cell].Is_Visible(PlayerPtr) && !Debug_Unshroud);					// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
+		x -= Map.TacPixelX;
+		y -= Map.TacPixelY;
+
+		/*
+		** Cause any displayed cursor to move along with the mouse cursor.
+		*/
+		if (cell != Map.ZoneCell) {
+			Map.Set_Cursor_Pos(cell);
+		}
+
+		ObjectClass* object = nullptr;
+
+		/*
+		**	Determine the object that the mouse is currently over.
+		*/
+		if (!shadow) {
+			object = Map.Close_Object(coord);
+		}
+
+		if (object != nullptr)
+		{
+			bool shiftdown = DLL_Export_Get_Input_Key_State(KN_LSHIFT);
+
+			if (shiftdown)
+			{
+				Map.Mouse_Left_Release(cell, x, y, object, ACTION_TOGGLE_SELECT);
+			}
+			else
+			{
+				Map.Mouse_Left_Release(cell, x, y, object, ACTION_SELECT);
+			}
+
+		}
+		else
+		{
+			Unselect_All();
+		}
+	}
+
+	return 0;
+}
+
+/***********************************************************************************************
+ * DisplayClass::TacticalClass::Command_Object --  Commanding Units								     *
+ *																															  *
+ *     Issues a command to the currently selected unit.			                                *
+ *																													        *
+ *                                                                                             *
+ * INPUT:   flags -- The gadget event flags that triggered the call to this function.          *
+ *                                                                                             *
+ *          key   -- A reference to the keyboard event (if any).                               *
+ *                                                                                             *
+ * OUTPUT:  bool; Should processing be aborted on any succeeding buttons in the chain?         *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   2019/09/17  JAS					                                                              *
+ *=============================================================================================*/
+int DisplayClass::TacticalClass::Command_Object(unsigned flags, KeyNumType & key)
+{
+	int		x, y;					// Sub cell pixel coordinates.
+	bool edge = false;
+	if (flags & (LEFTPRESS | LEFTRELEASE | RIGHTPRESS | RIGHTRELEASE)) {
+		x = _Kbd->MouseQX;
+		y = _Kbd->MouseQY;
+	}
+	else {
+		x = Get_Mouse_X();
+		y = Get_Mouse_Y();
+
+		if (x == 0 || y == 199 || x == 319) edge = true;
+	}
+	COORDINATE coord = Map.Pixel_To_Coord(x, y);
+	CELL cell = Coord_Cell(coord);
+
+	ActionType action = ACTION_NONE;
+
+	if (coord) {
+		bool shadow = (!Map[cell].Is_Visible(PlayerPtr) && !Debug_Unshroud);					// Use PlayerPtr since we won't be rendering in MP. ST - 3/6/2019 2:49PM
+		x -= Map.TacPixelX;
+		y -= Map.TacPixelY;
+
+		/*
+		** Cause any displayed cursor to move along with the mouse cursor.
+		*/
+		if (cell != Map.ZoneCell) {
+			Map.Set_Cursor_Pos(cell);
+		}
+
+		ObjectClass* object = nullptr;
+
+		/*
+		**	Determine the object that the mouse is currently over.
+		*/
+		if (!shadow) {
+			object = Map.Close_Object(coord);
+		}
+
+		if (CurrentObject.Count()) {
+			if (object) {
+				action = Best_Object_Action(object);
+			}
+			else {
+				action = Best_Object_Action(cell);
+			}
+		}
+
+		if (action != ACTION_SELECT)
+		{
+			Map.Mouse_Left_Release(cell, x, y, object, action);
+		}
+	}
+	return 0;
+}
+
 
 /***********************************************************************************************
  * DisplayClass::Mouse_Right_Press -- Handles the right mouse button press.                    *
@@ -3023,8 +3588,15 @@ void DisplayClass::Mouse_Left_Up(bool shadow, ObjectClass * object, ActionType a
 				break;
 
 			case ACTION_NOMOVE:
-				if (CurrentObject.Count() && CurrentObject[0]->What_Am_I() == RTTI_AIRCRAFT) {
-					Set_Default_Mouse(MOUSE_NO_MOVE, wwsmall);
+				if (CurrentObject.Count()) {
+					MouseType mouse_type = MOUSE_NO_MOVE;
+					for (int i = 0; i < CurrentObject.Count(); ++i) {
+						if (CurrentObject[i]->What_Am_I() != RTTI_AIRCRAFT) {
+							mouse_type = MOUSE_CAN_MOVE;
+							break;
+						}
+					}
+					Set_Default_Mouse(mouse_type, wwsmall);
 					break;
 				}
 				// Fall into next case for non aircraft object types.
@@ -3108,12 +3680,16 @@ void DisplayClass::Mouse_Left_Up(bool shadow, ObjectClass * object, ActionType a
 				Set_Default_Mouse(MOUSE_AIR_STRIKE, wwsmall);
 				break;
 
+			case ACTION_TOGGLE_PRIMARY:
+				Set_Default_Mouse(MOUSE_DEPLOY, wwsmall);
+				break;
+
 			default:
 				Set_Default_Mouse(MOUSE_NORMAL, wwsmall);
 				break;
 		}
 	}
-
+#if 0
 	/*
 	**	Give a generic help message when over shadow terrain.
 	*/
@@ -3182,6 +3758,7 @@ void DisplayClass::Mouse_Left_Up(bool shadow, ObjectClass * object, ActionType a
 			Help_Text(TXT_NONE);
 		}
 	}
+#endif
 }
 
 
@@ -3252,10 +3829,10 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass * obj
 			**	Toggle the select state of the object.
 			*/
 			if (action == ACTION_TOGGLE_SELECT) {
-				if (!object || !CurrentObject.Count() || CurrentObject[0]->Owner() != PlayerPtr->Class->House) {
+				if (!object || !CurrentObject.Count()) {
 					action = ACTION_SELECT;
 				} else {
-					if (object->IsSelected) {
+					if (object->Is_Selected_By_Player()) {
 						object->Unselect();
 					} else {
 						object->Select();
@@ -3266,10 +3843,14 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass * obj
 			/*
 			**	Selection of other object action.
 			*/
-			if (action == ACTION_SELECT || (action == ACTION_NONE && object && object->Class_Of().IsSelectable && !object->IsSelected)) {
-				Unselect_All();
-				object->Select();
+			if (action == ACTION_SELECT || (action == ACTION_NONE && object && object->Class_Of().IsSelectable && !object->Is_Selected_By_Player())) {
+				if (object->Is_Selected_By_Player()) {
+					object->Unselect();
+				}
+				if (object->Select()) {
+					Unselect_All_Except(object);
 				Set_Default_Mouse(MOUSE_NORMAL, wwsmall);
+				}
 #ifdef NEVER
 				if (object->Can_Player_Fire()) {
 					Set_Default_Mouse(MOUSE_CAN_ATTACK, wwsmall);
@@ -3283,7 +3864,7 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass * obj
 			**	If an action was detected as possible, then pass this action event
 			**	to all selected objects.
 			*/
-			if (action != ACTION_NONE && action != ACTION_SELECT) {
+			if (action != ACTION_NONE && action != ACTION_SELECT && action != ACTION_TOGGLE_SELECT) {
 
 				/*
 				**	Pass the action to all the selected objects. But first, redetermine
@@ -3295,12 +3876,17 @@ void DisplayClass::Mouse_Left_Release(CELL cell, int x, int y, ObjectClass * obj
 				AllowVoice = true;
 				for (int index = 0; index < CurrentObject.Count(); index++) {
 					ObjectClass * tobject = CurrentObject[index];
+					ActionType action = ACTION_NONE;
 					if (object) {
-						tobject->Active_Click_With(tobject->What_Action(object), object);
+						action = tobject->What_Action(object);
+						tobject->Active_Click_With(action, object);
 					} else {
-						tobject->Active_Click_With(tobject->What_Action(cell), cell);
+						action = tobject->What_Action(cell);
+						tobject->Active_Click_With(action, cell);
 					}
+					if (action != ACTION_NONE) {
 					AllowVoice = false;
+					}
 				}
 				AllowVoice = true;
 
@@ -3426,6 +4012,9 @@ void DisplayClass::Mouse_Left_Held(int x, int y)
 }
 
 
+// Needed to accomodate Glyphx client sidebar. ST - 4/12/2019 5:29PM
+extern int GlyphXClientSidebarWidthInLeptons;
+
 /***********************************************************************************************
  * DisplayClass::Set_Tactical_Position -- Sets the tactical view position.                     *
  *                                                                                             *
@@ -3446,10 +4035,10 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
 	/*
 	**	Bound the desired location to fit the legal map edges.
 	*/
-	int xx = Coord_X(coord) - Cell_To_Lepton(MapCellX);
-	int yy = Coord_Y(coord) - Cell_To_Lepton(MapCellY);
+	int xx = 0;// Coord_X(coord) - Cell_To_Lepton(MapCellX);
+	int yy = 0;// Coord_Y(coord) - Cell_To_Lepton(MapCellY);
 
-	Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, Cell_To_Lepton(MapCellWidth), Cell_To_Lepton(MapCellHeight));
+	Confine_Rect(&xx, &yy, TacLeptonWidth, TacLeptonHeight, Cell_To_Lepton(MapCellWidth) + GlyphXClientSidebarWidthInLeptons, Cell_To_Lepton(MapCellHeight));		// Needed to accomodate Glyphx client sidebar. ST - 4/12/2019 5:29PM
 	coord = XY_Coord(xx + Cell_To_Lepton(MapCellX), yy + Cell_To_Lepton(MapCellY));
 
 	if (ScenarioInit) {
@@ -3468,7 +4057,7 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
  *                                                                                             *
  * INPUT:   none                                                                               *
  *                                                                                             *
- * OUTPUT:  none                                                                               *
+ * OUTPUT:  x, y -- Player starting location                                                   *
  *                                                                                             *
  * WARNINGS:   none                                                                            *
  *                                                                                             *
@@ -3476,17 +4065,18 @@ void DisplayClass::Set_Tactical_Position(COORDINATE coord)
  *   02/28/1995 JLB : Commented.                                                               *
  *   06/26/1995 JLB : Fixed building loop.                                                     *
  *=============================================================================================*/
-void DisplayClass::Compute_Start_Pos(void)
+void DisplayClass::Compute_Start_Pos(long& x, long& y)
 {
 	/*
 	**	Find the summation cell-x & cell-y for all the player's units, infantry,
 	**	and buildings.  Buildings are weighted so that they count 16 times more
 	**	than units or infantry.
 	*/
-	long x = 0;
-	long y = 0;
+	x = 0;
+	y = 0;
 	long num = 0;
-	for (int i = 0; i < Infantry.Count(); i++) {
+	int i;
+	for (i = 0; i < Infantry.Count(); i++) {
 		InfantryClass * infp = Infantry.Ptr(i);
 		if (!infp->IsInLimbo && infp->House == PlayerPtr) {
 			x += (long)Coord_XCell (infp->Coord);
@@ -3526,38 +4116,6 @@ void DisplayClass::Compute_Start_Pos(void)
 		y /= num;
 	} else {
 		y = 0;
-	}
-
-	/*
-	**	Since the TacticalCell (starting cell) represents the screen's upper-left
-	**	corner, adjust for that.
-	*/
-	x -= (Lepton_To_Cell(TacLeptonWidth) / 2);
-	y -= (Lepton_To_Cell(TacLeptonHeight) / 2);
-
-	/*
-	**	Clip the computed x,y cell coords to the map's size.
-	*/
-	if (x < MapCellX) {
-		x = MapCellX;
-	}
-	if (x + Lepton_To_Cell(TacLeptonWidth) > MapCellX + MapCellWidth) {
-		x = MapCellX + MapCellWidth - Lepton_To_Cell(TacLeptonWidth);
-	}
-
-	if (y < MapCellY) {
-		y = MapCellY;
-	}
-	if (y + Lepton_To_Cell(TacLeptonHeight) > MapCellY + MapCellHeight) {
-		y = MapCellY + MapCellHeight - Lepton_To_Cell(TacLeptonHeight);
-	}
-
-	/*
-	**	Set our TacticalCell
-	*/
-	Set_Tactical_Position(Cell_Coord(XY_Cell(x, y)));
-	for (int index = 0; index < sizeof(Views)/sizeof(Views[0]); index++) {
-		Views[index] = Coord_Cell(TacticalCoord);
 	}
 }
 
@@ -3678,8 +4236,8 @@ bool DisplayClass::In_View(register CELL cell)
 	COORDINATE coord = Cell_Coord(cell) & 0xFF00FF00L;
 	COORDINATE tcoord = TacticalCoord & 0xFF00FF00L;
 
-	if ((unsigned)(Coord_X(coord) - Coord_X(tcoord)) > TacLeptonWidth+255) return(false);
-	if ((unsigned)(Coord_Y(coord) - Coord_Y(tcoord)) > TacLeptonHeight+255) return(false);
+	if ((Coord_X(coord) - Coord_X(tcoord)) > TacLeptonWidth+255) return(false);
+	if ((Coord_Y(coord) - Coord_Y(tcoord)) > TacLeptonHeight+255) return(false);
 	return(true);
 
 #ifdef OBSOLETE
@@ -3711,9 +4269,10 @@ COORDINATE DisplayClass::Closest_Free_Spot(COORDINATE coord, bool any) const
 
 bool DisplayClass::Is_Spot_Free(COORDINATE coord) const
 {
-	if (coord & 0xC000C000) {
-		return(0x00800080);
-	}
+	// This doesn't seem right... ST - 12/18/2018 10:09AM
+	//if (coord & 0xC000C000) {
+	//	return(0x00800080);
+	//}
 	return (*this)[Coord_Cell(coord)].Is_Spot_Free(CellClass::Spot_Index(coord));
 }
 
@@ -3726,14 +4285,14 @@ bool DisplayClass::Is_Spot_Free(COORDINATE coord) const
  *                                                                                             *
  * INPUT:   none                                                                               *
  *                                                                                             *
- * OUTPUT:  none                                                                               *
+ * OUTPUT:  The center coordinate.                                                             *
  *                                                                                             *
  * WARNINGS:   The map position changes by this routine.                                       *
  *                                                                                             *
  * HISTORY:                                                                                    *
  *   08/22/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
-void DisplayClass::Center_Map(void)
+COORDINATE DisplayClass::Center_Map(void)
 {
 	if (CurrentObject.Count()) {
 		unsigned x = 0;
@@ -3749,5 +4308,111 @@ void DisplayClass::Center_Map(void)
 		x /= CurrentObject.Count();
 		y /= CurrentObject.Count();
 		Set_Tactical_Position(XY_Coord(x - (TacLeptonWidth/2), y - (TacLeptonHeight/2)));
+
+		return XY_Coord(x, y);
 	}
+
+	return 0;
+}
+
+static ActionType _priority_actions[] = {
+	ACTION_ATTACK,
+	ACTION_ENTER,
+	ACTION_REPAIR,
+	ACTION_SABOTAGE,
+	ACTION_CAPTURE,
+	ACTION_MOVE
+};
+
+static int get_action_priority(ActionType action)
+{
+	for (int i = 0; i < sizeof(_priority_actions) / sizeof(_priority_actions[0]); ++i) {
+		if (_priority_actions[i] == action) {
+			return i;
+		}
+	}
+	return INT_MAX;
+}
+
+template <typename T>
+static int index_of(const DynamicVectorClass<T*>& list, T* object)
+{
+	for (int i = 0; i < list.Count(); i++) {
+		if (list[i] == object) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+template <typename T>
+static ObjectClass* Best_Object_With_ActionT(DynamicVectorClass<ObjectClass*>& objects, T subject)
+{
+	DynamicVectorClass<const ObjectTypeClass*> checked_types;
+
+	if (objects.Count()) {
+		int best_priority = INT_MAX;
+		ObjectClass* best_object = objects[0];
+		for (int i = 0; i < objects.Count(); ++i) {
+			ObjectClass* object = objects[i];
+			const ObjectTypeClass* type = &object->Class_Of();
+			if (index_of(checked_types, type) != -1) {
+				continue;
+			}
+			checked_types.Add(type);
+			ActionType action = object->What_Action(subject);
+			int priority = get_action_priority(action);
+			if (priority < best_priority) {
+				best_priority = priority;
+				best_object = object;
+				if (best_priority == 0) {
+					break;
+				}
+			}
+		}
+		return best_object;
+	}
+	return NULL;
+}
+
+ObjectClass* Best_Object_With_Action(DynamicVectorClass<ObjectClass*>& objects, ObjectClass* object)
+{
+	return Best_Object_With_ActionT(objects, object);
+}
+
+ObjectClass* Best_Object_With_Action(DynamicVectorClass<ObjectClass*>& objects, CELL cell)
+{
+	return Best_Object_With_ActionT(objects, cell);
+}
+
+ActionType Best_Object_Action(DynamicVectorClass<ObjectClass*>& objects, ObjectClass* object)
+{
+	ObjectClass* obj = Best_Object_With_Action(objects, object);
+	return (obj != NULL) ? obj->What_Action(object) : ACTION_NONE;
+}
+
+ActionType Best_Object_Action(DynamicVectorClass<ObjectClass*>& objects, CELL cell)
+{
+	ObjectClass* obj = Best_Object_With_Action(objects, cell);
+	return (obj != NULL) ? obj->What_Action(cell) : ACTION_NONE;
+}
+
+ObjectClass* Best_Object_With_Action(ObjectClass* object)
+{
+	return Best_Object_With_Action(CurrentObject.Raw(), object);
+}
+
+ObjectClass* Best_Object_With_Action(CELL cell)
+{
+	return Best_Object_With_Action(CurrentObject.Raw(), cell);
+}
+
+ActionType Best_Object_Action(ObjectClass* object)
+{
+	return Best_Object_Action(CurrentObject.Raw(), object);
+}
+
+ActionType Best_Object_Action(CELL cell)
+{
+	return Best_Object_Action(CurrentObject.Raw(), cell);
 }

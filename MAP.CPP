@@ -113,6 +113,26 @@ void MapClass::One_Time(void)
 	CellTriggers.Resize(MAP_CELL_TOTAL);
 }
 
+////////////////////////////////////////////////////
+// Added this function to allow the editor to setup the map without setting up the entire system. - 06/18/2019 JAS
+void MapClass::One_Time_Editor(void)
+{
+	XSize = MAP_CELL_W;
+	YSize = MAP_CELL_H;
+	Size = XSize * YSize;
+
+	/*
+	**	Allocate the cell array.
+	*/
+	Alloc_Cells();
+
+	/*
+	**	Init the CellTriggers array to the required size.
+	*/
+	CellTriggers.Resize(MAP_CELL_TOTAL);
+}
+// End of change. - 06/15/2019 JAS
+////////////////////////////////////////////////////
 
 /***********************************************************************************************
  * MapClass::Init_Clear -- clears the map & buffers to a known state                           *
@@ -222,14 +242,8 @@ void MapClass::Init_Cells(void)
 	Free_Cells();
 	Alloc_Cells();
 #else
-	memset(&Map[0], 0, sizeof(CellClass) * (MAP_CELL_TOTAL/2));
-	memset(&Map[MAP_CELL_TOTAL/2], 0, sizeof(CellClass) * (MAP_CELL_TOTAL/2));
 	for (int index = 0; index < MAP_CELL_TOTAL; index++) {
-		Map[index].Overlay = OVERLAY_NONE;
-		Map[index].Smudge = SMUDGE_NONE;
-		Map[index].TType = TEMPLATE_NONE;
-		Map[index].Owner = HOUSE_NONE;
-		Map[index].InfType = HOUSE_NONE;
+		Map[index] = CellClass();
 	}
 #endif
 }
@@ -271,7 +285,9 @@ void MapClass::Set_Map_Dimensions(int x, int y, int w, int h)
  *    called. Since it deals with MANY cells, it needs to be extremely                         *
  *    fast.                                                                                    *
  *                                                                                             *
- * INPUT:   cell     -- The coordinate that the sighting originates from.                      *
+ * INPUT:   house		-- Player to perform the visibility update for                            *
+ *                                                                                             *
+ * 			cell     -- The coordinate that the sighting originates from.                      *
  *                                                                                             *
  *          sightrange-- The distance in cells that sighting extends.                          *
  *                                                                                             *
@@ -288,12 +304,18 @@ void MapClass::Set_Map_Dimensions(int x, int y, int w, int h)
  *   05/19/1992 JLB : Created.                                                                 *
  *   03/08/1994 JLB : Updated to use sight table and incremental flag.                         *
  *   05/18/1994 JLB : Converted to member function.                                            *
+ *   03/06/2019 ST  : Added HouseClass pointer parameter for new multiplayer code              *
  *=============================================================================================*/
-void MapClass::Sight_From(CELL cell, int sightrange, bool incremental)
+void MapClass::Sight_From(HouseClass *house, CELL cell, int sightrange, bool incremental)
 {
 	int xx;				// Center cell X coordinate (bounds checking).
 	int const *ptr;	// Offset pointer.
 	int count;			// Counter for number of offsets to process.
+
+	// Added. ST - 3/6/2019 1:50PM
+	if ((house == NULL || house->IsHuman == false) && !ShareAllyVisibility) {
+		return;
+	}
 
 	/*
 	**	Units that are off-map cannot sight.
@@ -343,9 +365,9 @@ void MapClass::Sight_From(CELL cell, int sightrange, bool incremental)
 		**	adjacent cells as well. For full scans, just update
 		**	the cell itself.
 		*/
-		if (!(*this)[newcell].IsMapped) {
-			Map.Map_Cell(newcell, PlayerPtr);
-		}
+		// Pass the house through, instead of assuming it's the local player. ST - 3/6/2019 10:26AM
+		//Map.Map_Cell(newcell, PlayerPtr);
+		Map.Map_Cell(newcell, house, true);
 	}
 }
 
@@ -670,6 +692,95 @@ bool MapClass::Read_Binary(char const * root, unsigned long *crc)
 		**	an illegal icon was specified, then replace it with clear terrain.
 		*/
 		if (temp.TType != TEMPLATE_CLEAR1 && temp.TType != TEMPLATE_NONE) {
+			TemplateTypeClass const &ttype = TemplateTypeClass::As_Reference(temp.TType);
+			shape = ttype.Get_Image_Data();
+			if (shape) {
+				rawmap = Get_Icon_Set_Map(shape);
+				if (rawmap) {
+					map = (char*)rawmap;
+					if ((temp.TIcon >= (ttype.Width * ttype.Height)) || (map[temp.TIcon] == -1)) {
+						temp.TIcon = 0;
+						temp.TType = TEMPLATE_NONE;
+					}
+				}
+			}
+		}
+
+		cellptr->TType = temp.TType;
+		cellptr->TIcon = temp.TIcon;
+		cellptr->Recalc_Attributes();
+
+#ifndef DEMO
+		Add_CRC(crc, (unsigned long)cellptr->TType);
+		Add_CRC(crc, (unsigned long)cellptr->TIcon);
+#endif
+
+		cellptr++;
+	}
+
+	/*
+	**	Close the file.
+	*/
+	file.Close();
+
+	return(i == MAP_CELL_TOTAL);
+}
+
+
+/***********************************************************************************************
+ * MapClass::Read_BinaryRead_Binary_File -- reads the map's binary image file						  *
+ *                                                                                             *
+ * INPUT:                                                                                      *
+ *      fname     file path for scenario																		  *
+ *      crc       ptr to CRC value to update                                                   *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *      1 = success, 0 = failure                                                               *
+ *                                                                                             *
+ * WARNINGS:                                                                                   *
+ *      none.                                                                                  *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/28/2019 JAS : Created.                                                                  *
+ *=============================================================================================*/
+bool MapClass::Read_Binary_File(char const * fname, unsigned long *crc)
+{
+	CCFileClass file;
+
+	int i;
+	char *map;
+	void *rawmap;
+	void const * shape;
+
+	/*
+	**	Create object & open file.
+	*/
+	file.Set_Name(fname);
+	if (!file.Is_Available()) {
+		return(false);
+	}
+	file.Open(READ);
+
+	/*
+	**	Loop through all cells.
+	*/
+	CellClass * cellptr = &Map[0];
+	for (i = 0; i < MAP_CELL_TOTAL; i++) {
+		struct {
+			TemplateType TType;		// Template type.
+			unsigned char TIcon;		// Template icon number.
+		} temp;
+
+		if (file.Read(&temp, sizeof(temp)) != sizeof(temp)) break;
+		if (temp.TType == (TemplateType)255) {
+			temp.TType = TEMPLATE_NONE;
+		}
+
+		/*
+		**	Verify that the template type actually contains the template number specified. If
+		**	an illegal icon was specified, then replace it with clear terrain.
+		*/
+		if (temp.TType != TEMPLATE_CLEAR1 && temp.TType != TEMPLATE_NONE) {
 			shape = TemplateTypeClass::As_Reference(temp.TType).Get_Image_Data();
 			if (shape) {
 				rawmap = Get_Icon_Set_Map(shape);
@@ -702,6 +813,7 @@ bool MapClass::Read_Binary(char const * root, unsigned long *crc)
 
 	return(i == MAP_CELL_TOTAL);
 }
+
 
 
 /***********************************************************************************************
@@ -787,6 +899,8 @@ bool MapClass::Write_Binary(char const * root)
  *=============================================================================================*/
 void MapClass::Logic(void)
 {
+	if (Debug_Force_Crash) { *((int *)0) = 1; }
+
 	/*
 	**	Bail early if there is no allowed growth or spread of Tiberium.
 	*/
@@ -797,7 +911,8 @@ void MapClass::Logic(void)
 	**	Tiberium cells that can grow or spread.
 	*/
 	int subcount = 30;
-	for (int index = TiberiumScan; index < MAP_CELL_TOTAL; index++) {
+	int index;
+	for (index = TiberiumScan; index < MAP_CELL_TOTAL; index++) {
 		CELL cell = index;
 		if (!IsForwardScan) cell = (MAP_CELL_TOTAL-1) - index;
 		CellClass *ptr = &(*this)[cell];
@@ -836,6 +951,15 @@ void MapClass::Logic(void)
 	if (TiberiumScan >= MAP_CELL_TOTAL) {
 		int tries = 1;
 		if (Special.IsTFast || GameToPlay != GAME_NORMAL) tries = 2;
+		
+		/*
+		** Use the Tiberium setting as a multiplier on growth rate. ST - 7/1/2020 3:05PM
+		*/
+		if (GameToPlay == GAME_GLYPHX_MULTIPLAYER) {
+			if (MPlayerTiberium > 1) {
+				tries += (MPlayerTiberium - 1) << 1;
+			}
+		}
 		TiberiumScan = 0;
 		IsForwardScan = (IsForwardScan == false);
 
@@ -844,10 +968,16 @@ void MapClass::Logic(void)
 		*/
 		if (TiberiumGrowthCount) {
 			for (int i = 0; i < tries; i++) {
-				CELL cell = TiberiumGrowth[Random_Pick(0, TiberiumGrowthCount-1)];
+				int pick = Random_Pick(0, TiberiumGrowthCount-1);
+				CELL cell = TiberiumGrowth[pick];
 				CellClass * newcell = &(*this)[cell];
 				if (newcell->Land_Type() == LAND_TIBERIUM && newcell->OverlayData < 12-1) {
 					newcell->OverlayData++;
+				}
+				TiberiumGrowth[pick] = TiberiumGrowth[TiberiumGrowthCount - 1];
+				TiberiumGrowthCount--;
+				if (TiberiumGrowthCount <= 0) {
+					break;
 				}
 			}
 		}
@@ -858,7 +988,8 @@ void MapClass::Logic(void)
 		*/
 		if (TiberiumSpreadCount) {
 			for (int i = 0; i < tries; i++) {
-				CELL cell = TiberiumSpread[Random_Pick(0, TiberiumSpreadCount-1)];
+				int pick = Random_Pick(0, TiberiumSpreadCount-1);
+				CELL cell = TiberiumSpread[pick];
 
 				/*
 				**	Find a pseudo-random adjacent cell that doesn't contain any tiberium.
@@ -866,7 +997,7 @@ void MapClass::Logic(void)
 				if (Map.In_Radar(cell)) {
 					FacingType offset = Random_Pick(FACING_N, FACING_NW);
 					for (FacingType index = FACING_N; index < FACING_COUNT; index++) {
-						CellClass *newcell = &(*this)[cell].Adjacent_Cell(index+offset);
+						CellClass *newcell = (*this)[cell].Adjacent_Cell(index+offset);
 
 						if (newcell && newcell->Cell_Object() == NULL && newcell->Land_Type() == LAND_CLEAR && newcell->Overlay == OVERLAY_NONE) {
 							bool found = false;
@@ -888,6 +1019,11 @@ void MapClass::Logic(void)
 							if (found) break;
 						}
 					}
+				}
+				TiberiumSpread[pick] = TiberiumSpread[TiberiumSpreadCount - 1];
+				TiberiumSpreadCount--;
+				if (TiberiumSpreadCount <= 0) {
+					break;
 				}
 			}
 		}
@@ -932,7 +1068,8 @@ int MapClass::Cell_Region(CELL cell)
 int MapClass::Cell_Threat(CELL cell, HousesType house)
 {
 	int threat = HouseClass::As_Pointer(house)->Regions[Map.Cell_Region(Map[cell].Cell_Number())].Threat_Value();
-	if (!threat && Map[cell].IsVisible) {
+	//using function for IsVisible so we have different results for different players - JAS 2019/09/30
+	if (!threat && Map[cell].Is_Visible(house)) {
 		threat = 1;
 	}
 	return(threat);
@@ -1000,8 +1137,8 @@ int MapClass::Validate(void)
 	CELL cell;
 	TemplateType ttype;
 	unsigned char ticon;
-	TemplateTypeClass const *tclass;
-	unsigned char map[13*8];
+	//TemplateTypeClass const *tclass;
+	//unsigned char map[13*8];
 	OverlayType overlay;
 	SmudgeType smudge;
 	ObjectClass *obj;
@@ -1037,6 +1174,7 @@ if (BlubCell->Overlapper[1]) {
 		icon.  If the icon value is out of range or points to an invalide spot,
 		return an error.
 		.....................................................................*/
+#if (0)
 		if (ttype != TEMPLATE_NONE) {
 			tclass = &TemplateTypeClass::As_Reference(ttype);
 			ticon = (*this)[cell].TIcon;
@@ -1047,7 +1185,7 @@ if (BlubCell->Overlapper[1]) {
 				map[ticon]==0xff)
 				return (false);
 		}
-
+#endif
 		/*.....................................................................
 		Validate Overlay
 		.....................................................................*/
@@ -1074,14 +1212,20 @@ if (BlubCell->Overlapper[1]) {
 		.....................................................................*/
 		obj = (*this)[cell].Cell_Occupier();
 		if (obj) {
-			if (
-				((unsigned int)obj & 0xff000000) ||
-				((unsigned int)obj->Next & 0xff000000) ||
-				((unsigned int)obj->Trigger & 0xff000000) ||
-				obj->IsInLimbo ||
-				((unsigned int)Coord_Cell(obj->Coord) > 4095)
-				)
+			
+			volatile TARGET target = obj->As_Target();		// This will do some internal verification
+			
+			if (!obj->IsActive) {
+				return false;
+			}
+
+			if (obj->IsInLimbo) {
+				return false;
+			}
+				
+			if (((unsigned int)Coord_Cell(obj->Coord) > 4095)) {
 				return (false);
+			}
 		}
 
 		/*.....................................................................
@@ -1090,19 +1234,146 @@ if (BlubCell->Overlapper[1]) {
 		for (i = 0; i < 3; i++) {
 			obj = (*this)[cell].Overlapper[i];
 			if (obj) {
-				if (
-					((unsigned int)obj & 0xff000000) ||
-					((unsigned int)obj->Next & 0xff000000) ||
-					((unsigned int)obj->Trigger & 0xff000000) ||
-					obj->IsInLimbo ||
-					((unsigned int)Coord_Cell(obj->Coord) > 4095)
-					)
+				
+				volatile TARGET target = obj->As_Target();		// This will do some internal verification
+
+				if (!obj->IsActive) {
+					return false;
+				}
+
+				if (obj->IsInLimbo) {
+					return false;
+				}
+				
+				if (((unsigned int)Coord_Cell(obj->Coord) > 4095)) {
 					return (false);
+				}
 			}
 		}
 	}
 
 	return (true);
+}
+
+
+
+/***********************************************************************************************
+ * MapClass::Clean -- Clean up dangling pointers caused by bugs in the originl code.           *
+ *                                                                                             *
+ *   Ideally, we'd fix the underlying cause of the overlappers not being cleared               *
+ *   but we can afford the CPU time now                                                        *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   4/14/2020 11:48AM ST : Created.                                                           *
+ *=============================================================================================*/
+void MapClass::Clean(void)
+{
+	CELL cell;
+	ObjectClass *obj;
+	int i;
+#ifndef NDEBUG	
+	char debug_message[256];
+#endif
+	bool active_fail = false;
+	bool limbo_fail = false;
+	const char *type_text = NULL;
+	const char *ini_name = NULL;
+	AbstractClass abstract_object;
+	unsigned long abstract_vtable = *(unsigned long*)&abstract_object;
+
+	/*------------------------------------------------------------------------
+	Check every cell on the map, even those that aren't displayed.
+	------------------------------------------------------------------------*/
+	for (cell = 0; cell < MAP_CELL_TOTAL; cell++) {
+
+		/*.....................................................................
+		Validate Occupier
+		.....................................................................*/
+		(*this)[cell].Cell_Occupier();
+
+		/*.....................................................................
+		Validate Overlappers
+		.....................................................................*/
+		for (i = 0; i < 3; i++) {
+			obj = (*this)[cell].Overlapper[i];
+			if (obj) {
+				
+				if (!obj->IsActive) {
+					(*this)[cell].Overlapper[i] = NULL;
+					active_fail = true;
+				}
+
+				if (!active_fail && obj->IsInLimbo) {
+					(*this)[cell].Overlapper[i] = NULL;
+					limbo_fail = true;
+				}
+
+				if (active_fail || limbo_fail) {
+#ifndef NDEBUG					
+					/*
+					** This object is likely deleted. 
+					*/
+					if (abstract_vtable == *(unsigned long*)obj) {
+						type_text = "Abstract";
+						ini_name = "UNKNOWN";
+					} else {
+
+						RTTIType type = obj->What_Am_I();
+	
+						switch (type) {
+							default:
+								type_text = "Unknown";
+								break;
+
+							case RTTI_INFANTRY:
+								type_text = "Infantry";
+								break;
+						
+							case RTTI_UNIT:
+								type_text = "Unit";
+								break;
+						
+							case RTTI_AIRCRAFT:
+								type_text = "Aircraft";
+								break;
+					
+							case RTTI_BUILDING:
+								type_text = "Building";
+								break;
+
+							case RTTI_BULLET:
+								type_text = "Bullet";
+								break;
+
+							case RTTI_ANIM:
+								type_text = "Anim";
+								break;
+
+							case RTTI_SMUDGE:
+								type_text = "Smudge";
+								break;
+
+							case RTTI_TERRAIN:
+								type_text = "Terrain";
+								break;
+						}
+
+						ini_name = obj->Class_Of().IniName;
+					}
+
+					sprintf_s(debug_message, sizeof(debug_message) - 1, "Cleaned %s overlapper in cell %08X. Type=%s, IniName=%s", active_fail ? "inactive" : "limbo", cell, type_text, ini_name);
+					GlyphX_Debug_Print(debug_message);
+#endif //NDEBUG					
+				}
+			}
+		}
+	}
 }
 
 
@@ -1151,13 +1422,15 @@ ObjectClass * MapClass::Close_Object(COORDINATE coord) const
 			while (o) {
 
 				/*
-				**	Special case check to ignore cloaked object if not owned by the player.
+				**	Special case check to ignore cloaked object if not allied with the player.
 				*/
-				if (!o->Is_Techno() || ((TechnoClass *)o)->IsOwnedByPlayer || ((TechnoClass *)o)->Cloak != CLOAKED) {
+				// Changed for multiplayer. ST - 3/13/2019 5:38PM
+				if (!o->Is_Techno() || !((TechnoClass *)o)->Is_Cloaked(PlayerPtr)) {
+				//if (!o->Is_Techno() || ((TechnoClass *)o)->IsOwnedByPlayer || ((TechnoClass *)o)->Cloak != CLOAKED) {
 					int d=-1;
 					if (o->What_Am_I() == RTTI_BUILDING) {
 						d = Distance(coord, Cell_Coord(newcell));
-						if (d > 0x00B5) d = -1;
+						if (d > 0x00C0) d = -1;
 					} else {
 						d = Distance(coord, o->Center_Coord());
 					}
@@ -1172,12 +1445,155 @@ ObjectClass * MapClass::Close_Object(COORDINATE coord) const
 	}
 
 	/*
+	** Handle aircraft selection separately, since they aren't tracked in cells while flying
+	*/
+	for (int index = 0; index < Aircraft.Count(); index++) {
+		AircraftClass * aircraft = Aircraft.Ptr(index);
+
+		if (aircraft->In_Which_Layer() != LAYER_GROUND) {
+			if (!aircraft->Is_Cloaked(PlayerPtr)) {
+				int d = Distance(coord, Coord_Add(aircraft->Center_Coord(), XY_Coord(0, -Pixel_To_Lepton(aircraft->Altitude))));
+				if (d >= 0 && (!object || d < distance)) {
+					distance = d;
+					object = aircraft;
+				}
+			}
+		}
+	}
+
+	/*
 	**	Only return the object if it is within 1/4 cell distance from the specified
 	**	coordinate.
 	*/
-	if (object && distance > 0xB5) {
+	if (object && distance > 0xC0) {
 		object = 0;
 	}
 	return(object);
 }
 
+
+
+
+#ifdef USE_RA_AI
+
+/*
+** Nearby_Location pulled in from RA for AI. ST - 7/24/2019 5:54PM
+*/
+#ifndef ARRAY_SIZE
+#define ARRAY_SIZE(a)	(sizeof(a)/sizeof(a[0]))
+#endif
+
+/***********************************************************************************************
+ * MapClass::Nearby_Location -- Finds a generally clear location near a specified cell.        *
+ *                                                                                             *
+ *    This routine is used to find a location that probably will be ok to move to that is      *
+ *    located as close as possible to the specified cell. The computer uses this when it has   *
+ *    determined the ideal location for an object, but then needs to give a valid movement     *
+ *    destination to a unit.                                                                   *
+ *                                                                                             *
+ * INPUT:   cell  -- The cell that scanning should radiate out from.                           *
+ *                                                                                             *
+ *          zone  -- The zone that must be matched to find a legal location (value of -1 means *
+ *                   any zone will do).                                                        *
+ *                                                                                             *
+ *                                                                                             *
+ *          check -- The type of zone to check against. Only valid if a zone value is given.   *
+ *                                                                                             *
+ * OUTPUT:  Returns with the cell that is generally clear (legal to move to) that is close     *
+ *          to the specified cell.                                                             *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/05/1995 JLB : Created.                                                                 *
+ *=============================================================================================*/
+CELL MapClass::Nearby_Location(CELL cell) const	//, SpeedType speed, int zone, MZoneType check) const
+{
+	CELL topten[10];
+	int count = 0;
+	int xx = Cell_X(cell);
+	int yy = Cell_Y(cell);
+
+	/*
+	**	Determine the limits of the scanning in the four directions so that
+	**	it won't scan past the edge of the world.
+	*/
+	int left = MapCellX;
+	int right = MapCellX + MapCellWidth - 1;
+	int top = MapCellY;
+	int bottom = MapCellY + MapCellHeight - 1;
+
+	/*
+	**	Radiate outward from the specified location, looking for the closest
+	**	location that is generally clear.
+	*/
+	for (int radius = 0; radius < MAP_CELL_W; radius++) {
+		CELL newcell;
+		CellClass const * cellptr;
+
+		/*
+		**	Scan the top and bottom rows of the "box".
+		*/
+		for (int x = xx-radius; x <= xx+radius; x++) {
+			if (x >= left && x <= right) {
+				int y = yy-radius;
+				if (y >= top) {
+					newcell = XY_Cell(x, y);
+					cellptr = &Map[newcell];
+					if (Map.In_Radar(newcell) && cellptr->Is_Clear_To_Move(false, false)) {
+						topten[count++] = newcell;
+					}
+				}
+				if (count == ARRAY_SIZE(topten)) break;
+
+				y = yy+radius;
+				if (y <= bottom) {
+					newcell = XY_Cell(x, y);
+					cellptr = &Map[newcell];
+					if (Map.In_Radar(newcell) && cellptr->Is_Clear_To_Move(false, false)) {
+						topten[count++] = newcell;
+					}
+				}
+				if (count == ARRAY_SIZE(topten)) break;
+			}
+		}
+
+		if (count == ARRAY_SIZE(topten)) break;
+
+		/*
+		**	Scan the left and right columns of the "box".
+		*/
+		for (int y = yy-radius; y <= yy+radius; y++) {
+			if (y >= top && y <= bottom) {
+				int x = xx-radius;
+				if (x >= left) {
+					newcell = XY_Cell(x, y);
+					cellptr = &Map[newcell];
+					if (Map.In_Radar(newcell) && cellptr->Is_Clear_To_Move(false, false)) {
+						topten[count++] = newcell;
+					}
+				}
+				if (count == ARRAY_SIZE(topten)) break;
+
+				x = xx+radius;
+				if (x <= right) {
+					newcell = XY_Cell(x, y);
+					cellptr = &Map[newcell];
+					if (Map.In_Radar(newcell) && cellptr->Is_Clear_To_Move(false, false)) {
+						topten[count++] = newcell;
+					}
+				}
+				if (count == ARRAY_SIZE(topten)) break;
+			}
+		}
+
+		if (count > 0) break;
+	}
+
+	if (count > 0) {
+		return(topten[Frame % count]);
+	}
+	return(0);
+}
+
+#endif // USE_RA_AI

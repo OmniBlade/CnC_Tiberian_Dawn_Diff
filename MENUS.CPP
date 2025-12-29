@@ -428,7 +428,7 @@ int Do_Menu(char const **strings, bool blue)
 	Keyboard::Clear();
 	Hide_Mouse();
 
-	HidPage.Blit(SeenBuff);
+	Blit_Hid_Page_To_Seen_Buff();
 	Change_Window((int)WINDOW_MAIN);
 	Map.Flag_To_Redraw(true);
 	return(selection);
@@ -542,7 +542,7 @@ int Main_Menu(unsigned long timeout)
 #else
 	TextButtonClass *buttons[5];
 #endif
-	unsigned long starttime;
+//	unsigned long starttime;
 
 	ControlClass *commands = NULL;				// the button list
 
@@ -661,8 +661,9 @@ int Main_Menu(unsigned long timeout)
 	*/
 	Set_Logic_Page(SeenBuff);
 	Keyboard::Clear();
+#if (0)	//PG_TO_FIX
 	starttime = TickCount.Time();
-
+#endif
 	/*
 	**	Create the list
 	*/
@@ -740,11 +741,13 @@ int Main_Menu(unsigned long timeout)
 		/*
 		**	If timeout expires, bail
 		*/
+//PG_TO_FIX
+#if (0)
 		if (timeout && TickCount.Time() - starttime > timeout) {
 			retval = -1;
 			process = false;
 		}
-
+#endif
 		/*
 		**	Invoke game callback.
 		*/
@@ -759,7 +762,7 @@ int Main_Menu(unsigned long timeout)
 			**	Load the background picture.
 			*/
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 
 			/*
 			**	Display the title and text overlay for the menu.
@@ -788,15 +791,21 @@ int Main_Menu(unsigned long timeout)
 			**	Copy the menu to the visible page.
 			*/
 			Hide_Mouse();
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 			Show_Mouse();
 
 			Set_Logic_Page(SeenBuff);
 			startbtn.Draw_All();
 			if (ScreenWidth==320){
-				ModeX_Blit (SeenBuff.Get_Graphic_Buffer());
+				//ST - 1/2/2019 5:27PM
+				//ModeX_Blit (SeenBuff.Get_Graphic_Buffer());
 			}
 			display = false;
+		} else {
+			if (RunningAsDLL) {
+				retval = -1;
+				process = false;
+			}
 		}
 
 #ifndef DEMO

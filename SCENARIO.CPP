@@ -97,7 +97,7 @@ bool Start_Scenario(char *root, bool briefing)
 			Play_Movie(IntroMovie);
 		}
 
-		if ((Scenario > 1 || Whom == HOUSE_BAD) && briefing) {
+		if (briefing) {
 			PreserveVQAScreen = (Scenario == 1);
 			Play_Movie(BriefMovie);
 		}
@@ -125,7 +125,11 @@ bool Start_Scenario(char *root, bool briefing)
 			*/
 			bool oldinmain = InMainLoop;
 			InMainLoop = true;
-			Restate_Mission(ScenarioName, TXT_OK, TXT_NONE);
+			
+			// TO_FIX - Covert ops missions want to pop up a dialog box. ST - 9/6/2019 1:48PM
+			//Restate_Mission(ScenarioName, TXT_OK, TXT_NONE);
+			
+			
 			InMainLoop = oldinmain;
 //			Hide_Mouse();
 			if (TransitTheme == THEME_NONE) {
@@ -144,6 +148,41 @@ bool Start_Scenario(char *root, bool briefing)
 	Options.Set();
 	CCDebugString ("C&C95 - About to return from Start_Scenario.\n");
 	return(true);
+}
+
+
+/***********************************************************************************************
+ * Set_Scenario_Difficulty -- Sets the difficulty of the scenario.                             *
+ *                                                                                             *
+ *    Updates the player's difficulty in single-player mode.                                   *
+ *                                                                                             *
+ * INPUT:   difficulty     -- Scenario difficulty                                              *
+ *                                                                                             *
+ * OUTPUT:     none                                                                            *
+ *                                                                                             *
+ * WARNINGS:   Only works in single-player.                                                    *
+ *             Must call Start_Scenario first to initialize the player.                        *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   10/02/2019 SKY : Created.                                                                 *
+ *=============================================================================================*/
+void Set_Scenario_Difficulty(int difficulty)
+{
+	if (GameToPlay == GAME_NORMAL) {
+		switch (difficulty) {
+			case 0:
+				PlayerPtr->Assign_Handicap(DIFF_EASY);
+				break;
+			case 1:
+				PlayerPtr->Assign_Handicap(DIFF_NORMAL);
+				break;
+			case 2:
+				PlayerPtr->Assign_Handicap(DIFF_HARD);
+				break;
+			default:
+				break;
+		}
+	}
 }
 
 
@@ -176,6 +215,8 @@ bool Read_Scenario(char *root)
 
 		Fill_In_Data();
 
+		Map.Set_View_Dimensions(0, Map.Get_Tab_Height(), Map.MapCellWidth, Map.MapCellHeight);
+
 
 		/*
 		**	SPECIAL CASE:
@@ -189,10 +230,20 @@ bool Read_Scenario(char *root)
 
 	} else {
 
+#if (1)
+		char message[200];
+		if (root) {
+			sprintf(message, "Failed to load scenario %s", root);
+			GlyphX_Debug_Print(message);
+		} else {
+			GlyphX_Debug_Print("Failed to load scenario");
+		}
+#else		  
 		Fade_Palette_To(GamePalette, FADE_PALETTE_FAST, Call_Back);
 		Show_Mouse();
 		CCMessageBox().Process(TXT_UNABLE_READ_SCENARIO);
 		Hide_Mouse();
+#endif
 		return(false);
 	}
 	ScenarioInit--;
@@ -298,7 +349,7 @@ void Clear_Scenario(void)
 
 	Base.Init();
 
-	CurrentObject.Clear();
+	CurrentObject.Clear_All();
 
 	Invalidate_Cached_Icons();
 }
@@ -456,8 +507,11 @@ void Do_Win(void)
 		}
 
 		if ( (Special.IsJurassic && AreThingiesEnabled) && Scenario == 5) {
-			Prog_End();
+			Prog_End("Do_Win - Last Jurassic mission complete");
+			if (!RunningAsDLL) {
 			exit(0);
+			}
+			return;
 		}
 
 		if (!Special.IsJurassic || !AreThingiesEnabled) {
@@ -496,8 +550,9 @@ void Do_Win(void)
 	**	Destroy the building that was sabotaged in the previous scenario. This only
 	**	applies to GDI mission #7.
 	*/
+	int index;
 	if (SabotagedType != STRUCT_NONE && Scenario == 7 && PlayerPtr->Class->House == HOUSE_GOOD) {
-		for (int index = 0; index < Buildings.Count(); index++) {
+		for (index = 0; index < Buildings.Count(); index++) {
 			BuildingClass * building = Buildings.Ptr(index);
 
 			if (building && !building->IsInLimbo && building->House != PlayerPtr && building->Class->Type == SabotagedType) {
@@ -724,4 +779,45 @@ bool Restate_Mission(char const * name, int button1, int button2)
 #endif
 	}
 	return(false);
+}
+
+void Fixup_Scenario(void)
+{
+	/*
+	** "Fraidycat" civilians avoid wandering into Tiberium for SCG08EB, since they're mission-critical.
+	*/
+	bool is_scg08ea = GameToPlay == GAME_NORMAL && PlayerPtr->ActLike == HOUSE_GOOD && Scenario == 8 && ScenVar == SCEN_VAR_B;
+	for (InfantryType index = INFANTRY_FIRST; index < INFANTRY_COUNT; index++) {
+		InfantryTypeClass& infantry_type = (InfantryTypeClass&)InfantryTypeClass::As_Reference(index);
+		if (infantry_type.IsFraidyCat) {
+			infantry_type.IsAvoidingTiberium = is_scg08ea;
+		}
+	}
+
+	/*
+	** Laser-firing Orcas in the PATSUX secret mission
+	*/
+	if (GameToPlay == GAME_NORMAL && Scenario == 72) {
+		((AircraftTypeClass&)AircraftTypeClass::As_Reference(AIRCRAFT_ORCA)).Primary = WEAPON_OBELISK_LASER;
+	} else {
+		((AircraftTypeClass&)AircraftTypeClass::As_Reference(AIRCRAFT_ORCA)).Primary = WEAPON_DRAGON;
+	}
+
+	/*
+	** Modern Balance
+	*/
+	if (Special.ModernBalance) {
+		/*
+		** GDI Weapons Factory has 30% more health.
+		*/
+		((BuildingTypeClass&)BuildingTypeClass::As_Reference(STRUCT_WEAP)).MaxStrength = 520;
+
+		/*
+		** Repair Pad is a pre-requisite for the APC.
+		*/
+		((UnitTypeClass&)UnitTypeClass::As_Reference(UNIT_APC)).Pre |= STRUCTF_REPAIR;
+	} else {
+		((BuildingTypeClass&)BuildingTypeClass::As_Reference(STRUCT_WEAP)).MaxStrength = 400;
+		((UnitTypeClass&)UnitTypeClass::As_Reference(UNIT_APC)).Pre &= ~STRUCTF_REPAIR;
+	}
 }

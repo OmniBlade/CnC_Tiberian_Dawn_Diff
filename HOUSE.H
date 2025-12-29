@@ -41,11 +41,17 @@
 #include	"type.h"
 #include	"region.h"
 #include	"vector.h"
+#include "COORDA.h"
+#include "Credits.h"
 
 //extern "C" {
 //unsigned Cardinal_To_Fixed(unsigned base, unsigned cardinal);
 //}
 class TriggerClass;
+#ifdef USE_RA_AI
+class FootClass;		// ST - 7/17/2019 11:54AM
+class FactoryClass;	// ST - 7/17/2019 11:54AM
+#endif // USE_RA_AI
 /****************************************************************************
 **	Player control structure. Each player (computer or human) has one of
 **	these structures associated. These are located in a global array.
@@ -58,6 +64,19 @@ class HouseClass {
 		**	All constant data for a house type is stored in that class.
 		*/
 		HouseTypeClass const * const Class;
+
+		/*
+		**	Override handicap control values.
+		*/
+		float FirepowerBias;
+		float GroundspeedBias;
+		float AirspeedBias;
+		float ArmorBias;
+		float ROFBias;
+		float CostBias;
+		float BuildSpeedBias;
+		float RepairDelay;
+		float BuildDelay;
 
 		/*
 		**	This is the house type that this house object should act like. This
@@ -76,6 +95,7 @@ class HouseClass {
 		**	computer controls all other active houses.
 		*/
 		unsigned IsHuman:1;
+		unsigned WasHuman:1;
 
 		/*
 		**	When the computer becomes alerted to the presence of the player's forces, it
@@ -207,6 +227,9 @@ class HouseClass {
 		unsigned long ActiveBScan;
 		unsigned long NewBScan;
 		unsigned long NewActiveBScan;
+#ifdef USE_RA_AI
+		unsigned long OldBScan;
+#endif
 
 		/*
 		**	This is the last working scan bits for units. For every existing unit
@@ -248,6 +271,10 @@ class HouseClass {
 		*/
 		unsigned CurUnits;
 		unsigned CurBuildings;
+#ifdef USE_RA_AI
+		unsigned CurInfantry;				// Added from RA for AI. ST - 7/17/2019 12:03PM
+		unsigned CurAircraft;				// Added from RA for AI. ST - 7/17/2019 12:03PM
+#endif //USE_RA_AI
 
 		/*
 		**	This is the maximum number allowed to be built by this house. The
@@ -255,6 +282,10 @@ class HouseClass {
 		*/
 		unsigned MaxUnit;
 		unsigned MaxBuilding;
+#ifdef USE_RA_AI
+		unsigned MaxInfantry;				// Added from RA for AI. ST - 7/19/2019 4:31PM
+		unsigned MaxAircraft;            // Added from RA for AI. ST - 7/19/2019 4:31PM
+#endif //USE_RA_AI
 
 		/*
 		**	This is the running total of the number of credits this house has accumulated.
@@ -335,6 +366,11 @@ class HouseClass {
 		int SpecialFactory;
 
 		/*
+		**	For human controlled houses, the current state of the radar map
+		*/
+		RadarEnum Radar;
+
+		/*
 		**	This target value specifies where the flag is located. It might be a cell
 		**	or it might be an object.
 		*/
@@ -370,6 +406,11 @@ class HouseClass {
 		*/
 		HousesType WhoLastHurtMe;
 
+		/*
+		** Start location (waypoint index) passed in from GlyphX
+		*/
+		int StartLocationOverride;
+				
 		/*---------------------------------------------------------------------
 		**	Constructors, Destructors, and overloaded operators.
 		*/
@@ -406,6 +447,7 @@ class HouseClass {
 		bool  Is_Ally(HousesType house) const;
 		bool  Is_Ally(HouseClass const * house) const;
 		bool  Is_Ally(ObjectClass const * object) const;
+		unsigned int  Get_Allies(void) const {return Allies;}
 		#ifdef CHEAT_KEYS
 		void  Debug_Dump(MonoClass *mono) const;
 		#endif
@@ -423,9 +465,11 @@ class HouseClass {
 		long  Available_Money(void) const;
 		void  Spend_Money(unsigned money);
 		void  Refund_Money(unsigned money);
-		void  Attacked(void);
-		void  Adjust_Power(int adjust) {Power += adjust;};
-		void  Adjust_Drain(int adjust) {Drain += adjust;};
+		void  Attacked(BuildingClass* source);
+#ifndef USE_RA_AI
+		void  Adjust_Power(int adjust) {Power += adjust;};  // Replaced by function from RA. ST - 7/17/2019 11:51AM		
+		void  Adjust_Drain(int adjust) {Drain += adjust;};  // Replaced by function from RA. ST - 7/17/2019 11:51AM
+#endif
 		int  Adjust_Capacity(int adjust, bool inanger=false);
 		int  Power_Fraction(void) const;
 		int  Tiberium_Fraction(void) {return (!Tiberium) ? 0 : Cardinal_To_Fixed(Capacity, Tiberium);};
@@ -468,6 +512,109 @@ class HouseClass {
 //		void  Make_Air_Strike_Available(bool present, bool one_time_effect = false);
 		bool  Has_Nuke_Device(void);
 
+
+		/*
+		** New default win mode to avoid griefing. ST - 1/31/2020 3:33PM
+		*/
+		void	Check_Pertinent_Structures(void);
+
+		void Init_Unit_Trackers(void);
+		void Free_Unit_Trackers(void);
+
+		// MBL 09.08.2020 Mod support stub
+		void Handle_Mod_Game_Command(CELL cell, int mod_command_index); // mod_command_index = 0-3
+
+#ifdef USE_RA_AI
+		/*
+		** AI Functions imported from RA
+		*/
+		//TechnoTypeClass const * Suggest_New_Object(RTTIType objectype, bool kennel=false) const;
+		BuildingTypeClass const * Suggest_New_Building(void) const;
+		void Recalc_Center(void);
+		//void Harvested(unsigned tiberium);
+		void Stole(unsigned worth);
+		//long Available_Money(void) const;
+		//void Spend_Money(unsigned money);
+		//void Refund_Money(unsigned money);
+		//void Attacked(void);
+		void Adjust_Power(int adjust);
+		void Adjust_Drain(int adjust);
+		//int Adjust_Capacity(int adjust, bool inanger=false);
+		//fixed Power_Fraction(void) const;
+		//fixed Tiberium_Fraction(void) const;
+		//void Begin_Production(void) {IsStarted = true;};
+		//TeamTypeClass const * Suggested_New_Team(bool alertcheck = false);
+		//void Adjust_Threat(int region, int threat);
+		void Tracking_Remove(TechnoClass const * techno);
+		void Tracking_Add(TechnoClass const * techno);
+		void Active_Remove(TechnoClass const * techno);
+		void Active_Add(TechnoClass const * techno);
+
+		UrgencyType Check_Attack(void) const;
+		UrgencyType Check_Build_Power(void) const;
+		UrgencyType Check_Build_Defense(void) const;
+		UrgencyType Check_Build_Offense(void) const;
+		UrgencyType Check_Build_Income(void) const;
+		UrgencyType Check_Fire_Sale(void) const;
+		UrgencyType Check_Build_Engineer(void) const;
+		UrgencyType Check_Raise_Money(void) const;
+		UrgencyType Check_Raise_Power(void) const;
+		UrgencyType Check_Lower_Power(void) const;
+
+		bool AI_Attack(UrgencyType urgency);
+		bool AI_Build_Power(UrgencyType urgency) const;
+		bool AI_Build_Defense(UrgencyType urgency) const;
+		bool AI_Build_Offense(UrgencyType urgency) const;
+		bool AI_Build_Income(UrgencyType urgency) const;
+		bool AI_Fire_Sale(UrgencyType urgency);
+		bool AI_Build_Engineer(UrgencyType urgency) const;
+		bool AI_Raise_Money(UrgencyType urgency) const;
+		bool AI_Raise_Power(UrgencyType urgency) const;
+		bool AI_Lower_Power(UrgencyType urgency) const;
+
+		bool Can_Make_Money(void) const {
+			return(Available_Money() > 300 || (BScan & STRUCTF_REFINERY));
+		};
+
+		int Expert_AI(void);
+		COORDINATE Find_Build_Location(BuildingClass * building) const;
+		BuildingClass * Find_Building(StructType type, ZoneType zone=ZONE_NONE) const;
+		int AI_Building(void);
+		int AI_Unit(void);
+		int AI_Vessel(void);
+		int AI_Infantry(void);
+		int AI_Aircraft(void);
+		void Production_Begun(TechnoClass const * rtti);
+		int * Factory_Counter(RTTIType rtti);
+		int Factory_Count(RTTIType rtti) const;
+		CELL Where_To_Go(FootClass const * object) const;
+		CELL Zone_Cell(ZoneType zone) const;
+		ZoneType Which_Zone(COORDINATE coord) const;
+		ZoneType Which_Zone(ObjectClass const * object) const;
+		ZoneType Which_Zone(CELL cell) const;
+		DiffType Assign_Handicap(DiffType handicap);
+		TARGET Find_Juicy_Target(COORDINATE coord) const;
+		int  Get_Quantity(AircraftType aircraft);
+		int  Get_Quantity(StructType building);
+		FactoryClass * Fetch_Factory(RTTIType rtti) const;
+		void Set_Factory(RTTIType rtti, FactoryClass * factory);
+		bool Fire_Sale(void);
+		bool Is_Hack_Prevented(RTTIType rtti, int value) const;
+		bool Is_No_YakMig(void) const;
+		CELL Random_Cell_In_Zone(ZoneType zone) const;
+		static void Computer_Paranoid(void);
+		bool Is_Allowed_To_Ally(HousesType house) const;
+		void Do_All_To_Hunt(void) const;
+		void Super_Weapon_Handler(void);
+		CELL Find_Cell_In_Zone(TechnoClass const * techno, ZoneType zone) const;
+
+		// Added so the ally flags could be sent to client machines - 09 / 12 / 2019 JAS
+		unsigned Get_Ally_Flags();
+
+		static void Recalc_Attributes(void);
+#endif //USE_RA_AI
+
+
 		/*
 		**	This vector holds the recorded status of the map regions. It is through
 		**	this region information that team paths are calculated.
@@ -505,6 +652,14 @@ class HouseClass {
 		CELL NukeDest;
 
 		/*
+		** Per-house credits class to track the visible credits state for each house. Redundant in the original game, but needed
+		** to preserve the exact credits count behavior in the GlyphX client. ST - 10/16/2019 2:31PM
+		*/
+		CreditClass VisibleCredits;
+
+		bool DebugUnlockBuildables;
+
+		/*
 		** This routine completely removes this house & all its objects from the game.
 		*/
 		void Clobber_All(void);
@@ -519,6 +674,11 @@ class HouseClass {
 		** and infantry for a house is destroyed.
 		*/
 		void MPlayer_Defeated(void);
+
+		/*
+		**	Screen shake timer.
+		*/
+		TCountDownTimerClass ScreenShakeTime;
 
 	private:
 		void Silo_Redraw_Check(long oldtib, long oldcap);
@@ -565,6 +725,182 @@ class HouseClass {
 		TCountDownTimerClass SpeakPowerDelay;
 		TCountDownTimerClass SpeakMoneyDelay;
 		TCountDownTimerClass SpeakMaxedDelay;
+
+
+#ifdef USE_RA_AI
+
+		/***************************************************************************************
+		** 
+		** AI data imported from RA. ST - 7/17/2019 11:35AM
+		** 
+		** 
+		*/
+
+	public:
+		/*
+		**	This records information about the location and size of
+		**	the base.
+		*/
+		COORDINATE Center;			// Center of the base.
+		int Radius;				// Average building distance from center (leptons).
+		struct {
+			int AirDefense;
+			int ArmorDefense;
+			int InfantryDefense;
+		} ZoneInfo[ZONE_COUNT];
+
+		/*
+		**	This records information about the last time a building of this
+		**	side was attacked. This information is used to determine proper
+		**	response.
+		*/
+		int LATime;						// Time of attack.
+		RTTIType LAType;				// Type of attacker.
+		ZoneType LAZone;				// Last zone that was attacked.
+		HousesType LAEnemy;			// Owner of attacker.
+
+		/*
+		**	This target value is the building that must be captured as soon as possible.
+		**	Typically, this will be one of the buildings of this house that has been
+		**	captured and needs to be recaptured.
+		*/
+		TARGET ToCapture;
+
+		/*
+		** This value shows who is spying on this house's radar facilities.
+		** This is used for the other side to be able to update their radar
+		** map based on the cells that this house's units reveal.
+		*/
+		int RadarSpied;
+
+		/*
+		** Running score, based on units destroyed and units lost.
+		*/
+		int PointTotal;
+
+		/*
+		**	This is the targeting directions for when this house gets a
+		**	special weapon.
+		*/
+		//QuarryType PreferredTarget;
+
+	private:
+		/*
+		**	Tracks number of each building type owned by this house. Even if the
+		**	building is in construction, it will be reflected in this total.
+		*/
+		int BQuantity[STRUCT_COUNT];
+		int UQuantity[UNIT_COUNT];
+		int IQuantity[INFANTRY_COUNT];
+		int AQuantity[AIRCRAFT_COUNT];
+
+		/*
+		**	This timer keeps track of when an all out attack should be performed.
+		**	When this timer expires, send most of this house's units in an
+		**	attack.
+		*/
+		/////CDTimerClass<FrameTimerClass> Attack;
+		TCountDownTimerClass Attack;
+
+	public:
+		/*
+		**	This records the overriding enemy that the computer will try to
+		**	destroy. Typically, this is the last house to attack, but can be
+		**	influenced by nearness.
+		*/
+		HousesType Enemy;
+
+		/*
+		**	The house expert system is regulated by this timer. Each computer controlled
+		**	house will process the Expert System AI at intermittent intervals. Not only will
+		**	this distribute the overhead more evenly, but will add variety to play.
+		*/
+		/////CDTimerClass<FrameTimerClass> AITimer;
+		TCountDownTimerClass AITimer;
+
+		/*
+		** For the moebius effect, this is a pointer to the unit that we
+		** selected to teleport.  Only one teleporter should be active per house.
+		*/
+		//TARGET UnitToTeleport;
+
+		/*
+		**	This elaborates the suggested objects to construct. When the specified object
+		**	is constructed, then this corresponding value will be reset to nill state. The
+		**	expert system decides what should be produced, and then records the
+		**	recommendation in these variables.
+		*/
+		StructType BuildStructure;
+		UnitType BuildUnit;
+		InfantryType BuildInfantry;
+		AircraftType BuildAircraft;
+		//VesselType BuildVessel;
+
+		/*
+		**	This records the current state of the base. This state is used to control
+		**	what action the base will perform and directly affects production and
+		**	unit disposition. The state will change according to time and combat
+		**	events.
+		*/
+		StateType State;
+
+		/*
+		**	If automatic base building is on, then this flag will be set to true.
+		*/
+		unsigned IsBaseBuilding:1;
+
+		/*
+		**	This flag is set to true when the house has determined that
+		**	there is insufficient Tiberium to keep the harvesters busy.
+		**	In such a case, the further refinery/harvester production
+		**	should cease. This is one of the first signs that the endgame
+		**	has begun.
+		*/
+		unsigned IsTiberiumShort:1;
+
+		/*
+		**	If this computer controlled house has reason to be mad at humans,
+		**	then this flag will be true. Such a condition prevents alliances with
+		**	a human and encourages the computers players to ally amongst themselves.
+		*/
+		unsigned IsParanoid:1;
+
+		/*
+		**	This value indicates the degree of smartness to assign to this house.
+		**	A value is zero is presumed for human controlled houses.
+		*/
+		int IQ;
+
+		/*
+		**	This is the handicap (difficulty level) assigned to this house.
+		*/
+		DiffType Difficulty;
+
+		/*
+		**	This structure is used to record a build request as determined by
+		**	the house AI processing. Higher priority build requests take precidence.
+		*/
+		struct BuildChoiceClass {
+			static void * operator new(size_t, void * ptr) {return(ptr);};
+			UrgencyType	Urgency;			// The urgency of the build request.
+			StructType	Structure;		// The type of building to produce.
+
+			BuildChoiceClass(UrgencyType u, StructType s) : Urgency(u), Structure(s) {};
+			int Save(FileClass &) const {return(true);};
+			int Load(FileClass &) {return(true);};
+			void Code_Pointers(void) {};
+			void Decode_Pointers(void) {};
+
+		};
+
+		static TFixedIHeapClass<BuildChoiceClass> BuildChoice;
+
+#endif // USE_RA_AI
+
+		/*
+		** Some additional padding in case we need to add data to the class and maintain backwards compatibility for save/load
+		*/
+		unsigned char SaveLoadPadding[256];
+
 };
 #endif
-

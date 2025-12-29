@@ -155,6 +155,8 @@ void			*PacketLater = NULL;
 
 void Send_Statistics_Packet(void)
 {
+//PG_TO_FIX
+#if (0)
 #ifndef DEMO
 
 	PacketClass	stats;
@@ -649,7 +651,7 @@ void Send_Statistics_Packet(void)
 	GameStatisticsPacketSent = true;
 	CCDebugString ("C&C95 - Returning from Send_Statistics_Packet.\n");
 #endif	//DEMO
-
+#endif
 }
 
 

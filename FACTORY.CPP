@@ -109,6 +109,7 @@ FactoryClass::FactoryClass(void)
 {
 	IsSuspended = false;
 	IsDifferent = false;
+	IsBlocked	= false;
 	Balance		= 0;
 	SpecialItem = SPC_NONE;
 	Object 		= NULL;
@@ -302,6 +303,35 @@ void FactoryClass::AI(void)
 }
 
 
+
+/***********************************************************************************************
+ * FactoryClass::Force_Complete -- Force the factory to finish what it's building              *
+ *                                                                                             *
+ *    For debugging/testing support                                                            *
+ *                                                                                             *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:                                                                                   *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   8/23/2019 3:54PM ST : Created.                                                            *
+ *=============================================================================================*/
+void FactoryClass::Force_Complete(void)
+{
+	Validate();
+	if (!IsSuspended && (Object != NULL || SpecialItem)) {
+		Set_Stage(STEP_COUNT);
+		IsSuspended = true;
+		Set_Rate(0);
+		Balance = 0;
+		IsDifferent = true;
+	}
+}
+
+
 /***********************************************************************************************
  * FactoryClass::Has_Changed -- Checks to see if a production step has occurred?               *
  *                                                                                             *
@@ -372,7 +402,7 @@ bool FactoryClass::Set(TechnoTypeClass const & object, HouseClass & house)
 
 	if (Object) {
 		House  = Object->House;
-		Balance = object.Cost_Of();
+		Balance = object.Cost_Of() * house.CostBias;
 		Object->PurchasePrice = Balance;
 	}
 
@@ -510,7 +540,7 @@ bool FactoryClass::Start(void)
 {
 	Validate();
 	if ((Object || SpecialItem) && IsSuspended && !Has_Completed()) {
-		if (House->Available_Money() >= Cost_Per_Tick()) {
+		if (House->IsHuman || House->Available_Money() >= Cost_Per_Tick()) {
 			int time;
 
 			if (Object) {
@@ -519,14 +549,10 @@ bool FactoryClass::Start(void)
 				time = TICKS_PER_MINUTE * 5;
 			}
 
-			int frac = House->Power_Fraction();
-			frac = Bound(frac, 0x0010, 0x0100);
-			int rate = (time*256) / frac;
+			time /= STEP_COUNT;
+			time = Bound(time, 1, 255);
 
-			rate /= STEP_COUNT;
-			rate = Bound(rate, 1, 255);
-
-			Set_Rate(rate);
+			Set_Rate(time);
 			IsSuspended = false;
 			return(true);
 		}
@@ -562,7 +588,8 @@ bool FactoryClass::Abandon(void)
 			/*
 			**	Refund all money expended so far, back to the owner of the object under construction.
 			*/
-			House->Refund_Money(Object->Class_Of().Cost_Of() - Balance);
+			int money = Object->Class_Of().Cost_Of() * Object->House->CostBias;
+			House->Refund_Money(money - Balance);
 			Balance = 0;
 
 			/*
@@ -746,5 +773,3 @@ bool FactoryClass::Completed(void)
 	}
 	return(false);
 }
-
-

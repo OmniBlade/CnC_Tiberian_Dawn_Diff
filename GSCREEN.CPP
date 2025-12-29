@@ -427,7 +427,7 @@ void GScreenClass::Render(void)
 		}
 		Messages.Draw();
 
-		Blit_Display();
+		//Blit_Display(); // 5/19/20 SKY - Skip copying to scene page, we can get the data directly from hidden page
 		IsToUpdate = false;
 		IsToRedraw = false;
 
@@ -447,6 +447,7 @@ bool ScreenRecording = false;
 
 void Add_Current_Screen(void)
 {
+#if (0)		                            // ST - 1/2/2019 5:51PM
 	if (ScreenRecording){
 		ScreenList[CurrentScreen] = new GraphicBufferClass;
 		ScreenList[CurrentScreen]->Init ( SeenBuff.Get_Width(), SeenBuff.Get_Height(), NULL, 0, (GBC_Enum) 0);
@@ -468,6 +469,7 @@ void Add_Current_Screen(void)
 
 		}
 	}
+#endif
 }
 
 #endif	//CHEAT_KEYS
@@ -518,11 +520,11 @@ void GScreenClass::Blit_Display(void)
 #endif	//(0)
 
 	} else {
-		ModeX_Blit (&HiddenPage);
+		// ST - 1/2/2019 5:26PM
+		//ModeX_Blit (&HiddenPage);
 	}
 
 }
-
 
 
 

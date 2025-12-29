@@ -368,6 +368,12 @@ void Just_Path(char *path, char *destpath)
  *=============================================================================================*/
 bool Is_User_WChat_Registered(char *buffer, int buffer_len)
 {
+	buffer;
+	buffer_len;
+	return false;
+
+#if (0)	//ST - 1/2/2019 5:54PM
+	
 	HKEY	key;
 	char	user_handle[256];
 	DWORD	user_handle_size = sizeof (user_handle);
@@ -431,7 +437,7 @@ bool Is_User_WChat_Registered(char *buffer, int buffer_len)
 	}
 
 	RegCloseKey(key);
-	memcpy (buffer, user_handle, min(buffer_len, user_handle_size));
+	memcpy (buffer, user_handle, min((unsigned)buffer_len, user_handle_size));
 
 	/*
 	** If the first char of the users name is non-numeric then return success
@@ -441,6 +447,7 @@ bool Is_User_WChat_Registered(char *buffer, int buffer_len)
 	}else{
 		return (FALSE);
 	}
+#endif
 }
 
 
@@ -462,6 +469,10 @@ bool Is_User_WChat_Registered(char *buffer, int buffer_len)
 bool Poke_WChat(void);
 bool Spawn_WChat(bool can_launch)
 {
+	can_launch;
+	return false;
+
+#if (0)
 	CCDebugString ("C&C95 - In Spawn_WChat.\n");
 	char packet[10] = {"Hello"};
 	HWND chat_window = NULL;
@@ -580,6 +591,8 @@ bool Spawn_WChat(bool can_launch)
 		while ( Keyboard::Check() ) {};
 		return (false);
 	}
+#endif
+
 }
 
 
@@ -601,7 +614,8 @@ bool Spawn_WChat(bool can_launch)
  *=============================================================================================*/
 bool Spawn_Registration_App(void)
 {
-
+	return false;
+#if (0)	//ST - 1/2/2019 5:53PM
 	/*
 	** Find where inetreg was installed to
 	*/
@@ -640,6 +654,7 @@ bool Spawn_Registration_App(void)
 		//ShowWindow ( MainWindow, SW_RESTORE );
 	}
 	return (success);
+#endif
 
 }
 
@@ -749,7 +764,7 @@ bool Do_The_Internet_Menu_Thang(void)
 			if (!Spawn_WChat(true)){
 				Set_Logic_Page(SeenBuff);
 				Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-				HidPage.Blit(SeenBuff);
+				Blit_Hid_Page_To_Seen_Buff();
 				Set_Palette(Palette);
 				CCMessageBox().Process(TXT_ERROR_UNABLE_TO_RUN_WCHAT, TXT_OK);
 				LogicPage->Clear();
@@ -758,7 +773,7 @@ bool Do_The_Internet_Menu_Thang(void)
 		}else{
 			Set_Logic_Page(SeenBuff);
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 			Set_Palette(Palette);
 			if (CCMessageBox().Process(TXT_EXPLAIN_REGISTRATION, TXT_REGISTER, TXT_CANCEL)){
 				LogicPage->Clear();
@@ -800,7 +815,7 @@ bool Do_The_Internet_Menu_Thang(void)
 			** Redraw backgound & dialog box
 			*/
 			Load_Title_Screen("HTITLE.PCX", &HidPage, Palette);
-			HidPage.Blit(SeenBuff);
+			Blit_Hid_Page_To_Seen_Buff();
 			Set_Palette(Palette);
 
 			Dialog_Box(d_dialog_x, d_dialog_y, d_dialog_w, d_dialog_h);
@@ -866,8 +881,6 @@ bool Do_The_Internet_Menu_Thang(void)
 
 
 }
-
-
 
 
 

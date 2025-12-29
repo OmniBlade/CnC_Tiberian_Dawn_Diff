@@ -1,20 +1,17 @@
-/*
-**	Command & Conquer(tm)
-**	Copyright 2025 Electronic Arts Inc.
-**
-**	This program is free software: you can redistribute it and/or modify
-**	it under the terms of the GNU General Public License as published by
-**	the Free Software Foundation, either version 3 of the License, or
-**	(at your option) any later version.
-**
-**	This program is distributed in the hope that it will be useful,
-**	but WITHOUT ANY WARRANTY; without even the implied warranty of
-**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-**	GNU General Public License for more details.
-**
-**	You should have received a copy of the GNU General Public License
-**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
-*/
+//
+// Copyright 2020 Electronic Arts Inc.
+//
+// TiberianDawn.DLL and RedAlert.dll and corresponding source code is free 
+// software: you can redistribute it and/or modify it under the terms of 
+// the GNU General Public License as published by the Free Software Foundation, 
+// either version 3 of the License, or (at your option) any later version.
+
+// TiberianDawn.DLL and RedAlert.dll and corresponding source code is distributed 
+// in the hope that it will be useful, but with permitted additional restrictions 
+// under Section 7 of the GPL. See the GNU General Public License in LICENSE.TXT 
+// distributed with this program. You should have received a copy of the 
+// GNU General Public License along with permitted additional restrictions 
+// with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 
 /* $Header:   F:\projects\c&c\vcs\code\keyframe.cpv   2.14   16 Oct 1995 16:48:54   JOE_BOSTIC  $ */
 /***********************************************************************************************
@@ -210,13 +207,18 @@ void Enable_Uncompressed_Shapes (void)
 }
 
 
-
+#define FIXIT_SCORE_CRASH
 
 unsigned long Build_Frame(void const *dataptr, unsigned short framenumber, void *buffptr)
 {
-	char *ptr, *lockptr;//, *uncomp_ptr;
-	unsigned long offset[SUBFRAMEOFFS];
+#ifdef FIXIT_SCORE_CRASH
+	char * ptr;
+	unsigned long offcurr, offdiff;
+#else
+	char * ptr, * lockptr;
 	unsigned long offcurr, off16, offdiff;
+#endif
+	unsigned long offset[SUBFRAMEOFFS];
 	KeyFrameHeaderType *keyfr;
 	unsigned short buffsize, currframe, subframe;
 	unsigned long length = 0;
@@ -268,15 +270,15 @@ unsigned long Build_Frame(void const *dataptr, unsigned short framenumber, void 
 
 			if (show_info){
 
-				char crap [128];
-				sprintf (crap, "C&C95 - Big shape buffer is now %d Kb.\n", BigShapeBufferLength / 1024);
-				CCDebugString (crap);
+				char debugstr [128];
+				sprintf (debugstr, "C&C95 - Big shape buffer is now %d Kb.\n", BigShapeBufferLength / 1024);
+				CCDebugString (debugstr);
 
-				sprintf (crap, "C&C95 - %d Kb Used in big shape buffer.\n", (unsigned)((unsigned)BigShapeBufferPtr - (unsigned)BigShapeBufferStart)/1024);
-				CCDebugString (crap);
+				sprintf (debugstr, "C&C95 - %d Kb Used in big shape buffer.\n", (unsigned)((unsigned)BigShapeBufferPtr - (unsigned)BigShapeBufferStart)/1024);
+				CCDebugString (debugstr);
 
-				sprintf (crap, "C&C95 - %d Kb Used in theater shape buffer.\n", (unsigned)((unsigned)TheaterShapeBufferPtr - (unsigned)TheaterShapeBufferStart)/1024);
-				CCDebugString (crap);
+				sprintf (debugstr, "C&C95 - %d Kb Used in theater shape buffer.\n", (unsigned)((unsigned)TheaterShapeBufferPtr - (unsigned)TheaterShapeBufferStart)/1024);
+				CCDebugString (debugstr);
 				show_info = false;
 			}
 
@@ -366,14 +368,16 @@ unsigned long Build_Frame(void const *dataptr, unsigned short framenumber, void 
 			ptr = (char *)Add_Long_To_Pointer( ptr, 768L );
 		}
 
+#ifndef FIXIT_SCORE_CRASH
 		off16 = (unsigned long)lockptr & 0x00003FFFL;
-
+#endif
 		length = LCW_Uncompress( ptr, buffptr, buffsize );
 
 		if (length > buffsize) {
 			return(0);
 		}
 
+#ifndef FIXIT_SCORE_CRASH
 		if ( ((offset[2] & 0x00FFFFFFL) - offcurr) >= (0x00010000L - off16) ) {
 
 			ptr = (char *)Add_Long_To_Pointer( ptr, offdiff );
@@ -382,7 +386,7 @@ unsigned long Build_Frame(void const *dataptr, unsigned short framenumber, void 
 			offcurr += offdiff;
 			offdiff = 0;
 		}
-
+#endif
 		length = buffsize;
 		Apply_Delta(buffptr, Add_Long_To_Pointer(ptr, offdiff));
 
@@ -395,6 +399,7 @@ unsigned long Build_Frame(void const *dataptr, unsigned short framenumber, void 
 			while (currframe <= framenumber) {
 				offdiff = (offset[subframe] & 0x00FFFFFFL) - offcurr;
 
+#ifndef FIXIT_SCORE_CRASH
 				if ( ((offset[subframe+2] & 0x00FFFFFFL) - offcurr) >= (0x00010000L - off16) ) {
 
 					ptr = (char *)Add_Long_To_Pointer( ptr, offdiff );
@@ -403,6 +408,7 @@ unsigned long Build_Frame(void const *dataptr, unsigned short framenumber, void 
 					offcurr += offdiff;
 					offdiff = 0;
 				}
+#endif
 
 				length = buffsize;
 				Apply_Delta(buffptr, Add_Long_To_Pointer(ptr, offdiff));

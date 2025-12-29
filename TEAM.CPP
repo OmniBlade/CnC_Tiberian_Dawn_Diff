@@ -139,7 +139,7 @@ void * TeamClass::operator new (size_t)
 {
 	void * ptr = Teams.Allocate();
 	if (ptr) {
-		((TeamClass *)ptr)->IsActive = true;
+		((TeamClass *)ptr)->Set_Active();
 	}
 	return(ptr);
 }	
@@ -351,7 +351,7 @@ void TeamClass::AI(void)
 			**	are no more team members.
 			*/
 			if (House->IsHuman || IsHasBeen) {
-				delete this;
+				Delete_This();
 				return;
 			}
 		}
@@ -469,7 +469,7 @@ void TeamClass::AI(void)
 	**	full strength at one time, then delete the team.
 	*/
 	if (!Member && IsHasBeen) {
-		delete this;
+		Delete_This();
 		return;
 	}
 
@@ -493,7 +493,14 @@ void TeamClass::AI(void)
 
 				case TMISSION_MOVE:
 				case TMISSION_UNLOAD:
+					/*
+					**	Argument can be a waypoint index or a direct target.
+					*/
+					if (mission->Argument < WAYPT_COUNT) {
 					Assign_Mission_Target(::As_Target((CELL)Waypoint[mission->Argument]));
+					} else {
+						Assign_Mission_Target((TARGET)mission->Argument);
+					}
 					break;
 
 				case TMISSION_ATTACKTARCOM:
@@ -505,7 +512,7 @@ void TeamClass::AI(void)
 					break;
 			}
 		} else {
-			delete this;
+			Delete_This();
 			return;
 		}
 	}
@@ -1262,7 +1269,14 @@ void TeamClass::Coordinate_Move(void)
 								unit->Assign_Mission(MISSION_MOVE);
 							}
 							if (unit->NavCom != Target) {
-								unit->Assign_Destination(Target);
+								TARGET target = Target;
+								if (unit->What_Am_I() == RTTI_AIRCRAFT) {
+									AircraftClass* aircraft = (AircraftClass *)unit;
+									if (!aircraft->Class->IsFixedWing && !aircraft->Is_LZ_Clear(target)) {
+										target = aircraft->New_LZ(target, true);
+									}
+								}
+								unit->Assign_Destination(target);
 							}
 							finished = false;
 						} else {

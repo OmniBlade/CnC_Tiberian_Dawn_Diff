@@ -46,40 +46,61 @@
 #include "function.h"
 #include "ipx95.h"
 
+
+// Stub in old IPX here ST - 12/20/2018 1:53PM
+extern "C"{
+	extern BOOL __stdcall IPX_Initialise(void) {return 0;}
+	extern BOOL __stdcall IPX_Get_Outstanding_Buffer95(unsigned char *buffer) {return 0;}
+	extern void __stdcall IPX_Shut_Down95(void) {}
+	extern int  __stdcall IPX_Send_Packet95(unsigned char *, unsigned char *, int, unsigned char*, unsigned char*) {return 0;}
+	extern int  __stdcall IPX_Broadcast_Packet95(unsigned char *, int){return 0;}
+	extern BOOL __stdcall IPX_Start_Listening95(void){return 0;}
+	extern int  __stdcall IPX_Open_Socket95(int socket){return 0;}
+	extern void __stdcall IPX_Close_Socket95(int socket){}
+	extern int  __stdcall IPX_Get_Connection_Number95(void){return 0;}
+	extern int  __stdcall IPX_Get_Local_Target95(unsigned char *, unsigned char*, unsigned short, unsigned char*){return 0;}
+}
+
+
+
 int IPX_Open_Socket(unsigned short socket)
 {
-	return (IPX_Open_Socket95((int)socket));
+	return -1;
+	//return (IPX_Open_Socket95((int)socket));	//ST - 12/20/2018 11:34AM
 }
 
 
 int IPX_Close_Socket(unsigned short socket)
 {
-	IPX_Close_Socket95((int)socket);
+	//IPX_Close_Socket95((int)socket);				//ST - 12/20/2018 11:34AM
 	return (0);
 }
 
 
 int IPX_Get_Connection_Number(void)
 {
-	return (IPX_Get_Connection_Number95());
+	//return (IPX_Get_Connection_Number95());		//ST - 12/20/2018 11:34AM
+	return -1;
 }
 
 
 
 int IPX_Broadcast_Packet(unsigned char *buf, int buflen)
 {
-	return(IPX_Broadcast_Packet95(buf, buflen));
+	//return(IPX_Broadcast_Packet95(buf, buflen));		//ST - 12/20/2018 11:34AM
+	return 0;
 }
 
-extern "C"{
-	extern void __cdecl Int3(void);
-}
+//extern "C"{
+//	extern void __cdecl Int3(void);
+//}
+//ST - 12/20/2018 11:34AM
 
 int IPX_Get_Local_Target(unsigned char *dest_network, unsigned char *dest_node,
 	unsigned short dest_socket, unsigned char *bridge_address)
 {
 	//Int3();
-	return (IPX_Get_Local_Target95(dest_network, dest_node, dest_socket, bridge_address));
+	//	return (IPX_Get_Local_Target95(dest_network, dest_node, dest_socket, bridge_address));	//ST - 12/20/2018 11:34AM
+	return 0;
 }
-
 

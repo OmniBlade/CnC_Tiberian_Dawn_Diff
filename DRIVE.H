@@ -52,6 +52,16 @@ class DriveClass : public FootClass
 		*/
 		UnitTypeClass const * const Class;
 
+
+		/*
+		** Simulated sub-pixel offset to find out where the object would be if it could make a sub-pixel move. Only used by
+		** GlyphX client for more accurate positioning.
+		** 
+		** ST - 4/30/2019 8:05AM
+		*/
+		short SimLeptonX;
+		short SimLeptonY;
+
 		/*
 		**	This records the number of "loads" of Tiberium the unit is carrying. Only
 		**	harvesters use this field.
@@ -137,7 +147,7 @@ class DriveClass : public FootClass
 		**	Smooth turning tracks are controlled by this structure and these
 		**	processing bits.
 		*/
-		typedef enum TrackControlType {
+		typedef enum TrackControlType : unsigned char {
 			F_=0x00,		// No translation necessary?
 			F_T=0x01,	// Transpose X and Y components?
 			F_X=0x02,	// Reverse X component sign?
@@ -207,9 +217,10 @@ class DriveClass : public FootClass
 		static TrackType const Track1[24];
 };
 
-inline DriveClass::TrackControlType operator |(DriveClass::TrackControlType, DriveClass::TrackControlType);
-inline DriveClass::TrackControlType operator &(DriveClass::TrackControlType, DriveClass::TrackControlType);
-inline DriveClass::TrackControlType operator ~(DriveClass::TrackControlType);
+//PG_TO_FIX
+//inline DriveClass::TrackControlType operator |(DriveClass::TrackControlType, DriveClass::TrackControlType);
+//inline DriveClass::TrackControlType operator &(DriveClass::TrackControlType, DriveClass::TrackControlType);
+//inline DriveClass::TrackControlType operator ~(DriveClass::TrackControlType);
 
 
 #endif

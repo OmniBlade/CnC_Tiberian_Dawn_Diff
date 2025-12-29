@@ -304,6 +304,7 @@ ObjectClass::ObjectClass(void)
 	IsDown = false;					// Limboed units cannot be on the map.
 	IsAnimAttached = false;			// Anim is not attached.
 	Strength = 255;					// nominal strength value
+	IsSelectedMask = 0;				// Mask showing who has selected this object
 }
 
 
@@ -485,6 +486,18 @@ bool ObjectClass::Can_Demolish(void) const
 }
 
 
+bool ObjectClass::Can_Demolish_Unit(void) const
+{
+	return(false);
+}
+
+
+bool ObjectClass::Can_Capture(void) const
+{
+	return(false);
+}
+
+
 /***********************************************************************************************
  * ObjectClass::Can_Player_Fire -- Can the player give this object an attack mission?          *
  *                                                                                             *
@@ -554,6 +567,7 @@ COORDINATE ObjectClass::Center_Coord(void) const {return Coord;};
 COORDINATE ObjectClass::Render_Coord(void) const {return(Center_Coord());}
 COORDINATE ObjectClass::Docking_Coord(void) const {return(Center_Coord());}
 COORDINATE ObjectClass::Sort_Y(void) const {return Coord;};
+FireDataType ObjectClass::Fire_Data(int which) const {return{Fire_Coord(which),0};}
 COORDINATE ObjectClass::Fire_Coord(int ) const {return Coord;};
 void ObjectClass::Record_The_Kill(TechnoClass * ) {};
 void ObjectClass::Do_Shimmer(void) {};
@@ -562,11 +576,11 @@ void ObjectClass::Hidden(void) {};
 void ObjectClass::Look(bool ) {};
 void ObjectClass::Active_Click_With(ActionType , ObjectClass *) {};
 void ObjectClass::Active_Click_With(ActionType , CELL ) {};
-void ObjectClass::Clicked_As_Target(int) {};
+void ObjectClass::Clicked_As_Target(HousesType house, int) {}; // 2019/09/20 JAS - Added record of who clicked on the object
 bool ObjectClass::In_Range(COORDINATE , int) const {return false;};
 int ObjectClass::Weapon_Range(int) const {return 0x0000;};
 TARGET ObjectClass::As_Target(void) const {return TARGET_NONE;};
-void ObjectClass::Scatter(COORDINATE , bool) {};
+void ObjectClass::Scatter(COORDINATE , bool, bool) {};
 bool ObjectClass::Catch_Fire(void) {return false;};
 
 
@@ -713,6 +727,8 @@ void ObjectClass::Move(FacingType facing)
 	Mark(MARK_DOWN);
 }
 
+// Object selection list is switched with player context for GlyphX. ST - 4/17/2019 9:42AM
+extern void Logic_Switch_Player_Context(ObjectClass *object);
 
 /***********************************************************************************************
  * ObjectClass::Unselect -- This will un-select the object if it was selected.                 *
@@ -731,18 +747,94 @@ void ObjectClass::Move(FacingType facing)
  *=============================================================================================*/
 void ObjectClass::Unselect(void)
 {
-	if (IsSelected) {
-		CurrentObject.Delete(this);
-
+	//if (IsSelected) { 
+	// Updated to function for multiplayer - 6/26/2019 JAS
+	if (Is_Selected_By_Player()) {
+		
 		if (In_Which_Layer()==LAYER_GROUND){
 			Mark(MARK_OVERLAP_UP);
 		}
 
-		IsSelected = false;
+		//IsSelected = false;
+		// Updated to function for multiplayer - 6/26/2019 JAS
+		Set_Unselected_By_Player();
 
 		if (In_Which_Layer()==LAYER_GROUND){
 			Mark(MARK_OVERLAP_DOWN);
 		}
+	}
+}
+
+/***********************************************************************************************
+ * ObjectClass::Unselect_All_Players --	This will un-select the object if it was selected    *
+*											from all players															  *
+ *                                                                                             *
+ *    This routine brings a currently selected object into an unselected state for all players.*
+*		This is needed when  the object is destroyed.														  *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   06/25/2019 JAS : Created.                                                                 *
+ *=============================================================================================*/
+void ObjectClass::Unselect_All_Players(void)
+{
+	CurrentObject.Delete_All(this);
+
+	if (In_Which_Layer() == LAYER_GROUND) {
+		Mark(MARK_OVERLAP_UP);
+	}
+
+	IsSelected = false;
+	IsSelectedMask = 0;
+
+	if (In_Which_Layer() == LAYER_GROUND) {
+		Mark(MARK_OVERLAP_DOWN);
+	}
+}
+
+/***********************************************************************************************
+ * ObjectClass::Unselect_All_Players_Except_Owner --	This will un-select the object if it was *
+*											selected for all players except for the object's owner		  *
+ *                                                                                             *
+ *    This routine brings a currently selected object into an unselected state for all players.*
+*		This is needed when the object cloaks.																	  *
+ *                                                                                             *
+ * INPUT:   none                                                                               *
+ *                                                                                             *
+ * OUTPUT:  none                                                                               *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   06/28/2019 JAS : Created.                                                                 *
+ *=============================================================================================*/
+void ObjectClass::Unselect_All_Players_Except_Owner(void)
+{
+	CurrentObject.Delete_All_Except(this, Owner());
+
+	if (In_Which_Layer() == LAYER_GROUND) {
+		Mark(MARK_OVERLAP_UP);
+	}
+
+	int owner_mask = 1 << Owner();
+	if (IsSelectedMask & owner_mask)
+	{
+		IsSelected = true;
+		IsSelectedMask = owner_mask;
+	}
+	else
+	{
+		IsSelected = false;
+		IsSelectedMask = 0;
+	}
+
+	if (In_Which_Layer() == LAYER_GROUND) {
+		Mark(MARK_OVERLAP_DOWN);
 	}
 }
 
@@ -754,7 +846,7 @@ void ObjectClass::Unselect(void)
  *    object usually displays a floating bar graph and is available to be given orders from    *
  *    the player's I/O.                                                                        *
  *                                                                                             *
- * INPUT:   none                                                                               *
+ * INPUT:   allow_mixed -- Allow a mix of player and non-player controlled units?              *
  *                                                                                             *
  * OUTPUT:  none                                                                               *
  *                                                                                             *
@@ -765,9 +857,11 @@ void ObjectClass::Unselect(void)
  *   06/12/1995 JLB : Cannot select a loaner object.                                           *
  *   07/23/1995 JLB : Adds to head or tail depending on leader type flag.                      *
  *=============================================================================================*/
-bool ObjectClass::Select(void)
+bool ObjectClass::Select(bool allow_mixed)
 {
-	if (!Debug_Map && (IsSelected || !Class_Of().IsSelectable)) return(false);
+	//	if (!Debug_Map && (IsSelected || !Class_Of().IsSelectable)) return(false);
+	// Updated to function for multiplayer - 6/26/2019 JAS
+	if (!Debug_Map && (Is_Selected_By_Player() || !Class_Of().IsSelectable)) return(false);
 
 	if (Can_Player_Move() && Is_Techno() && ((TechnoClass *)this)->IsALoaner) return(false);
 
@@ -776,26 +870,26 @@ bool ObjectClass::Select(void)
 	*/
 	if (Map.PendingObject) return(false);
 
-	/*
-	**	If selecting an object of a different house than the player's, make sure that
-	**	the entire selection list is cleared.
-	*/
-	if (CurrentObject.Count() > 0) {
-		if (Owner() != CurrentObject[0]->Owner() || CurrentObject[0]->Owner() != PlayerPtr->Class->House) {
-			Unselect_All();
+	if (!allow_mixed) {
+		/*
+		**	If selecting an object of a different house than the player's, make sure that
+		**	the entire selection list is cleared.
+		*/
+		for (int i = 0; i < CurrentObject.Count(); i++) {
+			if (Owner() != CurrentObject[i]->Owner()) {
+				Unselect_All();
+				break;
+			}
 		}
-	}
-	if (((TechnoTypeClass const &)Class_Of()).IsLeader) {
-		CurrentObject.Add_Head(this);
-	} else {
-		CurrentObject.Add(this);
 	}
 
 	if (In_Which_Layer()==LAYER_GROUND){
 		Mark(MARK_OVERLAP_UP);
 	}
 
-	IsSelected = true;
+	//IsSelected = true;
+	// Updated to function for multiplayer - 6/26/2019 JAS
+	Set_Selected_By_Player();
 
 	if (In_Which_Layer()==LAYER_GROUND){
 		Mark(MARK_OVERLAP_DOWN);
@@ -834,7 +928,10 @@ bool ObjectClass::Render(bool forced)
 		**	Draw the path as lines on the map if so directed and the object is one that
 		**	contains a path.
 		*/
-		if (Special.IsShowPath && IsSelected) {
+
+		//if (Special.IsShowPath && IsSelected) {
+		// Updated to function for multiplayer - 6/26/2019 JAS
+		if (Special.IsShowPath && Is_Selected_By_Player()) {
 			switch (What_Am_I()) {
 				case RTTI_INFANTRY:
 				case RTTI_UNIT:
@@ -845,7 +942,7 @@ bool ObjectClass::Render(bool forced)
 					if (foot->Head_To_Coord() && foot->Path[0] != FACING_NONE) {
 						cell = Adjacent_Cell(Coord_Cell(foot->Head_To_Coord()), (FacingType)((foot->Path[0] + FACING_S) & FACING_NW));
 						Map.Coord_To_Pixel(Cell_Coord(cell), oldx, oldy);
-						for (int index = 0; index < PATH_MAX; index++) {
+						for (int index = 0; index < MAX_PATH; index++) {
 							if (foot->Path[index] == FACING_NONE) break;
 							cell = Adjacent_Cell(cell, foot->Path[index]);
 							if (Map.Coord_To_Pixel(Cell_Coord(cell), x, y)) {
@@ -904,7 +1001,9 @@ void ObjectClass::Debug_Dump(MonoClass *mono) const
 	mono->Text_Print("X", 16 + (IsToDisplay?2:0), 18);
 	mono->Text_Print("X", 16 + (IsActive?2:0), 3);
 	mono->Text_Print("X", 16 + (IsInLimbo?2:0), 4);
-	mono->Text_Print("X", 16 + (IsSelected?2:0), 7);
+	//mono->Text_Print("X", 16 + (IsSelected?2:0), 7);
+	// Updated to function for multiplayer - 6/26/2019 JAS
+	mono->Text_Print("X", 16 + (Is_Selected_By_Player() ?2:0), 7);
 	mono->Set_Cursor(56, 1);
 	mono->Printf("%08lX", Coord);
 	mono->Set_Cursor(14, 1);mono->Printf("[%04X]", As_Target());
@@ -1047,7 +1146,10 @@ bool ObjectClass::Limbo(void)
 {
 	if (GameActive && !IsInLimbo) {
 
-		Unselect();
+		//Unselect();
+		// Updated to function for multiplayer - 6/26/2019 JAS
+		Unselect_All_Players();
+
 		Detach_All();
 		Mark(MARK_UP);
 
@@ -1145,9 +1247,21 @@ void ObjectClass::Detach_All(bool all)
 	/*
 	**	Unselect this object if it was selected.
 	*/
-	if (all || Owner() != PlayerPtr->Class->House) {
-		Unselect();
+	//if (all || Owner() != PlayerPtr->Class->House) {
+	//	Unselect();
+	//}
+
+	//Added some error handling incase there was an issue removing the object - JAS 6/28/2019
+	if (all) {
+		//Unselect();
+		// Updated to function for multiplayer - 6/28/2019 JAS
+		Unselect_All_Players();
 	}
+	else
+	{
+		Unselect_All_Players_Except_Owner();
+	}
+	//End of change - JAS 6/28/2019
 
 	Map.Detach(this);
 
@@ -1344,7 +1458,9 @@ ResultType ObjectClass::Take_Damage(int & damage, int distance, WarheadType warh
 		**	If any damage was assessed and this object is selected, then flag
 		**	the object to be redrawn so that the health bar will be updated.
 		*/
-		if (result != RESULT_NONE && IsSelected) {
+		//if (result != RESULT_NONE && IsSelected) {
+		// Updated to function for multiplayer - 6/26/2019 JAS
+		if (result != RESULT_NONE && Is_Selected_By_Player()) {
 			Mark(MARK_CHANGE);
 		}
 	}
@@ -1449,6 +1565,7 @@ bool ObjectClass::Mark(MarkType mark)
 			if (tech && GameToPlay == GAME_NORMAL) {
 				Map[cell].Adjust_Threat(house, -threat);
 			}
+			Map.Overlap_Up(Coord_Cell(Coord), this);
 			IsDown = false;
 			return(true);
 		}
@@ -1474,7 +1591,7 @@ bool ObjectClass::Mark(MarkType mark)
  *=============================================================================================*/
 void ObjectClass::Init(void)
 {
-	CurrentObject.Clear();
+	CurrentObject.Clear_All();
 }
 
 
@@ -1497,6 +1614,98 @@ bool ObjectClass::Revealed(HouseClass * house)
 {
 	return(house != NULL);
 }
+
+/***********************************************************************************************
+ * ObjectClass::Set_Selected_By_Player -- Set this object as selected by the given player or   *
+ *														the default player.											  *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   6/25/2019 - JAS																									  *
+ *=============================================================================================*/
+void ObjectClass::Set_Selected_By_Player(HouseClass *player)
+{
+	if (!player || !player->Class) {
+		player = PlayerPtr;
+	}
+
+	HousesType house = player->Class->House;
+	if (((TechnoTypeClass const &)Class_Of()).IsLeader) {
+		CurrentObject.Add_Head(house, this);
+	}
+	else {
+		CurrentObject.Add(house, this);
+	}
+
+	int shift = (int)house;
+	IsSelectedMask |= (1 << shift);
+
+	if (GameToPlay == GAME_NORMAL && player == PlayerPtr) {
+		IsSelected = true;
+	}
+}
+
+/***********************************************************************************************
+ * ObjectClass::Set_Unselected_By_Player -- Set this object as unselected by the given player  *
+ *														orthe default player.										  *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:                                                                                     *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   6/25/2019 - JAS																									  *
+ *=============================================================================================*/
+void ObjectClass::Set_Unselected_By_Player(HouseClass *player)
+{
+	if (!player || !player->Class) {
+		player = PlayerPtr;
+	}
+
+	HousesType house = player->Class->House;
+	CurrentObject.Delete(house, this);
+
+	int shift = (int)house;
+	IsSelectedMask &= ~(1 << shift);
+
+	if (GameToPlay == GAME_NORMAL && player == PlayerPtr) {
+		IsSelected = false;
+	}
+}
+
+/***********************************************************************************************
+ * ObjectClass::Is_Selected_By_Player -- Has this object been selected by the given player	  *
+ *                                                                                             *
+ * INPUT:   Player pointer                                                                     *
+ *                                                                                             *
+ * OUTPUT:  True if selected by that player                                                    *
+ *                                                                                             *
+ * WARNINGS:   none                                                                            *
+ *                                                                                             *
+ * HISTORY:                                                                                    *
+ *   6/25/2019	- JAS 																								  *
+ *=============================================================================================*/
+bool ObjectClass::Is_Selected_By_Player(HouseClass *player) const
+{
+	if (player && player->Class) {
+		int shift = (int)player->Class->House;
+		return (IsSelectedMask & (1 << shift)) ? true : false;
+	}
+	else {
+		int shift = (int)PlayerPtr->Class->House;
+		return (IsSelectedMask & (1 << shift)) ? true : false;
+	}
+	return false;
+}
+
+
 
 // These can't be made inline (for various reasons).
 short const * ObjectClass::Occupy_List(bool placement) const {return(Class_Of().Occupy_List(placement));};

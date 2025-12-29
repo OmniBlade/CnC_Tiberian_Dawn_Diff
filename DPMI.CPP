@@ -35,6 +35,9 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+//PG_TO_FIX
+#if (0)
+
 #ifdef __FLAT__
 #pragma inline
 #endif
@@ -167,3 +170,6 @@ void DOSSegmentClass::Copy_From(void *dest, int source, int size)
 	dss_copy_from(dest, (void *)(Selector + source), size);
 }
 #endif
+
+
+#endif //PG_TO_FIX

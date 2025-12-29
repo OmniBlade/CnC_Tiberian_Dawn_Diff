@@ -94,6 +94,8 @@ void TabClass::Draw_It(bool complete)
 		return;
 	}
 
+// Disable tab drawing. ST - 3/1/2019 11:35AM
+#if 0
 	/*
 	**	Redraw the top bar imagery if flagged to do so or if the entire display needs
 	**	to be redrawn.
@@ -102,6 +104,9 @@ void TabClass::Draw_It(bool complete)
 	int rightx = width - 1;
 
 	if (complete || IsToRedraw) {
+		
+		if (Tab_Height != 0) {
+		
 
 		if (LogicPage->Lock()){
 
@@ -115,9 +120,14 @@ void TabClass::Draw_It(bool complete)
 			Fancy_Text_Print(TXT_TAB_SIDEBAR, width-(Eva_Width/2), 0, 11, TBLACK, TPF_GREEN12_GRAD|TPF_CENTER | TPF_USE_GRAD_PAL);
 		}
 		LogicPage->Unlock();
+
+
+		}
+
 	}
 
 	Credits.Graphic_Logic(complete || IsToRedraw);
+#endif
 	IsToRedraw = false;
 }
 
@@ -246,7 +256,8 @@ void TabClass::One_Time(void)
 {
 	int factor = (SeenBuff.Get_Width() == 320) ? 1 : 2;
 	Eva_Width	= 80 * factor;
-	Tab_Height	= 8 * factor;
+	//Tab_Height	= 8 * factor;
+	Tab_Height	= 0;		// Disable tab drawing. ST - 3/1/2019 11:35AM
 
 	SidebarClass::One_Time();
 	TabShape = Hires_Retrieve("TABS.SHP");

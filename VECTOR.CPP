@@ -46,7 +46,7 @@
 
 #include	"function.h"
 #include "vector.h"
-#include	<mem.h>
+//#include	<mem.h>
 #include	<stdio.h>
 
 /*
@@ -54,6 +54,7 @@
 **	declared in a header file this module includes. By placing the template functions here,
 **	it speeds up compiler operation and reduces object module size.
 */
+#if (0)	                               // Moved to header
 
 /***********************************************************************************************
  * VectorClass<T>::VectorClass -- Constructor for vector class.                                *
@@ -168,7 +169,7 @@ VectorClass<T> & VectorClass<T>::operator =(VectorClass<T> const & vector)
 		Vector = new T[VectorMax];
 		if (Vector) {
 			IsAllocated = true;
-			for (int index = 0; index < VectorMax; index++) {
+			for (int index = 0; index < (int)VectorMax; index++) {
 				Vector[index] = vector[index];
 			}
 		}
@@ -200,7 +201,7 @@ template<class T>
 int VectorClass<T>::operator == (VectorClass<T> const & vector) const
 {
 	if (VectorMax == vector.Length()) {
-		for (int index = 0; index < VectorMax; index++) {
+		for (int index = 0; index < (int)VectorMax; index++) {
 			if (Vector[index] != vector[index]) {
 				return(false);
 			}
@@ -255,7 +256,7 @@ inline int VectorClass<T>::ID(T const * ptr)
 template<class T>
 int VectorClass<T>::ID(T const & object)
 {
-	for (int index = 0; index < VectorMax; index++) {
+	for (int index = 0; index < (int)VectorMax; index++) {
 		if ((*this)[index] == object) {
 			return(index);
 		}
@@ -428,7 +429,7 @@ template<class T>
 int DynamicVectorClass<T>::Resize(unsigned newsize, T const * array)
 {
 	if (VectorClass<T>::Resize(newsize, array)) {
-		if (Length() < ActiveCount) ActiveCount = Length();
+		if (Length() < (unsigned)ActiveCount) ActiveCount = Length();
 		return(true);
 	}
 	return(false);
@@ -483,7 +484,7 @@ int DynamicVectorClass<T>::ID(T const & object)
 template<class T>
 int DynamicVectorClass<T>::Add(T const & object)
 {
-	if (ActiveCount >= Length()) {
+	if ((unsigned)ActiveCount >= Length()) {
 		if ((IsAllocated || !VectorMax) && GrowthStep > 0) {
 			if (!Resize(Length() + GrowthStep)) {
 
@@ -611,6 +612,9 @@ int DynamicVectorClass<T>::Delete(int index)
 	}
 	return(false);
 }
+
+#endif //Moved to header
+
 
 //----------------------------------------------------------------------------------------------
 
@@ -750,8 +754,8 @@ int BooleanVectorClass::Resize(unsigned size)
 		**	clearing of the bits is required.
 		*/
 		BitCount = size;
-		if (success && oldsize < size) {
-			for (int index = oldsize; index < size; index++) {
+		if (success && oldsize < (int)size) {
+			for (int index = oldsize; index < (int)size; index++) {
 				(*this)[index] = 0;
 			}
 		}
@@ -865,7 +869,7 @@ void BooleanVectorClass::Fixup(int index) const
 	**	If the requested index value is illegal, then force the index
 	**	to be -1. This is the default non-index value.
 	*/
-	if ((unsigned)index >= BitCount) {
+	if (index >= BitCount) {
 		index = -1;
 	}
 
@@ -894,5 +898,4 @@ void BooleanVectorClass::Fixup(int index) const
 		((int &)LastIndex) = index;
 	}
 }
-
 

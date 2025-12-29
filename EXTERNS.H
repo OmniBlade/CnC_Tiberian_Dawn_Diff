@@ -75,6 +75,7 @@ extern bool Debug_Heap_Dump;
 extern bool Debug_Smart_Print;
 extern bool Debug_Trap_Check_Heap;
 extern bool Debug_Instant_Build;
+extern bool Debug_Force_Crash;
 
 extern void const *WarFactoryOverlay;
 
@@ -100,7 +101,11 @@ extern char 						IntroMovie[_MAX_FNAME+_MAX_EXT];
 extern char 						ActionMovie[_MAX_FNAME+_MAX_EXT];
 extern char 						BriefMovie[_MAX_FNAME+_MAX_EXT];
 extern char 						WinMovie[_MAX_FNAME+_MAX_EXT];
+extern char 						WinMovie2[_MAX_FNAME + _MAX_EXT];
+extern char 						WinMovie3[_MAX_FNAME + _MAX_EXT];
+extern char 						WinMovie4[_MAX_FNAME + _MAX_EXT];
 extern char 						LoseMovie[_MAX_FNAME+_MAX_EXT];
+extern char							MovieThemeName[_MAX_FNAME + _MAX_EXT];
 extern VoxType						SpeakQueue;
 extern bool							PlayerWins;
 extern bool							PlayerLoses;
@@ -131,6 +136,7 @@ extern MixFileClass *			MoviesMix;
 extern MixFileClass *			GeneralMix;
 extern ThemeClass 				Theme;
 extern SpecialClass 				Special;
+extern RulesClass				Rule;
 
 /*
 **	Game object allocation and tracking classes.
@@ -154,7 +160,8 @@ extern TFixedIHeapClass<HouseClass>							Houses;
 extern QueueClass<EventClass, MAX_EVENTS>					OutList;
 extern QueueClass<EventClass, (MAX_EVENTS * 8)>			DoList;
 
-extern DynamicVectorClass<ObjectClass *>					CurrentObject;
+typedef DynamicVectorArrayClass<ObjectClass *, HOUSE_COUNT, HOUSE_FIRST> SelectedObjectsType;
+extern SelectedObjectsType								CurrentObject;
 extern DynamicVectorClass<TriggerClass *> 				CellTriggers;
 extern DynamicVectorClass<TriggerClass *> 				HouseTriggers[HOUSE_COUNT];
 
@@ -181,14 +188,14 @@ extern char const *	SystemStrings;
 **	Miscellaneous globals.
 */
 extern HousesType				Whom;
-extern _VQAConfig				AnimControl;
+//extern _VQAConfig				AnimControl;
 extern long						SpareTicks;
 extern int						MonoPage;
 extern unsigned char *		OriginalPalette;
 extern int						EndCountDown;
 extern bool						GameActive;
 extern bool						SpecialFlag;
-extern bool						ScenarioInit;
+extern int						ScenarioInit;
 extern long						TutorFlags[2];
 extern HouseClass *			PlayerPtr;
 extern unsigned char *		BlackPalette;
@@ -225,8 +232,8 @@ extern GetCDClass				CDList;
 ** Modem globals
 */
 extern bool 											ModemService;
-extern NullModemClass 								NullModem;
-extern DynamicVectorClass<PhoneEntryClass *>	PhoneBook;
+//extern NullModemClass 								NullModem;
+//extern DynamicVectorClass<PhoneEntryClass *>	PhoneBook;
 extern int												CurPhoneIdx;
 extern DynamicVectorClass <char *>				InitStrings;
 extern SerialSettingsType							SerialDefaults;
@@ -335,9 +342,9 @@ extern unsigned char const					RemapGreen[256];
 extern unsigned char const					RemapBlue[256];
 extern unsigned char const					RemapOrange[256];
 extern unsigned char const					RemapNone[256];
-extern unsigned char const					RemapYellow[256];
+extern unsigned char const					RemapGold[256];
 extern unsigned char const					RemapRed[256];
-extern unsigned char const					RemapBlueGreen[256];
+extern unsigned char const					RemapLtBlue[256];
 extern WeaponTypeClass const				Weapons[WEAPON_COUNT];
 extern WarheadTypeClass const				Warheads[WARHEAD_COUNT];
 extern char const *							SourceName[SOURCE_COUNT];
@@ -397,5 +404,7 @@ extern "C"{
 
 extern void Reset_Theater_Shapes(void);
 extern TheaterType LastTheater;
+
+extern bool ShareAllyVisibility;
 
 #endif
